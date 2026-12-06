@@ -1,23 +1,46 @@
 import SilbakEngine
 
-/// Port of `apps/web/src/lib/storage.ts`'s `Persisted` envelope. The JSON
+/// Port of `apps/web/src/lib/storage.ts`'s `Persisted` envelope, plus the
+/// coin ledger. Apart from `coins` (iOS only, WORLD-PLAN phase 1) the JSON
 /// shape matches the web's `silbak:v2` payload field for field, so a later
 /// import or iCloud mirror (plan phase 5) reads the same thing on both sides.
 public struct PersistedState: Codable, Equatable, Sendable {
-    /// Envelope version. Anything else decodes as unreadable and starts clean.
+    /// Envelope version. 2 (the web's, no coins) migrates to 3 with an empty
+    /// ledger; anything else decodes as unreadable and starts clean.
     public var v: Int = PersistedState.version
     public var current: CurrentGame?
     public var streak: Streak
     /// Daily results keyed by puzzle number, capped at `playedCap` newest.
     public var played: [Int: PlayedEntry]
+    /// Every coin earned and spent. Never capped or compacted: that would
+    /// break the union merge (WORLD-PLAN §3.2).
+    public var coins: CoinLedger
 
-    public static let version = 2
+    public static let version = 3
+    static let readableVersions: Set<Int> = [2, 3]
     public static let empty = PersistedState(current: nil, streak: Streak(), played: [:])
 
-    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry]) {
+    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger()) {
         self.current = current
         self.streak = streak
         self.played = played
+        self.coins = coins
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case v, current, streak, played, coins
+    }
+
+    /// The ledger decodes on its own terms: missing (a v2 or web payload) or
+    /// unreadable, it starts empty and the rest of the record is kept.
+    /// Everything else fails the whole envelope, as before.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        v = try c.decode(Int.self, forKey: .v)
+        current = try c.decodeIfPresent(CurrentGame.self, forKey: .current)
+        streak = try c.decode(Streak.self, forKey: .streak)
+        played = try c.decode([Int: PlayedEntry].self, forKey: .played)
+        coins = ((try? c.decodeIfPresent(CoinLedger.self, forKey: .coins)) ?? nil) ?? CoinLedger()
     }
 }
 

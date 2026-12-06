@@ -1,6 +1,6 @@
 # Silbak's Clearing — Plan
 
-Status: phase 0 (decisions) done 2026-12-06, nothing built · Owner: Oz · Written: 2026-12-06
+Status: phases 0 (decisions) and 1 (coins) done 2026-12-06 · Owner: Oz · Written: 2026-12-06
 
 This plan covers the home base around the daily puzzle: a small clearing, seen from
 above in a three-quarter top-down view on an upright iPhone, where the player's ape
@@ -55,7 +55,7 @@ decides what a result is worth, and the engine only generates and grades.
 
 ## 3. The economy
 
-### 3.1 Rewards (draft numbers, tune once real data exists)
+### 3.1 Rewards (confirmed for phase 1 on 2026-12-06, tune once real data exists)
 
 | Source | Coins | Ledger id | Notes |
 |---|---|---|---|
@@ -67,8 +67,17 @@ decides what a result is worth, and the engine only generates and grades.
 | Forage solve | 2 | `f:<dateKey>:<k>`, k = 1…5 | Pays for the first 5 solves of the day, then 0 |
 | Challenge complete | 10–40 | `c:<challengeId>` | Set per challenge |
 
-A daily-only day pays 15–30, and practice tops out at 10 (forage) plus a few archive
-solves. That keeps W4 true without making practice feel worthless.
+A daily-only day pays 5–30 (5 for a loss), and practice tops out at 10 (forage) plus
+a few archive solves. That keeps W4 true without making practice feel worthless.
+
+- **Only a game played to its last submit pays.** A daily left unfinished and settled
+  as a loss at midnight pays nothing, since it wasn't played to the end.
+- **Nothing was backfilled.** Coins started at 0 when the ledger shipped, and dailies
+  already in `played` paid nothing.
+- **An event's `at`** is the local date it was earned on, so an archive solve carries
+  today's date, not the puzzle's.
+
+The amounts live in `EarnRules` (`SilbakGame/EarnRules.swift`).
 
 Prices (draft): small items like a pot, a vine or a stone run 20–60. Furniture like a
 nest bed, a bench or a lantern runs 80–200. Showpieces like a carved totem or a
@@ -98,9 +107,16 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
 - **Size:** about 3–8 events a day at about 30 bytes each comes to about 60–90 KB a
   year, well within the iCloud key-value store's 1 MB. Revisit after two years and
   only if that fails, because compacting the ledger would break union merging.
-- **Persistence:** the ledger and inventory get a field each in `PersistedState`,
-  with an envelope version bump. An unreadable ledger starts empty, like the rest of
-  the envelope, so it's worth getting `isWellFormed`-style checks right.
+- **Persistence:** the ledger is `PersistedState.coins`, a bare JSON array sorted by
+  `(at, id)`. Envelope v3 added it, and a v2 envelope (including the web's) loads with
+  an empty ledger. Inventory has no field, since it's derived from spends. The hut
+  layout gets its own field in phase 4. The ledger decodes on its own terms:
+  - A `coins` field that is missing or isn't an array starts the ledger empty and
+    keeps the streak and `played`.
+  - A malformed event (empty id, zero amount, a bad date, a spend with no item or a
+    non-negative amount) is dropped on its own.
+  - An unknown id prefix is kept, so an older build never strips what a newer one
+    wrote.
 
 ## 4. Forage (practice troops)
 
@@ -264,6 +280,31 @@ root `CLAUDE.md`.
 
 ### Phase 1: Coins
 
+**Done 2026-12-06.**
+
+- `SilbakGame`:
+  - `CoinEvent` and `CoinLedger` live in `Coins.swift`: union merge by id, balance,
+    `canAfford`, `spend`, and `items` derived from spends.
+  - `EarnRules`, `CoinLine`, `CoinAward` and `CoinWallet` live in `EarnRules.swift`.
+- The daily pays in the same write as its result and streak.
+- Archive games still hold no `PlayerRecord`. They get a `CoinWallet` that can only
+  append earn events.
+- `PlayerRecord.mergeCoins` is the hook the iCloud mirror will call.
+- `CoinTests.swift` covers:
+  - every §3.1 line;
+  - idempotent re-awards, across relaunches too;
+  - an archive puzzle paying once ever;
+  - two devices merging (commutative, associative, idempotent);
+  - a negative balance after a merge that blocks purchases and keeps items;
+  - an abandoned day paying nothing;
+  - v2 migration and unreadable ledgers;
+  - a heavy year of events staying under 256 KB.
+- The result sheet lists the coins under the grid, with the total and the purse. An
+  archive puzzle paid before says so.
+- Stats has a Coins section.
+
+What the plan called for:
+
 - `CoinLedger`, `EarnRules` and the union merge in `SilbakGame`, with tests: no
   double-paying across a merge, the forage cap holding across two devices, a
   negative balance after a merge, and an unreadable ledger.
@@ -336,13 +377,13 @@ This is the phase that changes the main game screen.
 
 ## 8. Open questions
 
-1. **Coin numbers and prices** in §3.1 are first guesses. Revisit them after a month
-   of real play.
+1. **Coin numbers and prices** in §3.1. The earn amounts were confirmed as drafted
+   for phase 1 (2026-12-06). Prices are still first guesses. Revisit both after a
+   month of real play.
 2. **The ages your ape reaches** (30 / 100 / 365 dailies played). Is a year to elder
    right, or too slow?
-3. **Is a loss worth 5 coins?** Paying for a loss encourages finishing a game you're
-   losing, but it also pays someone for guessing at random. It's cheap to change
-   either way.
+3. ~~**Is a loss worth 5 coins?**~~ Resolved 2026-12-06: yes. Finishing a game you're
+   losing is worth encouraging. A day abandoned unfinished still pays nothing.
 4. **Is 0.6s the right cap** for walking to a place (W14)? Measure it in the
    Simulator in phase 3: long enough to feel like the ape went there, short enough
    that the daily still feels one tap away.
