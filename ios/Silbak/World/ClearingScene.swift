@@ -34,8 +34,6 @@ final class ClearingScene: SKScene {
 
     /// A highlighted place was tapped again: open it (W14).
     var onOpen: ((Place) -> Void)?
-    /// The place your ape stands in the zone of, highlighted; nil for none.
-    var onFocus: ((Place?) -> Void)?
 
     /// How close to a place's stand point counts as being at it.
     static let focusRadius: CGFloat = 34
@@ -322,11 +320,6 @@ final class ClearingScene: SKScene {
         }
     }
 
-    /// Opens the highlighted place, from the scene or the tag over it.
-    func openFocused() {
-        if let focused { open(focused) }
-    }
-
     private func open(_ place: Place) {
         WorldAtlas.log.info("Opened \(String(describing: place), privacy: .public) on a confirming tap")
         onOpen?(place)
@@ -351,7 +344,6 @@ final class ClearingScene: SKScene {
             node.setScale(1)
         }
         focused = place
-        onFocus?(place)
         guard let place, let layout else {
             focusRing.isHidden = true
             return

@@ -17,7 +17,6 @@ struct ClearingView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var scene: ClearingScene?
     @State private var closedNote: Place?
-    @State private var focused: Place?
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -48,19 +47,12 @@ struct ClearingView: View {
                 PlaceButtons(over: app.daily.isOver, seated: seatedNames) { open($0, walk: false) }
                     .padding(.horizontal, Theme.space4)
                     .padding(.bottom, Theme.space2)
-            } else if let focused {
-                FocusTag(place: focused) { open(focused, walk: true) }
-                    .padding(.bottom, Theme.space4)
-                    .transition(.opacity)
             }
         }
         .onAppear {
             if scene == nil {
                 let s = ClearingScene(model: model, scale: displayScale)
                 s.onOpen = { place in open(place, walk: true) }
-                s.onFocus = { place in
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { focused = place }
-                }
                 scene = s
             }
         }
@@ -242,45 +234,6 @@ private struct ClosedNote: View {
             .background(Theme.paper, in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.furDeep.opacity(0.6), lineWidth: 1))
             .accessibilityHidden(true)
-    }
-}
-
-/// The highlighted place's name and an Open button, over the bottom of the
-/// clearing: the second tap can land here or on the place itself.
-private struct FocusTag: View {
-    let place: Place
-    var open: () -> Void
-
-    static func title(_ place: Place) -> String {
-        switch place {
-        case .troop: "Today's troop"
-        case .tent: "Research tent"
-        case .tallyTree: "Tally tree"
-        case .hut: "Your hut"
-        case .trader: "Trader"
-        }
-    }
-
-    private var closed: Bool { place == .hut || place == .trader }
-
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: Theme.space3) {
-                Text(Self.title(place))
-                    .font(.silbak(.bodyMedium, 16, relativeTo: .body))
-                Text(closed ? "Closed" : "Open")
-                    .font(.silbak(.mono, 12, relativeTo: .caption))
-                    .textCase(.uppercase)
-                    .foregroundStyle(Theme.mist)
-            }
-            .foregroundStyle(Theme.paper)
-            .padding(.horizontal, Theme.space4)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .relief(Theme.card, edge: Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
-        .accessibilityLabel(closed ? "\(Self.title(place)), opens in a later update" : "Open \(Self.title(place))")
     }
 }
 
