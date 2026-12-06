@@ -10,8 +10,8 @@ enum WorldTone {
     private enum Hex {
         static let paper: UInt32 = 0xFBEFD3, forest: UInt32 = 0x1C2E19, card: UInt32 = 0x2A7744
         static let rock: UInt32 = 0xE3C08A, mist: UInt32 = 0xC9E0BC, moss: UInt32 = 0x463A28
-        static let grass: UInt32 = 0x8CC063, foliage: UInt32 = 0x3E8E41, path: UInt32 = 0xEDD9A8
-        static let water: UInt32 = 0x5DB3C4
+        static let grass: UInt32 = 0x6A9445, foliage: UInt32 = 0x2E7438, canopy: UInt32 = 0x1D4A2A
+        static let path: UInt32 = 0xA8714A, water: UInt32 = 0x4A9A86
     }
 
     static func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> Color {
@@ -24,19 +24,30 @@ enum WorldTone {
     }
 
     // Ground
-    static let grassDark = mix(Hex.grass, Hex.foliage, 0.5)
-    static let grassLight = mix(Hex.grass, Hex.paper, 0.3)
-    static let trodden = mix(Hex.grass, Hex.path, 0.45)
-    static let pathEdge = mix(Hex.path, Hex.grass, 0.4)
-    static let pebble = mix(Hex.path, Hex.moss, 0.28)
-    static let bank = mix(Hex.grass, Hex.moss, 0.32)
-    static let waterDeep = mix(Hex.water, Hex.forest, 0.22)
-    static let waterLight = mix(Hex.water, Hex.paper, 0.5)
+    static let grassDark = mix(Hex.grass, Hex.canopy, 0.45)
+    static let grassLight = mix(Hex.grass, Hex.mist, 0.3)
+    /// Under the trees at the clearing's edge: the floor in the canopy's shade.
+    static let floorShade = mix(Hex.grass, Hex.canopy, 0.62)
+    static let trodden = mix(Hex.grass, Hex.path, 0.5)
+    static let pathEdge = mix(Hex.path, Hex.grass, 0.45)
+    static let pebble = mix(Hex.path, Hex.moss, 0.35)
+    static let bank = mix(Hex.grass, Hex.moss, 0.4)
+    static let waterDeep = mix(Hex.water, Hex.forest, 0.3)
+    static let waterLight = mix(Hex.water, Hex.mist, 0.5)
 
-    // Leaves
-    static let leafDark = mix(Hex.foliage, Hex.forest, 0.45)
-    static let leafLight = mix(Hex.foliage, Hex.grass, 0.6)
-    static let leafLit = mix(Hex.grass, Hex.paper, 0.15)
+    // Leaves: lit toward `--mist`, shaded toward `--forest` and the canopy.
+    static let leafDark = mix(Hex.foliage, Hex.forest, 0.5)
+    static let leafLight = mix(Hex.foliage, Hex.mist, 0.3)
+    static let leafLit = mix(Hex.foliage, Hex.mist, 0.6)
+    static let canopyDark = mix(Hex.canopy, Hex.forest, 0.5)
+    static let canopyLight = mix(Hex.canopy, Hex.foliage, 0.55)
+    /// Big understory leaves: a little bluer and paler than the canopy, so
+    /// they separate from the trees behind them.
+    static let broadleaf = mix(Hex.foliage, Hex.water, 0.25)
+    static let broadleafLit = mix(Hex.foliage, Hex.mist, 0.45)
+    static let bamboo = mix(Hex.foliage, Hex.grass, 0.55)
+    static let bambooLit = mix(Hex.grass, Hex.mist, 0.4)
+    static let vine = mix(Hex.foliage, Hex.moss, 0.55)
 
     // Wood
     static let woodLight = mix(Hex.rock, Hex.paper, 0.2)
@@ -44,11 +55,15 @@ enum WorldTone {
     static let woodDark = mix(Hex.rock, Hex.moss, 0.62)
     static let bark = mix(Hex.moss, Hex.rock, 0.22)
     static let barkLight = mix(Hex.moss, Hex.rock, 0.5)
+    /// The giants' pale, lichened trunks.
+    static let barkPale = mix(Hex.mist, Hex.moss, 0.55)
+    static let barkPaleLit = mix(Hex.mist, Hex.moss, 0.3)
+    static let fernTrunk = mix(Hex.moss, Hex.forest, 0.3)
     static let blaze = mix(Hex.rock, Hex.paper, 0.45)
 
     // Thatch, canvas, cloth
-    static let thatch = mix(Hex.path, Hex.rock, 0.55)
-    static let thatchLight = mix(Hex.path, Hex.paper, 0.3)
+    static let thatch = mix(Hex.rock, Hex.paper, 0.25)
+    static let thatchLight = mix(Hex.rock, Hex.paper, 0.58)
     static let thatchDark = mix(Hex.rock, Hex.moss, 0.42)
     static let canvas = mix(Hex.paper, Hex.rock, 0.15)
     static let canvasShade = mix(Hex.paper, Hex.rock, 0.6)
@@ -106,7 +121,12 @@ func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
 /// y down, points) with its foot — the point it stands on and depth-sorts by
 /// — at `foot`. `WorldAtlas` bakes it to a texture.
 enum Prop: Hashable, Sendable {
+    /// The forest around the clearing: 0 a buttressed giant hung with
+    /// lianas, 1 a tree fern, 2 a bamboo clump.
     case tree(variant: Int)
+    /// The understory band along the edges: 0 elephant ear, 1 wild ginger,
+    /// 2 a fern clump, 3 a vine-hung shrub.
+    case understory(variant: Int)
     case tent
     /// `marks`: daily solves carved into the trunk (shown up to 50).
     /// `tier`: 0…6, from the best streak.
@@ -117,7 +137,13 @@ enum Prop: Hashable, Sendable {
 
     var size: CGSize {
         switch self {
-        case .tree: CGSize(width: 132, height: 150)
+        case .tree(let v):
+            switch v % 3 {
+            case 0: CGSize(width: 164, height: 204)
+            case 1: CGSize(width: 136, height: 172)
+            default: CGSize(width: 140, height: 194)
+            }
+        case .understory: CGSize(width: 110, height: 80)
         case .tent: CGSize(width: 150, height: 112)
         case .tallyTree(_, let tier): CGSize(width: 150, height: 150 + CGFloat(tier) * 11)
         case .hut: CGSize(width: 176, height: 156)
@@ -128,7 +154,13 @@ enum Prop: Hashable, Sendable {
 
     var foot: CGPoint {
         switch self {
-        case .tree: P(64, 144)
+        case .tree(let v):
+            switch v % 3 {
+            case 0: P(80, 194)
+            case 1: P(66, 166)
+            default: P(68, 186)
+            }
+        case .understory: P(55, 72)
         case .tent: P(62, 104)
         case .tallyTree(_, let tier): P(75, 144 + CGFloat(tier) * 11)
         case .hut: P(88, 150)
@@ -142,7 +174,13 @@ enum Prop: Hashable, Sendable {
     /// own node. Light comes from the upper left, so it leans right.
     var shadow: CGRect {
         switch self {
-        case .tree: CGRect(x: 26, y: 132, width: 92, height: 20)
+        case .tree(let v):
+            switch v % 3 {
+            case 0: CGRect(x: 34, y: 180, width: 120, height: 22)
+            case 1: CGRect(x: 40, y: 158, width: 60, height: 14)
+            default: CGRect(x: 34, y: 176, width: 84, height: 18)
+            }
+        case .understory: CGRect(x: 14, y: 64, width: 84, height: 14)
         case .tent: CGRect(x: 12, y: 94, width: 132, height: 16)
         case .tallyTree(_, let tier): CGRect(x: 30, y: 132 + CGFloat(tier) * 11, width: 100, height: 20)
         case .hut: CGRect(x: 20, y: 140, width: 146, height: 14)
@@ -154,6 +192,7 @@ enum Prop: Hashable, Sendable {
     func draw(_ ctx: inout GraphicsContext) {
         switch self {
         case .tree(let v): WorldPainter.tree(&ctx, variant: v)
+        case .understory(let v): WorldPainter.understory(&ctx, variant: v)
         case .tent: WorldPainter.tent(&ctx)
         case .tallyTree(let marks, let tier): WorldPainter.tallyTree(&ctx, marks: marks, tier: tier)
         case .hut: WorldPainter.hut(&ctx)
@@ -171,15 +210,6 @@ enum Prop: Hashable, Sendable {
 enum WorldPainter {
 
     // MARK: Trees
-
-    /// A broadleaf tree seen from above at three-quarters: a short trunk
-    /// with a root flare under a canopy of overlapping lobes. The broadleaf
-    /// shape is the web canopy's lesson: stacked tiers read as a pine.
-    static func tree(_ ctx: inout GraphicsContext, variant: Int) {
-        let lobes = canopyLobes(variant, cx: 64, cy: 62, scale: 1)
-        trunk(&ctx, cx: 64, top: 96, bottom: 144, width: 15)
-        canopy(&ctx, lobes, seed: variant * 31 + 5)
-    }
 
     static func canopyLobes(_ variant: Int, cx: CGFloat, cy: CGFloat, scale k: CGFloat) -> [(CGFloat, CGFloat, CGFloat)] {
         let base: [(CGFloat, CGFloat, CGFloat)]
@@ -213,26 +243,28 @@ enum WorldPainter {
     /// Overlapping lobes: one outlined mass, a shadow mass low and right, a
     /// lit crown on each lobe's upper left, and leaf clusters drawn as small
     /// scalloped tufts across it.
-    static func canopy(_ ctx: inout GraphicsContext, _ lobes: [(CGFloat, CGFloat, CGFloat)], seed: Int) {
+    static func canopy(_ ctx: inout GraphicsContext, _ lobes: [(CGFloat, CGFloat, CGFloat)], seed: Int, tones: CanopyTones = .leaf, squash k: CGFloat = 1) {
+        func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { ellipse(x, y, r, r * k) }
         var shape = Path()
         for (x, y, r) in lobes { shape = shape.union(circle(x, y, r)) }
-        inked(&ctx, shape, Theme.foliage)
+        inked(&ctx, shape, tones.base)
         let box = shape.boundingRect
         inside(ctx, shape) { c in
             // The underside, in shade.
             c.fill(ellipse(box.midX + box.width * 0.14, box.maxY - box.height * 0.08, box.width * 0.5, box.height * 0.3),
-                   with: .color(WorldTone.leafDark.opacity(0.9)))
+                   with: .color(tones.dark.opacity(0.9)))
             // Each lobe lit on its upper left, its lower right edge darker.
             for (x, y, r) in lobes {
-                c.fill(circle(x - r * 0.24, y - r * 0.28, r * 0.62), with: .color(WorldTone.leafLight.opacity(0.85)))
-                c.fill(circle(x - r * 0.36, y - r * 0.42, r * 0.28), with: .color(WorldTone.leafLit.opacity(0.7)))
+                c.fill(circle(x - r * 0.24, y - r * 0.28, r * 0.62), with: .color(tones.light.opacity(0.85)))
+                c.fill(circle(x - r * 0.36, y - r * 0.42, r * 0.28), with: .color(tones.lit.opacity(0.7)))
             }
             // The seams between lobes, so the canopy reads as clumps: only
             // each lobe's shaded lower-right edge, where it overhangs the next.
             for (x, y, r) in lobes {
                 var arc = Path()
-                arc.addArc(center: P(x + 1, y + 1), radius: r, startAngle: .degrees(-10), endAngle: .degrees(100), clockwise: false)
-                c.stroke(arc, with: .color(WorldTone.leafDark.opacity(0.6)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+                arc.addArc(center: .zero, radius: r, startAngle: .degrees(-10), endAngle: .degrees(100), clockwise: false)
+                arc = arc.applying(CGAffineTransform(a: 1, b: 0, c: 0, d: k, tx: x + 1, ty: y + 1))
+                c.stroke(arc, with: .color(tones.dark.opacity(0.6)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
             }
             // Leaf tufts: little three-scallop marks.
             for i in 0..<22 {
@@ -245,7 +277,7 @@ enum WorldPainter {
                 tuft.addQuadCurve(to: P(fx - 1.7, fy), control: P(fx - 3.4, fy + 2.6))
                 tuft.addQuadCurve(to: P(fx + 1.7, fy), control: P(fx, fy + 2.6))
                 tuft.addQuadCurve(to: P(fx + 5, fy), control: P(fx + 3.4, fy + 2.6))
-                c.stroke(tuft, with: .color(lit ? WorldTone.leafLit.opacity(0.8) : WorldTone.leafDark.opacity(0.7)),
+                c.stroke(tuft, with: .color(lit ? tones.lit.opacity(0.8) : tones.dark.opacity(0.7)),
                          style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
             }
         }

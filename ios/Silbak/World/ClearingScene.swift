@@ -116,6 +116,9 @@ final class ClearingScene: SKScene {
             content.addChild(node)
         }
 
+        for spot in layout.understory {
+            addProp(.understory(variant: spot.variant), at: spot.foot, size: spot.size)
+        }
         for spot in layout.trees {
             addProp(.tree(variant: spot.variant), at: spot.foot, size: spot.size)
         }

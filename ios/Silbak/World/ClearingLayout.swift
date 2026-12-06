@@ -149,6 +149,34 @@ struct ClearingLayout: Equatable {
         return spots
     }
 
+    /// The understory band along the edges, under and between the trees:
+    /// big leaves, ginger, ferns and vines, so the clearing reads as cut out
+    /// of thick forest. Variants cycle through `Prop.understory`'s four.
+    var understory: [TreeSpot] {
+        var spots: [TreeSpot] = []
+        func add(_ u: CGFloat, _ v: CGFloat, _ variant: Int, _ size: CGFloat) {
+            spots.append(TreeSpot(foot: pt(u, v), variant: variant, size: size))
+        }
+        // Down each side, two staggered rows. Gaps by the tent (left,
+        // v ≈ 0.5) and the tally tree (right) keep them clear.
+        let left: [(CGFloat, CGFloat)] = [(0.04, 0.12), (0.09, 0.2), (0.02, 0.31), (0.07, 0.38), (0.01, 0.58),
+                                          (0.08, 0.7), (0.02, 0.77), (0.09, 0.88), (0.03, 1.02), (0.1, 1.07),
+                                          (0.02, 1.2), (0.08, 1.26), (0.03, 1.36)]
+        let right: [(CGFloat, CGFloat)] = [(0.96, 0.1), (0.91, 0.17), (0.99, 0.28), (0.93, 0.35), (0.99, 0.6),
+                                           (0.92, 0.64), (0.97, 0.79), (0.91, 0.86), (0.98, 1.0), (0.9, 1.05),
+                                           (0.97, 1.18), (0.92, 1.24), (0.98, 1.34)]
+        for (i, (u, v)) in left.enumerated() { add(u, v, i, 1.15 + CGFloat(i % 3) * 0.15) }
+        for (i, (u, v)) in right.enumerated() { add(u, v, i + 2, 1.15 + CGFloat((i + 1) % 3) * 0.15) }
+        // Across the top, either side of the trail's gap.
+        for (i, (u, v)) in [(0.2, 1.38), (0.36, 1.4), (0.48, 1.37), (0.78, 1.39), (0.88, 1.41)].enumerated() {
+            add(u, v, i + 1, 1.25)
+        }
+        // Along the pond's back corners.
+        add(0.14, 0.04, 0, 1.1)
+        add(0.86, 0.05, 1, 1.1)
+        return spots
+    }
+
     /// The ground your ape can stand on: the world minus a margin, and
     /// never in the pond.
     func walkable(_ p: CGPoint) -> CGPoint {

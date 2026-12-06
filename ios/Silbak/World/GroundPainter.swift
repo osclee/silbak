@@ -19,6 +19,21 @@ struct GroundPainter {
         let world = layout.world
         ctx.fill(Path(CGRect(origin: .zero, size: tile.size)), with: .color(Theme.grass))
 
+        // The forest's shade at the edges: a scalloped band down each side
+        // and across the top, flat, where the canopy hangs over the floor.
+        for i in 0..<Int(world.height / 40) + 2 {
+            let y = CGFloat(i) * 40 - 20
+            for (k, x) in [CGFloat(0), world.width].enumerated() {
+                let r = 44 + speckleNoise(291 + k, i) * 30
+                let c = f(CGPoint(x: x + (k == 0 ? -1 : 1) * speckleNoise(293 + k, i) * 14, y: y))
+                ctx.fill(circle(c.x, c.y, r), with: .color(WorldTone.floorShade))
+            }
+        }
+        for i in 0..<Int(world.width / 36) + 2 {
+            let c = f(CGPoint(x: CGFloat(i) * 36 - 10, y: world.height + 10))
+            ctx.fill(circle(c.x, c.y, 52 + speckleNoise(295, i) * 30), with: .color(WorldTone.floorShade))
+        }
+
         // Paler patches where the sun lies on the grass.
         for i in 0..<14 {
             let c = CGPoint(x: speckleNoise(301, i) * world.width, y: speckleNoise(302, i) * world.height)
