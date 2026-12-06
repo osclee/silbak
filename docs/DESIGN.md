@@ -2,8 +2,10 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.16 · Owner: Oz · Last updated: 2026-12-06
+Status: draft v0.17 · Owner: Oz · Last updated: 2026-12-06
 
+> **v0.17 changelog:** the clearing's ape figure exists (iOS, `WORLD-PLAN.md` phase 2): a full-body gorilla in front, back and side views, idle and walk poses, drawn from the same four traits and by the same rules as the rung portrait, and baked to textures at launch. It walks at 48pt. Four world tokens joined §6 (`--grass`, `--foliage`, `--path`, `--water`, iOS only), and the `--fur*` palette now belongs to the portrait and the figure both. See §6, "The clearing's figures".
+>
 > **v0.16 changelog:** a home base around the daily is planned for iOS (`docs/WORLD-PLAN.md`): a clearing seen from above, three-quarter top-down, on an upright iPhone, where the player's ape walks around. It has a hut they furnish, a trader, earned coins, practice troops ("Forage") and other primates who hand out puzzle-variant challenges. Silbak stays a daily puzzle with a cozy home base, but the home base becomes how you move around the app: when the clearing lands, the tab bar goes, and Today, Archive and Stats become places your ape walks to (today's troop, the research tent, the tally tree). Today's troop stands where the app opens, so the daily stays one tap away. A first launch and a notification tap open the board directly. The clearing's art is vector, drawn in code under this document's portrait rendering rules (§6, "The clearing's figures"). Two non-goals change. Unlimited play is now allowed, but only as practice that never touches the streak, `played`, leaderboards or par, with coin payouts capped each day so the daily stays the main way to earn. Monetization stays a non-goal, now stated outright for the coins: they are earned and can never be bought. Nothing about the daily's rules changes. See §1, §6 and §7.
 >
 > **v0.15 changelog:** the iPhone app stopped being a page. It had ported the web screens one for one, so it opened with a rules paragraph and a stack of labelled panels, and the board ran two screens tall with Submit below the ladder. On iOS now, the board fits one screen: the wordmark lives in the navigation bar, the field notes lose their nameplate, rungs are compact, and Submit sits in a bar pinned above the tab bar with the last count and a pip per guess. The guesses and the ledger share one panel. A solve lights every rung banana, and a loss trades the ladder into the true order; a result sheet with a countdown to the next troop follows either. The Rules tab became a Stats tab, with the guess distribution and the reminder setting. The rules themselves are four one-line tips during the first game plus a four-card sheet behind a ? button. Popover tips don't count as the tutorial modal the "learnable in one turn" pillar rules out. Web is unchanged. See §1 and §7, "iOS".
@@ -290,6 +292,11 @@ The world is still a primatology field station in montane cloud forest, not a zo
 --skin      #5C5654   portrait bare skin: face, ear, knuckle pad, sole
 --silver    #C2BEB6   portrait silver: saddle, flecks, elder greying
 
+--grass     #8CC063   the clearing's ground (iOS only, v0.17)
+--foliage   #3E8E41   leaves and canopy in the clearing (iOS only)
+--path      #EDD9A8   the dirt path: paler and yellower than --rock, so wood doesn't melt into it (iOS only)
+--water     #5DB3C4   the pond (iOS only)
+
 --relief-edge-card  #245631   extruded side of a --card block (panels, rungs, the verdict strip)
 --relief-edge-bark  #1A502A   extruded side of a --bark block (ledger keys, history chips)
 --relief-edge-moss  #2A2318   extruded side of the selected rung's --moss surface
@@ -297,7 +304,7 @@ The world is still a primatology field station in montane cloud forest, not a zo
 --relief-lift-sm     2px      the same for a key- or chip-scale block
 ```
 
-The five `--fur*`/`--skin`/`--silver` tokens are the portrait's and nothing else's (v0.6). They exist so the gorilla can be a gorilla-colored gorilla without the page's greens having to bend around it. One caveat is load-bearing: `--silver` is luminance-matched to `--rock`, the disc the portrait sits on (~1:1). Silver must therefore never reach the silhouette edge unbounded — the portrait keeps a `--fur-deep` outline between any silver and the frame (see Portraits).
+The five `--fur*`/`--skin`/`--silver` tokens are the apes' and nothing else's: the portrait's (v0.6) and, since v0.17, the clearing's figure, which is the same animal drawn whole. `--fur-deep` is also the ink outline of everything standing in the clearing (WORLD-PLAN W9). They exist so the gorilla can be a gorilla-colored gorilla without the page's greens having to bend around it. One caveat is load-bearing: `--silver` is luminance-matched to `--rock`, the disc the portrait sits on (~1:1). Silver must therefore never reach the silhouette edge unbounded — the portrait keeps a `--fur-deep` outline between any silver and the frame (see Portraits).
 
 `--sky` (`#7FA8C9`, formerly "ranks higher") was removed in v0.2 — it has no remaining use now that feedback is binary.
 
@@ -392,11 +399,42 @@ The engine's gating (juveniles carry at most `flecked`, subadults at most `part-
 
 A player should be able to read a rung before reading its label. Rung portraits render at 56px. If portraits stop being legible at 46px, simplify the silhouette rather than enlarging the glyph.
 
-### The clearing's figures (v0.16, planned)
+### The clearing's figures (v0.17)
 
-The iOS clearing (`docs/WORLD-PLAN.md`) needs apes that walk, seen from above in three-quarter top-down. They can't be the portrait: a 56px profile on a disc has one view and no gait. So the clearing gets a second drawing, a full-body **figure**, with front, back and side views and idle and walk poses. It is not a new style, though. It follows every rendering rule above: the `--fur-deep` outline built from underlays, one base fill per part, flat shading masses clipped inside each part and lit from the upper left, `--silver` kept off the silhouette edge, and no blur anywhere. It also carries the same trait tells (crest and scale for age, hump and limbs for build, saddle area for silver, the cheek cut for scar), so an ape on a rung and the same ape in the clearing read as one animal. Other primates and every object in the clearing (trees, the hut, furniture) are drawn the same way, at the same camera angle.
+The iOS clearing (`docs/WORLD-PLAN.md`) needs apes that walk, seen from above in three-quarter top-down. They can't be the portrait: a 56px profile on a disc has one view and no gait. So the clearing has a second drawing, a full-body **figure** (`ios/Silbak/Figure/`), with front, back and side views and idle and walk poses. It is not a new style. It follows every rendering rule above: the `--fur-deep` outline built from underlays, one base fill per part, flat shading masses clipped inside each part and lit from the upper left, `--silver` kept off the silhouette edge by an inner rim, and no blur anywhere. It reads the portrait's own tables (crest heights, hump and limb factors, saddle extents) and, in the side view, the portrait's own paths, so a tell that moves on the rung moves in the clearing too.
 
-The clearing is vector by decision, not pixel art. The web's canopy scene (below) was pixel art behind a vector board, and that split is not repeated: the world and the board share one style. `--banana` keeps its reservation in the world too. A banana drawn as fruit takes its own colour, never the token.
+**Size.** The figure walks at **48pt**, the box around a prime adult's side view with its feet at the bottom. That is just above the portrait's 46px legibility floor, small enough that six troop apes and yours share the launch view with the hut, tent and tally tree, and no smaller than a 44pt tap target.
+
+**Stylization: a little chunkier than the portrait**, because seen from above at walking size the portrait's proportions lose the head:
+
+- The head is 20% larger against the body, limbs 10% thicker, and the body sits a little lower on them.
+- The crest is 15% taller. It is the age tell that survives being seen from above.
+- Age scales the whole animal far more than on the rung: juvenile 0.72, subadult 0.86, prime and elder 1.0. On a rung each ape has its own disc. In the clearing a juvenile stands beside adults and has to look small.
+
+**The views.** Every view is a knuckle-walking quadruped:
+
+- **Side** is the portrait's profile, re-posed, and faces left as the portrait does, so the upper-left light falls on the face. Right-facing is this drawing mirrored. The far feet stand higher than the near ones: that, more than anything, puts it on the ground of a top-down scene.
+- **Front** puts the head low and in front, with the shoulders and hump rising behind it. Seen from above, the back stands higher on screen than the head. The face is the portrait's `--skin` mask seen head-on: heavy brow, two eyes with `--paper` glints, broad nostrils. The head gets its own thin edge where it stands in front of the back, the one buried contour the figure draws, because without it the crest vanishes into the shoulders.
+- **Back** is a V: shoulders far wider than the hips, the head sunk low between them with its crest above the shoulder line, and the arms hanging at the sides. The head rises and sinks with the hump, so the shoulders frame it the same way on every build. Two first attempts are worth not repeating. A round torso read as a grey bell. A saddle starting at the shoulders read as a grey loaf.
+
+**Trait tells**, carried over from the portrait:
+
+| Trait | Side | Front | Back |
+|---|---|---|---|
+| Age | Scale, crest, head size, muzzle, greying (as the portrait) | Scale, crest peak above the brow, greying at the temples and crest | Scale, crest peak above the shoulders |
+| Build | Hump, torso and limb thickness (as the portrait) | Height of the back's dome behind the head, limb thickness | Shoulder height, torso width, limb thickness |
+| Silver | The portrait's saddle, thigh included | A band along the top of the back, behind the head, deepening with extent | A shield on the back below dark shoulders, growing toward the rump with extent |
+| Scar | The portrait's cheek cut | On the viewer's right cheek: the ape's left, the cheek the portrait shows | None |
+
+**Poses** are parameters, not separate drawings: a swing, a lift for each diagonal pair of limbs, a body bob and a breath. The walk is a diagonal-pair knuckle-walk in 4 frames at 8fps. Idle is a 2-frame breath at 1.5fps.
+
+**The contact shadow is not part of the figure.** It is a flat, unblurred ellipse of `--fur-deep` at 25%, drawn separately so the walk's bob lifts the body off it.
+
+**Textures.** `FigureAtlas` draws each figure, view and frame once into a bitmap at the screen's scale and caches it (W12). At launch it renders today's troop, 108 frames in about 15ms on the Simulator. The right-facing side is flipped, not stored.
+
+**The debug Figures tab** (`DevFiguresView`) shows all 78 trait combinations × 3 views × 6 frames from the atlas, beside each ape's portrait, animated or as a filmstrip, at 48pt or 3×. It is the figure's only test, so look at the whole matrix after any change to `Figure/`, and at the Apes tab too if a shared tell moved.
+
+Other primates and every object in the clearing (trees, the hut, furniture) will be drawn the same way, at the same camera angle. The clearing is vector by decision, not pixel art. The web's canopy scene (below) was pixel art behind a vector board, and that split is not repeated: the world and the board share one style. `--banana` keeps its reservation in the world too. A banana drawn as fruit takes its own colour, never the token, and the figure uses no banana at all.
 
 ### The mark: favicon and app icon
 

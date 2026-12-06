@@ -56,12 +56,16 @@ struct PortraitDisc: View {
 }
 
 // MARK: - Tables (ApeGlyph.tsx)
+//
+// Internal, not private: the world figure (`Figure/FigurePainter.swift`)
+// reads the same tables, paths, crest and saddle, so a tell that moves here
+// moves in the clearing too (WORLD-PLAN W10).
 
-private struct BuildScale { let sx, sy, limb, hump: CGFloat }
-private struct AgeShape { let body, head, crest, muzzle, eye: CGFloat; let greying: Bool }
-private struct Saddle { let extent, patch: CGFloat; let flecks: Int; let thigh: Bool }
+struct BuildScale { let sx, sy, limb, hump: CGFloat }
+struct AgeShape { let body, head, crest, muzzle, eye: CGFloat; let greying: Bool }
+struct Saddle { let extent, patch: CGFloat; let flecks: Int; let thigh: Bool }
 
-private func buildScale(_ b: Build) -> BuildScale {
+func buildScale(_ b: Build) -> BuildScale {
     switch b {
     case .slight: BuildScale(sx: 0.93, sy: 0.86, limb: 0.85, hump: 0.7)
     case .solid: BuildScale(sx: 1, sy: 1, limb: 1, hump: 1)
@@ -69,7 +73,7 @@ private func buildScale(_ b: Build) -> BuildScale {
     }
 }
 
-private func ageShape(_ a: Age) -> AgeShape {
+func ageShape(_ a: Age) -> AgeShape {
     switch a {
     case .juvenile: AgeShape(body: 0.9, head: 0.88, crest: 0, muzzle: 0.82, eye: 2.6, greying: false)
     case .subadult: AgeShape(body: 0.96, head: 0.8, crest: 2, muzzle: 0.92, eye: 2.3, greying: false)
@@ -78,7 +82,7 @@ private func ageShape(_ a: Age) -> AgeShape {
     }
 }
 
-private func saddle(_ s: Silver) -> Saddle? {
+func saddle(_ s: Silver) -> Saddle? {
     switch s {
     case .none: nil
     case .flecked: Saddle(extent: 0.28, patch: 0.3, flecks: 26, thigh: false)
@@ -87,7 +91,7 @@ private func saddle(_ s: Silver) -> Saddle? {
     }
 }
 
-private enum Paths {
+enum PortraitPaths {
     static let torso = svgPath("M24 56 C23 44 29 30 46 25 C60 26 73 31 81 40 C88 47 91 53 90 60 C88 66 78 69 65 69 C48 69 32 66 27 61 C24 59 24 58 24 56 Z")
     static let forelimb = svgPath("M26 44 C24 56 24 70 25 79 C25 84 30 87 36 87 C42 87 45 84 45 79 C46 66 46 54 45 44 Z")
     static let hindlimb = svgPath("M58 48 C55 60 55 70 56 77 C54 78 53 80 53 83 C53 86 57 87 64 87 C71 87 76 86 76 83 C76 79 74 77 72 75 C75 64 76 56 76 48 Z")
@@ -125,31 +129,15 @@ private enum Paths {
 }
 
 /// Shoulder hump: an ellipse riding on the withers. Its vertical radius is the build tell.
-private let humpCenter = CGPoint(x: 52, y: 30)
-private let humpRx: CGFloat = 13
-private let humpRyBase: CGFloat = 6
+let humpCenter = CGPoint(x: 52, y: 30)
+let humpRx: CGFloat = 13
+let humpRyBase: CGFloat = 6
 
 /// Ink weight of the silhouette outline, in glyph units (≈1.1pt at 56pt).
 private let ink: CGFloat = 4
 
-private func ellipse(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
-    Path(ellipseIn: CGRect(x: cx - rx, y: cy - ry, width: 2 * rx, height: 2 * ry))
-}
-
-private func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) -> Path { ellipse(cx, cy, r, r) }
-
-/// Cheap deterministic hash (display-only fur texture, not gameplay RNG).
-/// Same bits as the TS `speckleNoise`: `Math.imul` is a wrapping 32-bit multiply.
-private func speckleNoise(_ seed: Int, _ i: Int) -> CGFloat {
-    let s = UInt32(truncatingIfNeeded: seed)
-    var h = s ^ (UInt32(truncatingIfNeeded: i &+ 0x9e37_79b9) &* 0x85eb_ca6b)
-    h = (h ^ (h >> 15)) &* (1 | h)
-    h = (h &+ ((h ^ (h >> 7)) &* (61 | h))) ^ h
-    return CGFloat(h ^ (h >> 14)) / 4_294_967_296
-}
-
 /// The sagittal crest, solved back from its peak (see `crestPath` in ApeGlyph.tsx).
-private func crestPath(_ height: CGFloat) -> Path? {
+func crestPath(_ height: CGFloat) -> Path? {
     guard height > 0 else { return nil }
     let cx: CGFloat = 26
     let halfWidth = 14 + height * 0.35
@@ -164,27 +152,9 @@ private func crestPath(_ height: CGFloat) -> Path? {
     return p
 }
 
-/// A polyline as a run of small outward-bulging quadratic arcs, so the saddle's
-/// edge reads as tufts of fur. Appends to `path` from its current point.
-private func scallop(_ path: inout Path, _ points: [CGPoint], step: CGFloat, amp: CGFloat) {
-    for s in 0..<(points.count - 1) {
-        let p0 = points[s], p1 = points[s + 1]
-        let len = hypot(p1.x - p0.x, p1.y - p0.y)
-        let n = max(1, Int((len / step).rounded()))
-        let nx = -(p1.y - p0.y) / len
-        let ny = (p1.x - p0.x) / len
-        for i in 0..<n {
-            let t0 = (CGFloat(i) + 0.5) / CGFloat(n), t1 = CGFloat(i + 1) / CGFloat(n)
-            let control = CGPoint(x: p0.x + (p1.x - p0.x) * t0 + nx * amp, y: p0.y + (p1.y - p0.y) * t0 + ny * amp)
-            let end = CGPoint(x: p0.x + (p1.x - p0.x) * t1, y: p0.y + (p1.y - p0.y) * t1)
-            path.addQuadCurve(to: end, control: control)
-        }
-    }
-}
-
 /// The saddle region in torso space; `extent` 0…1 moves its boundary from just
 /// behind the withers to the rump. Overshoots the torso deliberately — it is clipped.
-private func saddlePath(_ extent: CGFloat) -> Path {
+func saddlePath(_ extent: CGFloat) -> Path {
     let xFront = 38 + extent * 10
     let xEnd = 46 + extent * 46
     let yBottom = 25 + extent * 40
@@ -203,11 +173,6 @@ private func saddlePath(_ extent: CGFloat) -> Path {
 }
 
 // MARK: - Drawing
-
-/// `translate(a b) scale(sx sy) translate(-a -b)` — scaling about a point.
-private func scaled(about x: CGFloat, _ y: CGFloat, _ sx: CGFloat, _ sy: CGFloat) -> CGAffineTransform {
-    CGAffineTransform(translationX: x, y: y).scaledBy(x: sx, y: sy).translatedBy(x: -x, y: -y)
-}
 
 private struct GlyphPainter {
     let id: Int
@@ -231,9 +196,9 @@ private struct GlyphPainter {
 
         let humpRy = humpRyBase * b.hump
         let hump = ellipse(humpCenter.x, humpCenter.y, humpRx, humpRy)
-        let torsoUnion = Paths.torso.union(hump)
+        let torsoUnion = PortraitPaths.torso.union(hump)
         let crest = crestPath(a.crest)
-        var headUnion = Paths.cranium.union(Paths.muzzle)
+        var headUnion = PortraitPaths.cranium.union(PortraitPaths.muzzle)
         if let crest { headUnion = headUnion.union(crest) }
 
         let flecks = fleckPositions(saddle)
@@ -250,8 +215,8 @@ private struct GlyphPainter {
         ctx.concatenate(bodyT)
 
         // Far-side limbs: outlined, then washed darker so they recede.
-        let farFore = Paths.farForelimb.applying(limbT(42))
-        let farHind = Paths.farHindlimb.applying(limbT(76))
+        let farFore = PortraitPaths.farForelimb.applying(limbT(42))
+        let farHind = PortraitPaths.farHindlimb.applying(limbT(76))
         for p in [farFore, farHind] {
             ctx.fill(p, with: .color(Theme.fur))
             ctx.stroke(p, with: .color(Theme.furDeep), style: roundInk)
@@ -265,8 +230,8 @@ private struct GlyphPainter {
         // The near silhouette, as parts in body space.
         let parts: [Path] = [
             torsoUnion.applying(torsoT),
-            Paths.hindlimb.applying(limbT(64)),
-            Paths.forelimb.applying(limbT(36)),
+            PortraitPaths.hindlimb.applying(limbT(64)),
+            PortraitPaths.forelimb.applying(limbT(36)),
             headUnion.applying(headT),
         ]
         // Ink underlay (the union of these is the outline), then the base fill
@@ -282,10 +247,10 @@ private struct GlyphPainter {
             var t = ctx
             t.concatenate(torsoT)
             t.clip(to: torsoUnion)
-            t.fill(Paths.bellyShadow, with: .color(Theme.furDeep.opacity(0.45)))
+            t.fill(PortraitPaths.bellyShadow, with: .color(Theme.furDeep.opacity(0.45)))
             t.fill(ellipse(37, 46, 12, 7), with: .color(Theme.furDeep.opacity(0.35)))
             t.fill(ellipse(48, 26.5, 9, 3.6 + humpRy * 0.25), with: .color(Theme.furLight.opacity(0.8)))
-            t.stroke(Paths.backHighlight, with: .color(Theme.furLight.opacity(0.5)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            t.stroke(PortraitPaths.backHighlight, with: .color(Theme.furLight.opacity(0.5)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             t.fill(ellipse(84, 47, 5, 6), with: .color(Theme.furLight.opacity(0.45)))
             if let saddle {
                 t.drawLayer { layer in
@@ -301,9 +266,9 @@ private struct GlyphPainter {
             t.clip(to: Path(CGRect(x: 0, y: 0, width: 100, height: 58)))
             var rimTorso = t
             rimTorso.clip(to: hump, options: .inverse)
-            rimTorso.stroke(Paths.torso, with: .color(Theme.furDeep), lineWidth: 3)
+            rimTorso.stroke(PortraitPaths.torso, with: .color(Theme.furDeep), lineWidth: 3)
             var rimHump = t
-            rimHump.clip(to: Paths.torso, options: .inverse)
+            rimHump.clip(to: PortraitPaths.torso, options: .inverse)
             rimHump.stroke(hump, with: .color(Theme.furDeep), lineWidth: 3)
         }
 
@@ -311,13 +276,13 @@ private struct GlyphPainter {
         do {
             var h = ctx
             h.concatenate(limbT(64))
-            h.clip(to: Paths.hindlimb)
-            h.fill(Paths.shin, with: .color(Theme.furLight.opacity(0.55)))
-            h.fill(Paths.hamstring, with: .color(Theme.furDeep.opacity(0.4)))
+            h.clip(to: PortraitPaths.hindlimb)
+            h.fill(PortraitPaths.shin, with: .color(Theme.furLight.opacity(0.55)))
+            h.fill(PortraitPaths.hamstring, with: .color(Theme.furDeep.opacity(0.4)))
             if saddle?.thigh == true {
                 h.drawLayer { layer in
                     layer.opacity = 0.9
-                    layer.fill(Paths.thighSaddle, with: silverFill)
+                    layer.fill(PortraitPaths.thighSaddle, with: silverFill)
                 }
             }
             h.fill(ellipse(65, 85.5, 10, 2.6), with: .color(Theme.skin))
@@ -327,11 +292,11 @@ private struct GlyphPainter {
         do {
             var f = ctx
             f.concatenate(limbT(36))
-            f.clip(to: Paths.forelimb)
-            f.fill(Paths.forearm, with: .color(Theme.furLight.opacity(0.55)))
-            f.fill(Paths.foreShadow, with: .color(Theme.furDeep.opacity(0.4)))
+            f.clip(to: PortraitPaths.forelimb)
+            f.fill(PortraitPaths.forearm, with: .color(Theme.furLight.opacity(0.55)))
+            f.fill(PortraitPaths.foreShadow, with: .color(Theme.furDeep.opacity(0.4)))
             f.fill(ellipse(35, 85, 9, 2.8), with: .color(Theme.skin))
-            f.stroke(Paths.knuckles, with: .color(Theme.furDeep.opacity(0.6)), lineWidth: 1)
+            f.stroke(PortraitPaths.knuckles, with: .color(Theme.furDeep.opacity(0.6)), lineWidth: 1)
         }
 
         // Head, drawn last so it sits in front of the shoulder.
@@ -342,7 +307,7 @@ private struct GlyphPainter {
             c.clip(to: headUnion)
             c.fill(ellipse(24, 19 - a.crest * 0.6, 10, 5), with: .color(Theme.furLight.opacity(0.7)))
             c.fill(ellipse(39, 37, 8, 8), with: .color(Theme.furDeep.opacity(0.35)))
-            c.fill(Paths.face, with: .color(Theme.skin))
+            c.fill(PortraitPaths.face, with: .color(Theme.skin))
             if a.greying {
                 c.fill(ellipse(32, 26, 4.5, 3), with: .color(Theme.silver.opacity(0.45)))
                 c.fill(ellipse(26, 14 - a.crest + 2.5, 6, 2.5), with: .color(Theme.silver.opacity(0.5)))
@@ -353,21 +318,21 @@ private struct GlyphPainter {
         head.stroke(circle(36.5, 31.5, 3.2), with: .color(Theme.furDeep), lineWidth: 1.2)
         head.fill(circle(36.5, 31.5, 1.3), with: .color(Theme.furDeep.opacity(0.6)))
         // Brow ridge, heavy.
-        head.stroke(Paths.brow, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+        head.stroke(PortraitPaths.brow, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 3, lineCap: .round))
         if a.greying {
-            head.stroke(Paths.browGrey, with: .color(Theme.silver.opacity(0.6)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+            head.stroke(PortraitPaths.browGrey, with: .color(Theme.silver.opacity(0.6)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
         }
         // Eye: deep-set, dark, one glint.
         head.fill(ellipse(14.5, 37, a.eye * 1.1, a.eye), with: .color(Theme.furDeep))
         head.fill(circle(14.5 - a.eye * 0.35, 37 - a.eye * 0.35, a.eye * 0.38), with: .color(Theme.paper.opacity(0.9)))
         // Nostril, mouth, cheek crease.
-        head.stroke(Paths.nostril, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 1.7, lineCap: .round))
-        head.stroke(Paths.mouth, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-        head.stroke(Paths.cheek, with: .color(Theme.furDeep.opacity(0.55)), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+        head.stroke(PortraitPaths.nostril, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 1.7, lineCap: .round))
+        head.stroke(PortraitPaths.mouth, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+        head.stroke(PortraitPaths.cheek, with: .color(Theme.furDeep.opacity(0.55)), style: StrokeStyle(lineWidth: 1, lineCap: .round))
         // Scar: one short diagonal cut on the bare cheek, clear of the eye.
         if scar {
-            head.stroke(Paths.scar, with: .color(Theme.furDeep.opacity(0.45)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
-            head.stroke(Paths.scar, with: .color(Theme.blood.opacity(0.92)), style: StrokeStyle(lineWidth: 2.1, lineCap: .round))
+            head.stroke(PortraitPaths.scar, with: .color(Theme.furDeep.opacity(0.45)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
+            head.stroke(PortraitPaths.scar, with: .color(Theme.blood.opacity(0.92)), style: StrokeStyle(lineWidth: 2.1, lineCap: .round))
         }
     }
 
@@ -391,51 +356,4 @@ private struct GlyphPainter {
              0.6 + speckleNoise(id + 71, i * 3 + 2) * 0.7)
         }
     }
-}
-
-// MARK: - SVG path data
-
-/// Parses the subset of SVG path data the glyph uses: absolute M, L, H, V, C,
-/// Q and Z. Anything else is a programming error in a literal above.
-private func svgPath(_ d: String) -> Path {
-    var path = Path()
-    var tokens: [String] = []
-    var number = ""
-    func flush() { if !number.isEmpty { tokens.append(number); number = "" } }
-    for ch in d {
-        if ch.isLetter { flush(); tokens.append(String(ch)) }
-        else if ch == " " || ch == "," { flush() }
-        else if ch == "-" && !number.isEmpty { flush(); number.append(ch) }
-        else { number.append(ch) }
-    }
-    flush()
-
-    var i = 0
-    var command = "M"
-    var current = CGPoint.zero
-    func next() -> CGFloat {
-        defer { i += 1 }
-        return CGFloat(Double(tokens[i])!)
-    }
-    func point() -> CGPoint { CGPoint(x: next(), y: next()) }
-    while i < tokens.count {
-        if let c = tokens[i].first, c.isLetter { command = tokens[i]; i += 1 }
-        switch command {
-        case "M": current = point(); path.move(to: current); command = "L"
-        case "L": current = point(); path.addLine(to: current)
-        case "H": current.x = next(); path.addLine(to: current)
-        case "V": current.y = next(); path.addLine(to: current)
-        case "C":
-            let c1 = point(), c2 = point()
-            current = point()
-            path.addCurve(to: current, control1: c1, control2: c2)
-        case "Q":
-            let c = point()
-            current = point()
-            path.addQuadCurve(to: current, control: c)
-        case "Z": path.closeSubpath()
-        default: preconditionFailure("Unsupported SVG path command \(command)")
-        }
-    }
-    return path
 }
