@@ -90,7 +90,10 @@ private func json(_ p: Puzzle) -> JSON {
 }
 
 private func fail(_ msg: String) -> Never {
-    fputs(JSON.object([("error", .string(msg))]).compact() + "\n", stderr)
+    // write(2) rather than fputs(stderr): Glibc's `stderr` is a mutable
+    // global, which Swift 6's strict concurrency rejects on Linux.
+    let line = JSON.object([("error", .string(msg))]).compact() + "\n"
+    _ = line.withCString { write(2, $0, strlen($0)) }
     exit(1)
 }
 
