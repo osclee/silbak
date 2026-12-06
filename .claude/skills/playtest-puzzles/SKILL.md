@@ -11,29 +11,36 @@ This captures a workflow that's been run twice for real, successful results: onc
 
 Two constraints shape everything below:
 
-1. **It has to be genuinely blind.** An agent that reads `grade.ts`, `troop.ts`, or `select.ts` to "check its work," or calls `generate()`/`grade()` directly instead of going through the CLI, isn't playtesting — it's grading its own homework with the answer key open. The value of this whole exercise is a signal about real difficulty, and that signal is worthless if it's contaminated.
+1. **It has to be genuinely blind.** An agent that reads the engine source (`Grade.swift`, `Troop.swift`, `Select.swift`, or their TypeScript twins `grade.ts`, `troop.ts`, `select.ts`) to "check its work," or calls `generate()`/`grade()` directly instead of going through the CLI, isn't playtesting — it's grading its own homework with the answer key open. The value of this whole exercise is a signal about real difficulty, and that signal is worthless if it's contaminated.
 2. **It has to parallelize cleanly.** Browser-based play shares one session's state across tabs, which doesn't scale to 5 independent agents. A stateless CLI that regenerates the puzzle fresh from a deterministic seed each call sidesteps that entirely — no state file, nothing to coordinate, nothing for one agent's actions to corrupt for another's.
 
-Both constraints are why `packages/engine/scripts/playtest-cli.ts` exists. If a future engine change deletes or breaks it, rebuild it before playtesting — see "The CLI contract" below for exactly what it needs to do.
+Both constraints are why the playtest CLI exists. If a future engine change deletes or breaks it, rebuild it before playtesting — see "The CLI contract" below for exactly what it needs to do.
+
+## Which engine
+
+The Swift engine (`ios/SilbakEngine`) leads; the TypeScript engine (`packages/engine`) is frozen apart from bug fixes and keeps powering the web app (`docs/IOS-PLAN.md` D12). **Playtest the Swift engine** unless the user is asking about the web game specifically. At engine v3 the two produce identical puzzles (the Swift golden test guards that), so earlier TS-run numbers below are directly comparable; once Swift is retuned they won't be.
 
 ## The CLI contract
 
-From `packages/engine/`, two commands:
+Build once, then call the binary directly — from `ios/SilbakEngine/`:
 
 ```
-npx tsx scripts/playtest-cli.ts info <puzzleNumber>
-npx tsx scripts/playtest-cli.ts guess <puzzleNumber> <id0,id1,id2,...>
+swift build -c release --product silbak-playtest
+.build/release/silbak-playtest info <puzzleNumber>
+.build/release/silbak-playtest guess <puzzleNumber> <id0,id1,id2,...>
 ```
 
-`info` prints the puzzle as JSON — troop (each ape's `id`, `name`, `age`, `build`, `silver`, `scar`), the field-note `clues`, and `space`. **It must never print the `solution` field.** `guess` takes a comma-separated permutation of ape ids (0-indexed, one of each, `TROOP_SIZE` of them — check `packages/engine/src/troop.ts`'s `TROOP_SIZE` export, since this has changed before and will likely change again) and prints real `grade()` feedback plus a `solved` boolean. Every invocation is a fresh process that regenerates the puzzle deterministically from the puzzle number — that's what makes statelessness free instead of an engineering problem.
+Build before dispatching agents and give them the binary's absolute path. Don't let agents use `swift run`: it takes a lock on `.build/` and parallel agents serialize or stall on it, the same way they used to on tsx's cache. The TypeScript twin, for the web engine, is `npx tsx scripts/playtest-cli.ts info|guess …` from `packages/engine/`; both print byte-identical JSON at v3.
 
-If you need to rebuild this file, the essential shape is: import `generate` from `../src/index`, strip the `solution` field before printing for `info`, and for `guess` call the real `grade()` against the real (never-printed) solution. Validate guess length and uniqueness against `TROOP_SIZE`, not a hardcoded number — a past version of this file hardcoded `5` in three places and needed fixing when the troop size changed.
+`info` prints the puzzle as JSON — troop (each ape's `id`, `name`, `age`, `build`, `silver`, `scar`), the field-note `clues`, and `space`. **It must never print the `solution` field.** `guess` takes a comma-separated permutation of ape ids (0-indexed, one of each, `TROOP_SIZE` of them — check `troopSize` in `ios/SilbakEngine/Sources/SilbakEngine/Troop.swift`, since this has changed before and will likely change again) and prints real `grade()` feedback plus a `solved` boolean. Every invocation is a fresh process that regenerates the puzzle deterministically from the puzzle number — that's what makes statelessness free instead of an engineering problem.
+
+If you need to rebuild it (`Sources/SilbakPlaytest/main.swift`), the essential shape is: call `generate`, print only `.puzzle` for `info` (the solution is a separate field of `GeneratedPuzzle`, so the stripped `Puzzle` has nothing to leak), and for `guess` call the real `grade()` against the real (never-printed) solution. Validate guess length and uniqueness against `troopSize`, not a hardcoded number — a past version of this file hardcoded `5` in three places and needed fixing when the troop size changed.
 
 ## Step 1: Decide scope
 
 75 puzzles split across 5 agents (15 each) has worked well twice — big enough to see the difficulty distribution clearly, fast enough to finish in one sitting. Scale up or down if the user asks, but don't go much below ~10 puzzles per agent or the qualitative synthesis gets thin.
 
-**Pick a fresh, non-overlapping puzzle number range per agent.** Reusing numbers you've already played (manually, or in an earlier test this session) contaminates the sample — you already know those answers. Check `EPOCH` in `packages/engine/src/version.ts` and pick a block of consecutive puzzle numbers each agent hasn't touched. Span enough calendar days that every weekday's difficulty band gets exercised — `bandForDateKey` in `select.ts` keys bands by day of week, so 75 consecutive days covers each weekday roughly 10-11 times, which is what both prior runs did.
+**Pick a fresh, non-overlapping puzzle number range per agent.** Reusing numbers you've already played (manually, or in an earlier test this session) contaminates the sample — you already know those answers. Check `epoch` in `ios/SilbakEngine/Sources/SilbakEngine/Version.swift` and pick a block of consecutive puzzle numbers each agent hasn't touched. Span enough calendar days that every weekday's difficulty band gets exercised — `bandForDateKey` in `Select.swift` keys bands by day of week, so 75 consecutive days covers each weekday roughly 10-11 times, which is what both prior runs did.
 
 ## Step 2: The agent prompt
 
@@ -56,18 +63,18 @@ a perfect minimax solver (a separate simulation already covers optimal play; thi
 about how it actually feels).
 
 ## How to play — headless CLI, no browser needed
-From `packages/engine/`, run:
-    npx tsx scripts/playtest-cli.ts info <puzzleNumber>
+Run (absolute path to a prebuilt binary):
+    <repo-path>/ios/SilbakEngine/.build/release/silbak-playtest info <puzzleNumber>
 Prints JSON: troop (ids/names/traits), clues, space. Never includes the solution.
 
 To submit a guess:
-    npx tsx scripts/playtest-cli.ts guess <puzzleNumber> <id0,id1,...>
+    <repo-path>/ios/SilbakEngine/.build/release/silbak-playtest guess <puzzleNumber> <id0,id1,...>
 <TROOP_SIZE> comma-separated ape ids in your guessed order (index 0 = silverback,
 last index = omega). Prints real feedback and whether you solved it.
 
 **Critical rule — do not cheat, even accidentally:** Only learn about a puzzle through
-these two commands. Do NOT read packages/engine/src/grade.ts, troop.ts, or select.ts,
-and do NOT call generate()/grade() directly. If tempted to "just check the solution to
+these two commands. Do NOT read anything under ios/SilbakEngine/Sources or
+packages/engine/src, and do NOT call generate()/grade() directly. If tempted to "just check the solution to
 save time," don't — record it as unsolved instead.
 
 ## Your assignment: puzzles #<START> through #<END> (<N> puzzles, in order)
@@ -94,7 +101,7 @@ Send all N agent calls **in one message** — separate messages serialize them, 
 
 ## Step 4: When an agent stalls — resume, don't restart
 
-This happened to 4 of 5 agents in the 6-ape run, all the same way: a "stalled: no progress for 600s" notification, usually right after the agent reported solving one puzzle successfully. The cause is file-lock/cache contention — 5 agents all invoking `npx tsx` from the same directory at the same moment race on tsx's on-disk cache. It is not a puzzle problem, and it's not a sign the agent's reasoning broke.
+This happened to 4 of 5 agents in the 6-ape run, all the same way: a "stalled: no progress for 600s" notification, usually right after the agent reported solving one puzzle successfully. The cause was file-lock/cache contention — 5 agents all invoking `npx tsx` from the same directory at the same moment race on tsx's on-disk cache. Calling the prebuilt Swift binary directly avoids that cache entirely, so expect this less now; it can still happen if agents run `swift run` or `npx tsx`. It is not a puzzle problem, and it's not a sign the agent's reasoning broke.
 
 **Fix: resume the specific failed agent via `SendMessage` to its agent ID, don't dispatch a fresh one.** Tell it what it already completed (so it doesn't redo work or lose that data) and to continue from the next puzzle in its range, noting that a hang on any individual CLI call is probably transient contention worth one retry before assuming something's actually broken. Expect to do this for most or all of a 5-agent batch when it happens — it's a batch-wide contention pattern, not an isolated fluke, so don't be surprised if you're resuming 3-4 agents in a row.
 

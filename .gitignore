@@ -8,3 +8,10 @@ dist
 azurite-data
 .vscode/*
 !.vscode/extensions.json
+
+# Swift / Xcode (ios/)
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
