@@ -7,9 +7,12 @@ This folder is outside the pnpm workspace: `pnpm build/test` and Turborepo ignor
 ## Layout
 
 - `SilbakEngine/` — Swift package, the puzzle engine (phase 1, done). Library `SilbakEngine` (no Foundation, no UI), executable `silbak-playtest`, tests in Swift Testing.
-- `SilbakGame/`, `Silbak.xcodeproj` — phases 2 and 3, not started.
+- `SilbakGame/` — Swift package, the game layer (phase 2, done). Depends on `../SilbakEngine` by path. Foundation + Observation only, no UI, so it also builds on Linux.
+- `Silbak.xcodeproj` — phase 3, not started.
 
-## Commands (from `ios/SilbakEngine/`)
+## Commands
+
+From `ios/SilbakEngine/`:
 
 ```bash
 swift test -c release              # whole suite, ~3s
@@ -20,7 +23,9 @@ swift build -c release --product silbak-playtest
 .build/release/silbak-playtest guess <puzzleNumber> <id0,id1,...>
 ```
 
-CI: `.github/workflows/ios.yml` runs these on pull requests and master pushes that touch `ios/` — release-mode tests and a CLI smoke test on macOS and on Linux (`swift:6.0` container), plus an iOS Simulator build of the library.
+From `ios/SilbakGame/`: `swift test` (~5s debug, ~1s release).
+
+CI: `.github/workflows/ios.yml` runs these on pull requests and master pushes that touch `ios/` — release-mode tests of both packages on macOS and on Linux (`swift:6.0` container), a playtest CLI smoke test, and iOS Simulator builds of both libraries.
 
 The tests use only the public API (no `@testable import`), which is why release-mode testing works. Keep it that way.
 
@@ -40,3 +45,17 @@ The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`.
 The solution boundary is a type: `generate` returns `GeneratedPuzzle { puzzle, solution }`, and `Puzzle` has no solution field. The game layer (phase 2) keeps `.solution` private to its model and hands views only `.puzzle`.
 
 Tuning constants (`noise` in `Troop.swift`; `bands`, `pars`, `dominanceMargin`, `dominanceCap` in `Select.swift`) were swept, not derived — see the root `CLAUDE.md` "Difficulty is tuned empirically" section, which applies here unchanged. The TS file comments carry the full history of each value.
+
+## The game layer
+
+`SilbakGame` replaces `apps/web/src/state/useGameStore.ts` and `lib/` (storage, stats, share, feedback text). Three `@MainActor @Observable` classes:
+
+- `AppState` — the root: owns the `PlayerRecord`, today's daily `GameModel`, and the `DayClock`. `refreshDay()` moves to a new daily when the local date changes; the app calls it when `scenePhase` becomes active, and `observeDayChanges()` once at launch for `.NSCalendarDayChanged`. `archiveGame(n)` returns a fresh archive game for `1..<today`, nil otherwise.
+- `GameModel` — one puzzle being played, daily or archive (`isArchive`). Views get `puzzle`, the board, history, marks; the solution is a private `@ObservationIgnored` property, published only once the game ends (`revealOrder`, `shareText`, `strokesVsPar`).
+- `PlayerRecord` — the persisted `PersistedState` and its only writer. Archive games hold no reference to it, which is how D13 (archive never touches streak or played) is enforced.
+
+Semantics follow DESIGN.md v0.10 exactly: opening a day writes nothing; `submit()` is the only writer of `current`; the terminal submit records `played` and the streak in the same write; `applyRollover` is a safety net that never double-counts. The day rolls over at local midnight (`DayClock`, never UTC).
+
+`PersistedState` is the web's `silbak:v2` envelope, same JSON shape (string puzzle-number keys, `"ape:rung"` mark keys), stored as `Application Support/Silbak/state.json` by `FileStore`. An unreadable payload (bad JSON, another version, a field of the wrong type) loads as empty instead of throwing; a `current` that parses but describes an impossible board is dropped on its own, keeping the streak and played record. The phase 5 iCloud mirror should wrap a `PersistenceStore`.
+
+Tests inject `InMemoryStore` and a movable clock (`Tests/SilbakGameTests/Support.swift`) and read the answer from `generate(_:).solution` directly — tests may know it, views may not.

@@ -1,6 +1,6 @@
 # Silbak for iPhone — Plan
 
-Status: phase 1 (engine port) done 2026-12-06 — see §3 · Owner: Oz · Written: 2026-12-06
+Status: phases 1 (engine port) and 2 (game layer) done 2026-12-06 — see §3 · Owner: Oz · Written: 2026-12-06
 
 This records the decisions made while planning the iOS port, with the reasoning
 behind each, so a fresh session (local or cloud) can pick up the work without
@@ -58,6 +58,9 @@ Housekeeping when `ios/` is created:
 - Keep the solution-boundary rule from `CLAUDE.md`: the engine returns it, and the game layer strips it and keeps it out of anything a view can read.
 
 ### Phase 2: Game layer (`SilbakGame`)
+
+**Done 2026-12-06.** `ios/SilbakGame` ports `useGameStore.ts` and `lib/` as `AppState` (root, day rollover), `GameModel` (one puzzle, daily or archive) and `PlayerRecord` (the persisted envelope's only writer; archive games have no reference to it). 32 Swift Testing tests cover the v0.10 streak semantics, rollover, persistence (including the web's JSON shape and unreadable payloads), local-midnight day keys, stats and share text. Two choices beyond the bullets below: the envelope is a JSON file in Application Support rather than SwiftData, and `.NSCalendarDayChanged` observation lives in `AppState.observeDayChanges()` so the app only adds the `scenePhase` hook. Details in `ios/CLAUDE.md`.
+
 - An `@Observable` game model replacing `useGameStore.ts`. It handles daily and archive play uniformly (`isArchive` flag), resubmission blocking, and terminal-guess streak writes (DESIGN.md v0.10 semantics).
 - Persistence mirrors the current `Persisted` envelope in `apps/web/src/lib/storage.ts`: `current` (in-progress arrangement, history, status, ledger marks), `streak {count, max, lastPlayedKey}`, `played` (capped at 60, with `par`). Keep the rule that **an unreadable payload starts clean instead of crashing**.
 - Day rollover at **local midnight** (never UTC), checked via `.NSCalendarDayChanged` and on `scenePhase` becoming active. These replace the web's `visibilitychange`/focus/interval listeners.
