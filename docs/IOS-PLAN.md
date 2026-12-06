@@ -1,6 +1,6 @@
 # Silbak for iPhone — Plan
 
-Status: agreed direction, nothing built yet · Owner: Oz · Written: 2026-12-06
+Status: agreed direction, open questions resolved, nothing built yet · Owner: Oz · Written: 2026-12-06
 
 This records the decisions made while planning the iOS port, with the reasoning
 behind each, so a fresh session (local or cloud) can pick up the work without
@@ -22,7 +22,10 @@ for game rules, generation, feedback semantics and visual tokens.
 | D7 | **When devices disagree, merge so no one loses progress.** Take the higher streak and union the played history. | Syncing must never be the reason a player loses a streak. |
 | D8 | **No backend.** `apps/api` stays an empty placeholder. | iCloud covers cross-device sync, and Game Center covers friends, leaderboards and achievements. |
 | D9 | **Development happens mainly in Claude Code on the owner's Mac.** Cloud sessions are for parallel work and large playtests. | Xcode and the Simulator exist only on the Mac. There, Claude can build, launch the Simulator, screenshot, and iterate on UI itself. Swift is not installed in the cloud container (checked 2026-12-06). Add it to a cloud environment once the engine package exists, so playtests can run there. |
-| D10 | **The Apple Developer Program ($99/yr) is not needed until phase 5.** | A free Apple ID covers the Simulator and on-device installs, which expire after 7 days. iCloud, Game Center, TestFlight and the App Store all need the paid program. |
+| D10 | **The Apple Developer Program ($99/yr) is not needed until phase 5.** Enroll as an **Individual**. | A free Apple ID covers the Simulator and on-device installs, which expire after 7 days. iCloud, Game Center, TestFlight and the App Store all need the paid program. Individual enrollment is fast and needs no business entity. The owner's legal name appears as the App Store seller. Moving to an Organization later is possible but slow. |
+| D11 | **Drag is the primary input on iOS. Tap-to-swap stays as a second input.** | Phone players expect to drag. Tap-to-swap stays for precision and for VoiceOver/Switch Control, so DESIGN.md's rule that tap-to-swap must always work still holds. Drop a dragged rung into a slot and it swaps with that slot's occupant, so drag and tap produce the same kind of move. It is not an insert-and-shift. The web app keeps tap-to-swap as primary (DESIGN.md §2). |
+| D12 | **After the port, the Swift engine leads. The TypeScript engine is frozen.** | iOS is the game's home. Tuning (`NOISE`, bands, `DOMINANCE_MARGIN`, `PAR`), playtests and executive reviews target the Swift engine and the `silbak-playtest` CLI. The TS engine keeps powering web unchanged and gets bug fixes only, so web and iOS puzzles will diverge as Swift is retuned (allowed by D2). Once the port matches the snapshot, update the playtest-puzzles and executive-review skills to point at the Swift CLI. |
+| D13 | **Full archive from day one, but archive solves never touch the streak or leaderboards.** | Matches web: every puzzle from #1 to yesterday is playable. Counting archive solves on leaderboards would let players farm them. Archive play can earn only its own archive achievements (§4). |
 
 ## 2. Repository layout
 
@@ -84,14 +87,41 @@ Housekeeping when `ios/` is created:
 |---|---|---|
 | Everything (source of truth) | On device (SwiftData or a small JSON file) | Works offline and signed out. |
 | Streak, played history, today's in-progress game | iCloud key-value store | Up to 1 MB, syncs iPhone ↔ iPad, no sign-in prompt. Merge per D7. |
-| Max streak, total solves, solves under par | Game Center leaderboards | Friends + global. |
-| Milestones: 7/30/100-day streaks, first one-guess solve, perfect week, etc. | Game Center achievements | Exact list to be designed. |
+| Leaderboard stats (§4.1) | Game Center leaderboards | Friends + global. Daily puzzles only (D13). |
+| Milestones (§4.2) | Game Center achievements | Daily puzzles unless the entry says archive. |
 
-## 5. Open questions
+### 4.1 Leaderboards (draft, revise freely)
 
-1. **Drag versus tap-to-swap.** DESIGN.md §2 says tap-to-swap is the primary input and "drag is not required". Phone players expect drag. Options: keep tap-to-swap only, add drag alongside it, or make drag primary. Whatever is chosen, update DESIGN.md §2.
-2. **DESIGN.md non-goals.** §1 lists "native apps" and "leaderboards" as v1 non-goals. Both are now planned. Update §1 (with a changelog entry, per that doc's convention) when phase 1 starts.
-3. **Apple Developer enrollment type.** Individual (your legal name is shown as seller) or Organization (company name; needs a legal entity and a D-U-N-S number, which can take 1–2 weeks). Hard to change later. Decide before enrolling.
-4. **Engine evolution.** After the port, should the Swift engine become the place where tuning happens, with the TS engine frozen? Or do the two keep evolving independently? D2 allows either. This affects which engine the playtest and executive-review skills target by default.
-5. **Achievement and leaderboard list.** Not yet designed.
-6. **Archive on iOS.** Should past puzzles back to puzzle 1 be playable on day one, matching web, and do archive solves count toward any Game Center stat?
+| Leaderboard | Type | Score |
+|---|---|---|
+| Longest streak | All-time, higher is better | `streak.max` |
+| Current streak | All-time, higher is better, resubmitted each day | `streak.count` |
+| Daily solves | All-time, higher is better | count of solved daily puzzles |
+| At or under par | All-time, higher is better | count of daily solves with guesses ≤ par |
+| This week's guesses | Recurring weekly (Mon–Sun), lower is better | sum of guesses across the week's daily puzzles; an unsolved day scores 7. Only players who play all 7 days get submitted. |
+
+### 4.2 Achievements (draft, revise freely)
+
+| Achievement | Condition |
+|---|---|
+| First Rung | Solve your first daily puzzle |
+| Troop Regular / Keeper / Elder / Silverback | Streak of 7 / 30 / 100 / 365 |
+| One Look | Solve a daily puzzle in one guess (the share line's 🥇) |
+| Under Par ×10 / ×50 | Solve 10 / 50 daily puzzles under par (strictly fewer guesses than par) |
+| Perfect Week | Solve every daily puzzle Monday–Sunday, each at or under par |
+| Saturday Solver | Solve a Saturday puzzle (the hardest band) at or under par |
+| Last Banana | Solve a daily puzzle on the sixth guess |
+| Field Historian / Archivist | Solve 10 / 50 archive puzzles (the only archive-earned achievements, per D13) |
+
+Exact thresholds and names are decided in phase 5. Achievements cost nothing to add later, but an achievement that is removed stays visible to players who earned it.
+
+## 5. Resolved questions
+
+All resolved on 2026-12-06:
+
+1. **Drag versus tap-to-swap:** both, with drag primary (D11). DESIGN.md §2 updated.
+2. **DESIGN.md non-goals:** updated now rather than at phase 1 (DESIGN.md v0.14). A native iOS app and Game Center leaderboards are no longer non-goals. Accounts, multiplayer, endless mode and monetization still are.
+3. **Enrollment type:** Individual (D10).
+4. **Engine evolution:** Swift leads after the port, TS frozen (D12).
+5. **Achievements and leaderboards:** draft lists in §4.1 and §4.2. Final names and thresholds are set in phase 5.
+6. **Archive on iOS:** full archive from day one, no effect on streak or leaderboards, archive-only achievements allowed (D13).
