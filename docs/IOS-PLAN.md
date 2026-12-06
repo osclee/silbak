@@ -94,8 +94,9 @@ Housekeeping when `ios/` is created:
 - TestFlight, App Store listing, privacy label (expected: no data collected beyond Apple-managed iCloud/Game Center).
 
 ### Later
-- The canopy backdrop (DESIGN.md §6), ported from `CanopyScene.tsx`.
+- ~~The canopy backdrop (DESIGN.md §6), ported from `CanopyScene.tsx`.~~ Dropped 2026-12-06: the clearing (`docs/WORLD-PLAN.md`) is the iOS app's world, drawn in vector rather than the canopy's pixel art.
 - Home-screen widget: today's status and streak (WidgetKit target sharing an App Group with the app).
+- The clearing (a three-quarter top-down home base that replaces the tab bar, plus a hut, trader, coins, Forage and primate challenges) has its own plan: `docs/WORLD-PLAN.md`. Its coin ledger must land before or with phase 5's iCloud sync (WORLD-PLAN W8).
 - More achievements and modes as they're designed.
 
 ## 4. Where data lives

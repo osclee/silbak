@@ -2,8 +2,10 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.15 · Owner: Oz · Last updated: 2026-12-06
+Status: draft v0.16 · Owner: Oz · Last updated: 2026-12-06
 
+> **v0.16 changelog:** a home base around the daily is planned for iOS (`docs/WORLD-PLAN.md`): a clearing seen from above, three-quarter top-down, on an upright iPhone, where the player's ape walks around. It has a hut they furnish, a trader, earned coins, practice troops ("Forage") and other primates who hand out puzzle-variant challenges. Silbak stays a daily puzzle with a cozy home base, but the home base becomes how you move around the app: when the clearing lands, the tab bar goes, and Today, Archive and Stats become places your ape walks to (today's troop, the research tent, the tally tree). Today's troop stands where the app opens, so the daily stays one tap away. A first launch and a notification tap open the board directly. The clearing's art is vector, drawn in code under this document's portrait rendering rules (§6, "The clearing's figures"). Two non-goals change. Unlimited play is now allowed, but only as practice that never touches the streak, `played`, leaderboards or par, with coin payouts capped each day so the daily stays the main way to earn. Monetization stays a non-goal, now stated outright for the coins: they are earned and can never be bought. Nothing about the daily's rules changes. See §1, §6 and §7.
+>
 > **v0.15 changelog:** the iPhone app stopped being a page. It had ported the web screens one for one, so it opened with a rules paragraph and a stack of labelled panels, and the board ran two screens tall with Submit below the ladder. On iOS now, the board fits one screen: the wordmark lives in the navigation bar, the field notes lose their nameplate, rungs are compact, and Submit sits in a bar pinned above the tab bar with the last count and a pip per guess. The guesses and the ledger share one panel. A solve lights every rung banana, and a loss trades the ladder into the true order; a result sheet with a countdown to the next troop follows either. The Rules tab became a Stats tab, with the guess distribution and the reminder setting. The rules themselves are four one-line tips during the first game plus a four-card sheet behind a ? button. Popover tips don't count as the tutorial modal the "learnable in one turn" pillar rules out. Web is unchanged. See §1 and §7, "iOS".
 >
 > **v0.14 changelog:** a native iPhone app is now planned (`docs/IOS-PLAN.md`), so "native apps" and "leaderboards" leave the v1 non-goals. Leaderboards arrive via Game Center on iOS only, with no backend and no accounts. On iOS, drag becomes the primary way to reorder the ladder, and tap-to-swap stays as a second input that must keep working. Web is unchanged. After the port, the Swift engine becomes the one that gets tuned. The TypeScript engine is frozen for web, so this document's engine sections describe Swift going forward.
@@ -54,7 +56,7 @@ Silbak occupies the same slot in a person's day as Wordle: **90 seconds, once, s
 
 ### Non-goals for v1
 
-Multiplayer, real-time play, unlimited/endless mode, accounts, monetization. *(Native apps and leaderboards were dropped from this list in v0.14: an iPhone app is planned with Game Center leaderboards — see `docs/IOS-PLAN.md`. Leaderboards need no Silbak account or server.)*
+Multiplayer, real-time play, accounts, monetization (on iOS this includes the clearing's coins: they are earned, never sold). *(Native apps and leaderboards were dropped from this list in v0.14: an iPhone app is planned with Game Center leaderboards — see `docs/IOS-PLAN.md`. Leaderboards need no Silbak account or server. Unlimited/endless mode was dropped in v0.16, but only as practice: iOS's Forage troops and the archive never count toward the streak, `played`, leaderboards or par — see `docs/WORLD-PLAN.md` W5.)*
 
 ---
 
@@ -390,6 +392,12 @@ The engine's gating (juveniles carry at most `flecked`, subadults at most `part-
 
 A player should be able to read a rung before reading its label. Rung portraits render at 56px. If portraits stop being legible at 46px, simplify the silhouette rather than enlarging the glyph.
 
+### The clearing's figures (v0.16, planned)
+
+The iOS clearing (`docs/WORLD-PLAN.md`) needs apes that walk, seen from above in three-quarter top-down. They can't be the portrait: a 56px profile on a disc has one view and no gait. So the clearing gets a second drawing, a full-body **figure**, with front, back and side views and idle and walk poses. It is not a new style, though. It follows every rendering rule above: the `--fur-deep` outline built from underlays, one base fill per part, flat shading masses clipped inside each part and lit from the upper left, `--silver` kept off the silhouette edge, and no blur anywhere. It also carries the same trait tells (crest and scale for age, hump and limbs for build, saddle area for silver, the cheek cut for scar), so an ape on a rung and the same ape in the clearing read as one animal. Other primates and every object in the clearing (trees, the hut, furniture) are drawn the same way, at the same camera angle.
+
+The clearing is vector by decision, not pixel art. The web's canopy scene (below) was pixel art behind a vector board, and that split is not repeated: the world and the board share one style. `--banana` keeps its reservation in the world too. A banana drawn as fruit takes its own colour, never the token.
+
 ### The mark: favicon and app icon
 
 The mark is **one rung, cropped to its portrait** — the `--card` panel, the `--rock` disc, and an ape on it, in that three-value ladder. It lives in `apps/web/public/favicon.svg`, and it is not a lookalike: every path, transform and shading mass in it is lifted verbatim from `ApeGlyph.tsx` and used in that file's 100×100 glyph space, with one `translate(2 2) scale(0.6)` doing the framing. That framing is the rung's own — `Rung.module.css` puts a 56px glyph inside a 56px `--rock` circle with `overflow: hidden`, so the icon places a 100-unit glyph box over a 60-unit disc and lets the circle clip the corners exactly as a rung does. A change to `ApeGlyph`'s geometry can therefore be copied across mechanically instead of redrawn by eye; the trade is that nothing enforces it, so the icon has to be re-cropped deliberately when the portrait moves.
@@ -566,6 +574,13 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
 - **Endings.** On a solve, the rung badges light banana from top to bottom, since every rung is correct, which is the token's one meaning. On a loss, the ladder trades itself into the true order one swap at a time, with the player's own swap flight, instead of listing the order as text. Then a result sheet opens with the headline, par line, grid, streak and win %, Share, and for the daily a countdown to local midnight. The full stats live on the Stats tab. Reduce Motion skips straight to the end state.
 - **Teaching.** Four TipKit popovers, each shown once and each waiting on the step before it: swap, then submit, then what the count means, then the ledger (on the second guess). The ? sheet is four cards, each a picture and at most two lines: the ladder, the count, field notes (with a phrasebook of every clue form), and the traits from low rank to high.
 - **Tabs.** Today, Archive (grouped by month, with each row reading "#81 · Sat 5 Dec"), and Stats (tiles, guess distribution with today's result highlighted, vs par this month, the reminder, How to play).
+
+**Planned: the clearing replaces the tabs** (`docs/WORLD-PLAN.md` phase 3, W1, W14, W15). Until it lands, the tabs above are current. Afterwards:
+
+- The app opens in the clearing, with the player's ape beside **today's troop**. Tapping the troop opens the board described above. Archive is the **research tent** and Stats is the **tally tree**, and each opens the same screen the tab did, pushed over the clearing with a "Clearing" back button.
+- With no tab bar, the board's action bar sits at the bottom of the screen. The one-screen fit, the action bar's contents, the notebook, the endings and the tips are otherwise unchanged.
+- A first launch opens straight onto the board, so the first minute is still the puzzle and its four tips. The clearing is introduced from the first result sheet. Notification taps open the board too.
+- Navigating through the clearing must never cost more than a moment. A tapped place opens within 0.6s, and every place is also a plain button for VoiceOver and Switch Control.
 
 ---
 

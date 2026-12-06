@@ -1,0 +1,350 @@
+# Silbak's Clearing — Plan
+
+Status: phase 0 (decisions) done 2026-12-06, nothing built · Owner: Oz · Written: 2026-12-06
+
+This plan covers the home base around the daily puzzle: a small clearing, seen from
+above in a three-quarter top-down view on an upright iPhone, where the player's ape
+walks around. The clearing is also how you get around the app. Today's troop, the
+archive and your stats are places in it, replacing the tab bar. Around them are a hut
+the player furnishes, a trader, coins, practice troops, and other primates who hand
+out challenges.
+
+The plan records the decisions made while scoping it, with the reasoning, so a fresh
+session can pick up any phase without re-deriving them. Read it with
+`docs/DESIGN.md` (rules, visual tokens, pillars, the portrait rendering rules the
+clearing's art follows) and `docs/IOS-PLAN.md` (the app this is built into).
+
+---
+
+## 1. Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| W1 | **Silbak stays a daily puzzle with a cozy home base, and the home base is how you get around.** The app opens in the clearing with your ape standing beside today's troop, and one tap on the troop opens today's board. The daily is never more than one tap from launch, and nothing about how it plays changes. | The thesis (DESIGN.md §1) is "90 seconds, once, same puzzle for everyone". The clearing gives a reason to come back and something to show for a streak. Putting today's troop right where the app opens keeps the daily as fast to reach as the Today tab was. |
+| W2 | **iOS only, upright iPhone only.** No landscape, and the web app gets none of this. | IOS-PLAN D5 and D12 already let web and iOS diverge, and iOS is the game's home. A portrait-only layout means one composition to design and test. |
+| W3 | **Coins are earned, never bought.** No in-app purchases, no ads, no paid currency, no "coin doubler". | Keeps the "no monetization" pillar (DESIGN.md §1). The economy only has to be fair to the player, not tuned for revenue, and the App Store privacy label stays empty. |
+| W4 | **The daily is the main way to earn coins.** On any given day, a player who only plays the daily earns more than a player who skips it and plays all the practice they can. | If practice paid well, grinding it would be the best way to fill the hut and the daily would become a chore. Practice pays a little and stops paying after a daily cap (§3). |
+| W5 | **Practice troops ("Forage") are practice that pays a little.** They are freshly generated troops, playable without limit, that never touch the streak, `played`, leaderboards or par stats, the same as the archive (IOS-PLAN D13). Coins stop after a daily cap, but play doesn't. | This reverses the "unlimited/endless mode" non-goal on purpose (DESIGN.md v0.16), as practice only, so the daily is still the one puzzle that counts. |
+| W6 | **Challenges are puzzle variants** run on the existing engine: a band, a guess limit, a par target, a rule like "no ledger". They are not new puzzle types and not social. | A challenge is data, so adding one touches neither the engine nor its tuning. A variant that changes the engine itself (a five-ape troop, a new clue kind) is out of scope until one is wanted badly enough to justify a playtest. |
+| W7 | **Coins are an append-only ledger, never a stored balance.** The balance is the sum of the ledger, and devices merge by taking the union of their ledgers by event id. | IOS-PLAN D7's "take the higher" merge works for a streak and breaks for a balance: spend on one device and earn on another, and "higher" either invents coins or loses some. A union of events with deterministic ids can't conflict and can't double-pay (§3.2). |
+| W8 | **The ledger lands before iCloud sync ships** (IOS-PLAN phase 5), or in the same release. | Migrating a balance players already hold into a ledger after sync is live is the one change in this plan that could lose someone's progress. |
+| W9 | **The art is vector, drawn in code, and follows the portrait's rendering rules** (DESIGN.md §6, "Portraits"): a `--fur-deep` ink outline made from underlays, one base fill per part, and flat shadow and highlight masses clipped inside each part, lit from the upper left. No pixel art, no bitmaps drawn by hand, no blur. | It matches the look you're after (thick ink outline, soft flat shading, rounded shapes) and the board's existing art, so the clearing and the ladder look like one game. Drawing in code keeps the art in diffs and lets every figure be built from traits, as the portraits already are. |
+| W10 | **The world's ape is a new full-body figure, not the board's portrait.** The board keeps its profile portraits (DESIGN.md §6). The figure shares their palette tokens, their outline rule and their trait tells (crest height, muzzle, hump, saddle area, scar), so the same ape reads as the same animal on a rung and in the clearing. | The portrait is tuned for a 46–56px profile on a `--rock` disc. A figure walking in a top-down scene needs front, back and side views and a walk cycle, which is a different drawing. Sharing the tells is what keeps them one species. |
+| W11 | **Three-quarter top-down everywhere**, the camera of a top-down RPG. The ground is seen from above, and figures and objects stand up off it, showing their front and a little of their top. The clearing scrolls vertically and the hut fits on one screen. Things lower on the screen are drawn in front. | It suits a tall screen, gives the hut a real floor to decorate on a square grid, and needs three views per figure (front, back, side, mirrored for left and right). That costs less than isometric and gives a better decorating floor than side-on. One camera means one depth rule and one art style for every place. |
+| W12 | **The clearing and hut are a SpriteKit scene inside SwiftUI** (`SpriteView`). The figure and object drawings are rendered to textures at the device's scale when the app launches. The board, archive, stats, trader and challenge screens stay SwiftUI. | SpriteKit gives depth sorting, camera follow and cheap sprite animation. Rendering the vector drawings at launch keeps them sharp on every device without the cost of drawing live shape nodes every frame. Menus, lists and VoiceOver are what SwiftUI is good at. |
+| W13 | **Nothing in the clearing can be lost.** Items stay bought and placements stay placed, and a merge that leaves the balance negative takes no items away (§3.2). | Same promise as D7: sync and bugs must never be the reason a player loses something they earned. |
+| W14 | **The tab bar goes.** Today, Archive and Stats become places in the clearing that your ape walks to: today's troop, the research tent, the tally tree (§5.2). Tapping a place opens it within 0.6s, the time it takes the ape to set off and the screen to follow. Every place is also a plain button for VoiceOver and Switch Control. | You asked for navigation to happen through the character. A 0.6s cap keeps it from ever being slower than the tab bar by more than a moment. The button list keeps it accessible, the same reasoning as tap-to-swap (IOS-PLAN D11). |
+| W15 | **The first launch opens straight onto today's board.** The clearing is introduced after the first game ends, from the result sheet. Notification taps and the widget also open the board directly. | The "learnable in one turn" pillar (DESIGN.md §1): a new player's first minute is the puzzle and its four tips, not a world to work out. Anyone arriving with a reason to play (a reminder) goes straight to playing. |
+
+## 2. What goes where
+
+```
+ios/SilbakEngine   + generate(seedKey:band:par:)  — practice troops (§4); daily path untouched
+ios/SilbakGame     + CoinLedger, EarnRules, Inventory, HutLayout, Challenge, ForageModel,
+                     PlayerApe (§5.3) — all pure, Foundation only, unit-tested
+ios/Silbak         + Figure/   ApeFigure and friends: trait-driven vector drawings, three views,
+                               walk poses, texture baking (§6)
+                   + World/    ClearingScene, HutScene (SpriteKit), the places, camera, input
+                   + a debug Figures tab (every species × trait combination × view × pose)
+                   − the tab bar (phase 3); Today/Archive/Stats become screens pushed from places
+docs/              this file; DESIGN.md §6 and §7 updated as each phase lands
+```
+
+The engine stays free of anything about coins, items or the clearing. `SilbakGame`
+decides what a result is worth, and the engine only generates and grades.
+
+## 3. The economy
+
+### 3.1 Rewards (draft numbers, tune once real data exists)
+
+| Source | Coins | Ledger id | Notes |
+|---|---|---|---|
+| Daily, played to the end | 5 | `d:<n>` | A loss still pays, so a hard Saturday isn't a zero |
+| Daily, solved | +10 | `ds:<n>` | |
+| Daily, at or under par | +5 | `dp:<n>` | |
+| Daily, one-guess solve (🥇) | +10 | `d1:<n>` | |
+| Archive solve | 3 | `a:<n>` | Once per archive puzzle, ever |
+| Forage solve | 2 | `f:<dateKey>:<k>`, k = 1…5 | Pays for the first 5 solves of the day, then 0 |
+| Challenge complete | 10–40 | `c:<challengeId>` | Set per challenge |
+
+A daily-only day pays 15–30, and practice tops out at 10 (forage) plus a few archive
+solves. That keeps W4 true without making practice feel worthless.
+
+Prices (draft): small items like a pot, a vine or a stone run 20–60. Furniture like a
+nest bed, a bench or a lantern runs 80–200. Showpieces like a carved totem or a
+waterfall view run 300–600. A daily-only player gets a small item every couple of days
+and a showpiece about once a month.
+
+### 3.2 The ledger
+
+```swift
+struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* dateKey */
+                            let item: String? /* set on spends */ }
+```
+
+- **Earn ids are deterministic** (the table above), so earning the same reward twice,
+  on one device or two, is the same event and the union keeps one copy.
+- **The forage cap is enforced by the id, not by a counter.** There are only five forage
+  ids per day, so two devices foraging offline on the same day can't pay more than
+  five between them once they merge.
+- **Spend ids are random** (`b:<uuid>`), since two purchases of the same item are two
+  events.
+- **Inventory is derived from spends,** with no separate list to drift out of step.
+- **The balance can go negative after a merge** (two devices spend the same coins
+  offline). When it does, the trader blocks purchases until the balance is positive
+  again, and nothing already bought is taken away (W13).
+- **Hut layout is cosmetic,** so it merges last-writer-wins by timestamp. It's the
+  only field that does.
+- **Size:** about 3–8 events a day at about 30 bytes each comes to about 60–90 KB a
+  year, well within the iCloud key-value store's 1 MB. Revisit after two years and
+  only if that fails, because compacting the ledger would break union merging.
+- **Persistence:** the ledger and inventory get a field each in `PersistedState`,
+  with an envelope version bump. An unreadable ledger starts empty, like the rest of
+  the envelope, so it's worth getting `isWellFormed`-style checks right.
+
+## 4. Forage (practice troops)
+
+- The engine gains `generate(seedKey:band:par:)`, which hashes
+  `silbak::v{V}::forage::{seedKey}` and takes the band and par explicitly instead
+  of reading them from a date. `generate(dateKey)` is unchanged, so the golden
+  snapshot doesn't move.
+- The player picks a difficulty (Easy / Medium / Hard, mapped to the Monday,
+  Wednesday and Saturday bands), and the seed is random.
+- A forage troop looks and plays exactly like the daily: the same board, ledger and
+  count. Its result sheet shows coins earned and "n of 5 paid today", with no
+  share line and no streak.
+- The current forage game persists like archive play does, so leaving the app
+  doesn't throw it away.
+
+## 5. The clearing
+
+### 5.1 Layout
+
+A clearing about one and a half screens tall, with grass, a dirt path, a pond and
+trees around the edge. The first screen holds everything the old tab bar did, so
+reaching the daily, archive or stats never needs a scroll. Draft layout, from top to
+bottom:
+
+- **Upper part (scroll up):** the trader's stall, the foraging trail leading off into
+  the trees, and space for visiting primates.
+- **The launch view:**
+  - **Your hut** at the top, with its door onto the path.
+  - **Today's troop** in the middle, at a gathering spot where your ape starts.
+  - **The research tent** to one side, with **the tally tree** on the other.
+- **Below:** the pond and trees closing off the bottom, so the clearing has an edge.
+
+The camera follows your ape vertically and never scrolls sideways. A thin overlay at
+the top shows the coin count, plus a gear for settings that don't belong to any
+single place.
+
+### 5.2 The places
+
+| Place | Opens | Notes |
+|---|---|---|
+| **Today's troop** | Today's board | The six apes of today's puzzle, drawn from their traits with the world figure (W10). Before you play, they mill about the gathering spot. Once the daily is over they sit in their true order, silverback first, until midnight. This is the old Today tab. |
+| **The research tent** | Archive | A field-station tent with a crate of old notebooks, matching DESIGN.md §6's field-station framing. This is the old Archive tab. |
+| **The tally tree** | Stats | A trunk carved with tally marks. The number of marks grows with your daily solves and its height with your best streak, so it says something before you open it. It holds the stats, the guess distribution, the reminder setting and How to play. This is the old Stats tab. |
+| **Your hut** | The hut scene | Decorating (§5.5). |
+| **The trader** | The shop sheet | A primate behind a stall (a mandrill?), not a counter. |
+| **The foraging trail** | Forage | §4. |
+| **Visiting primates** | A challenge sheet | §5.6. |
+
+- **Tap a place:** your ape walks toward it, and the place opens when the ape arrives
+  or after 0.6s, whichever is sooner (W14). Coming back, your ape stands where you
+  left it.
+- **Tap open ground:** your ape walks there. Holding and dragging steers it.
+- **Accessibility:** the scene is hidden from VoiceOver, and an overlay of plain
+  buttons in the order the table lists stands in for it. Reduce Motion opens places
+  immediately and turns off idle animation.
+- **Board, archive and stats screens** push full-screen over the clearing, with a
+  back button labeled "Clearing". The board's ? sheet and pinned action bar stay as
+  DESIGN.md §7 describes them. The only change is the bar loses the tab bar under it.
+- **Pause:** the scene pauses whenever it isn't on screen.
+
+### 5.3 Your ape
+
+Built from the same four traits as the troop, so the theme still carries meaning
+(DESIGN.md §1, "Theme carries signal"):
+
+- **Build:** the player picks this the first time they enter the clearing, and can
+  change it later at the hut's mirror. It's the only trait that's chosen.
+- **Age:** goes up with the total number of daily puzzles played, and never goes
+  down. Draft thresholds: juvenile at 0, subadult at 30, prime at 100, elder at 365.
+- **Silvering:** goes up with solves at or under par, within the age's silver cap
+  (`SILVER_CAP` in the engine).
+- **Scar:** earned once, from finishing a sixth-guess solve ("Last Banana").
+
+A broken streak takes nothing away. The ape is a record of time spent, not a
+punishment, which keeps W13.
+
+### 5.4 Look
+
+- **Palette.** The board's palette (DESIGN.md §6 tokens): `--fur*`, `--skin` and
+  `--silver` for apes; `--rock` and `--moss` for wood and earth; `--card`/`--bark`
+  greens alongside a few new foliage, grass, path and water tokens added to §6 when
+  phase 2 lands.
+- **`--banana` stays reserved** for correctness. The world may show bananas as
+  objects, drawn in a separate fruit colour, never in the token. The troop sitting
+  in its solved order uses no banana either.
+- **Outlines.** Every figure and object gets the portrait's outline (W9). The ground
+  and path don't, as in your reference images: soft-edged shapes in flat tones.
+- **Shadows.** A flat, unblurred contact shadow under everything standing, matching
+  §6's no-blur rule.
+
+### 5.5 The hut
+
+One screen, seen the same way as the clearing:
+
+- **The back wall** across the top holds wall items: shelf, window, lantern, pictures.
+- **The floor** is a square grid of about 6 × 7 tiles. Placing is tap a tile, then
+  pick from a tray of things you own. Long-press a placed item to move it or put it
+  away.
+- **The mirror** by the door changes your ape's build.
+- **The layout** is stored in `HutLayout`, which maps each slot to an item id.
+
+### 5.6 Primates and challenges
+
+A few visiting species (draft: a chimp, a bonobo, a mandrill, a langur). Each is its
+own figure drawing on the same rendering rules, with its own few traits for variety.
+One or two visit at a time, and each offers a challenge.
+
+```swift
+struct Challenge: Codable { let id: String; let giver: String; let text: String
+                            let source: Source   // .forage(band) | .archive(n) | .daily
+                            let rule: Rule       // .solveWithin(n) | .atOrUnderPar | .noLedger | .firstGuessScores(k)
+                            let reward: Int; let window: Window }  // .day(dateKey) | .week(isoWeek)
+```
+
+- **Schedule:** challenges rotate on a schedule computed from the date, like the
+  daily, so everyone sees the same visitors and challenges on the same day with no
+  server.
+- **Catalog:** the app ships a catalog of challenge templates, and the date picks
+  which ones are offered.
+- **Daily challenges** never change how the daily plays. They only check the result
+  afterwards ("solve today's troop at or under par").
+- **`noLedger`** hides the ledger for that game only. It's the one rule that changes
+  the board, and it's allowed only on forage and archive challenges.
+
+## 6. The art
+
+- **Where it lives.** `Figure/` holds the drawing code, written in SwiftUI `Path` /
+  Core Graphics in the same structure as `ApeGlyph.swift`: per-part geometry, trait
+  tables, underlay-then-fill outlines, clipped shading masses.
+- **Views and poses.** Each figure has three views (front, back, side). Each view
+  has an idle pose (2 frames, a breathing bob) and a walk pose (4 frames), driven by
+  a few parameters (limb swing, body bob) rather than drawn frame by frame. Left is
+  the side view mirrored.
+- **Trait tells**, carried over from the portrait (W10):
+  - Age: overall scale and crest height.
+  - Build: hump and limb thickness.
+  - Silver: saddle area on the back. It shows most in the back and side views, and
+    as a shoulder edge from the front.
+  - Scar: a cheek mark in the front and side views.
+- **Rendering.** At launch, each needed figure, view and frame is drawn into a
+  texture at the screen's scale and cached. A troop of six plus your ape plus a
+  visitor is at most a few hundred small textures.
+- **Objects** (trees, hut, stall, tent, tally tree, furniture) are drawings built the
+  same way. They use the same outline rule and are drawn from the same
+  three-quarter top-down angle.
+- **Checking.** A debug Figures tab renders every species × trait combination ×
+  view × frame, the same way the Apes tab checks the portraits. It's the art's only
+  test, so look at the whole matrix after any change to the figure code, and
+  re-check the portraits' `/dev/apes` matrix if a shared tell moves.
+
+## 7. Phases
+
+Each phase ships on its own. The art comes before the clearing because the clearing
+replaces the tab bar and can't ship without a figure that looks right.
+
+### Phase 0: Decisions
+
+**Done 2026-12-06.** This document, DESIGN.md v0.16 (non-goals, the planned
+navigation in §7, the clearing's art in §6), and pointers from `IOS-PLAN.md` and the
+root `CLAUDE.md`.
+
+### Phase 1: Coins
+
+- `CoinLedger`, `EarnRules` and the union merge in `SilbakGame`, with tests: no
+  double-paying across a merge, the forage cap holding across two devices, a
+  negative balance after a merge, and an unreadable ledger.
+- Coins added to `PersistedState`, with a version bump and the migration.
+- The daily result sheet shows the coins earned, broken down by line. Archive solves
+  pay too.
+- Until phase 3, the coin count lives on the Stats tab.
+- **Gate:** must land before or with IOS-PLAN phase 5 (W8).
+
+### Phase 2: The figure
+
+- `ApeFigure`: three views, idle and walk poses, every trait tell, and texture
+  rendering at launch. Plus the debug Figures tab.
+- **This is the art spike.** If the gorilla doesn't read as a gorilla, in every view
+  and at the size it walks at, fix that before any scene is built on it.
+- New world tokens (foliage, grass, path, water) added to `Theme.swift` and DESIGN.md §6.
+
+### Phase 3: The clearing becomes home
+
+This is the phase that changes the main game screen.
+
+- `ClearingScene`: ground, path, trees, pond, vertical camera follow, depth sorting,
+  tap-to-walk and drag-to-steer.
+- The places that replace the tabs: today's troop (with its before and after
+  states), the research tent and the tally tree. Each opens its existing screen
+  pushed over the clearing.
+- **Remove the tab bar.** The board's action bar now sits at the bottom of the
+  screen.
+- Launch rules from W1 and W15: the clearing by default, the board on first launch
+  and from notifications. The result sheet gains "Back to the clearing".
+- Your ape (§5.3): picking a build on first entry, with age, silver and scar
+  following the record.
+- The VoiceOver button overlay, Reduce Motion, and pausing off screen.
+- The hut door and the trader's stall are drawn but closed ("Coming soon" or simply
+  shut) until phase 4.
+- DESIGN.md §7 "iOS" rewritten from planned to current.
+
+### Phase 4: Hut and trader
+
+- An item catalog (`items.json`: id, name, price, wall or floor, size in tiles, the
+  drawing to use) and `Inventory`.
+- `HutScene`: the back wall, the floor grid, tray placement, moving and storing
+  items, and the mirror.
+- The trader's stall opens a shop sheet with the catalog, prices, a buy button and a
+  confirmation step.
+- Item drawings, built the same way as the figure.
+
+### Phase 5: Forage
+
+- The engine gains `generate(seedKey:band:par:)` (§4), with a test that daily output
+  is unchanged.
+- The foraging trail opens a difficulty picker, then the board. `GameModel` gains
+  `isPractice` beside `isArchive`.
+- Forage solves pay through the ledger's capped ids.
+
+### Phase 6: Primates and challenges
+
+- `Challenge` and its schedule in `SilbakGame`, with tests (same challenges
+  everywhere on the same day, no double payout, windows closing).
+- Two or three species from the figure system, visiting the upper clearing.
+- Tap a primate and a challenge sheet opens. Accepting starts the variant, and a
+  result pays through the ledger.
+- Game Center achievements for challenges, added to IOS-PLAN §4.2.
+
+### Later
+
+- Seasonal items and challenge sets, tied to dates.
+- Your ape on the result sheet and in the widget.
+- Weather and time of day in the clearing, following the local clock.
+
+## 8. Open questions
+
+1. **Coin numbers and prices** in §3.1 are first guesses. Revisit them after a month
+   of real play.
+2. **The ages your ape reaches** (30 / 100 / 365 dailies played). Is a year to elder
+   right, or too slow?
+3. **Is a loss worth 5 coins?** Paying for a loss encourages finishing a game you're
+   losing, but it also pays someone for guessing at random. It's cheap to change
+   either way.
+4. **Is 0.6s the right cap** for walking to a place (W14)? Measure it in the
+   Simulator in phase 3: long enough to feel like the ape went there, short enough
+   that the daily still feels one tap away.
+5. **Which settings live behind the gear** and which live at a place (the reminder
+   currently goes with the tally tree).
