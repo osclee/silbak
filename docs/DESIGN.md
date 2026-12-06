@@ -2,7 +2,9 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.13 · Owner: Oz · Last updated: 2026-09-16
+Status: draft v0.14 · Owner: Oz · Last updated: 2026-12-06
+
+> **v0.14 changelog:** a native iPhone app is now planned (`docs/IOS-PLAN.md`), so "native apps" and "leaderboards" leave the v1 non-goals. Leaderboards arrive via Game Center on iOS only, with no backend and no accounts. On iOS, drag becomes the primary way to reorder the ladder, and tap-to-swap stays as a second input that must keep working. Web is unchanged. After the port, the Swift engine becomes the one that gets tuned. The TypeScript engine is frozen for web, so this document's engine sections describe Swift going forward.
 
 > **v0.13 changelog:** the SILBAK wordmark's construction — hard unblurred offsets, warm on one side and cool on the other, an ink stroke on the accent half — became a system the whole board is built from, instead of a one-off on the title. Field notes, the rungs, the verdict strip, the ledger and the attempt history are now inked and extruded blocks; the ape names and the panel nameplates carry the lettering's split. Nothing about play changed. Two contrast defects were fixed in passing. `ResultCard`'s headline set no colour and so inherited `--forest` from `body`, ~1.6:1 on `--card` — only the loss variant showed it, since the win variant overrides the colour. And the attempt history's guess number was `--mist`, a dark-panel token, sitting on the `--paper` page ground; it is `--moss` now, the token §6 defines for that position. That second one was fixed twice independently — `4456f15` on master reached it in parallel and set plain `#000` — and `--moss` was chosen by hand when the branches met, on the grounds that `#000` is not in the palette. The same commit's other half, restoring the count badge to `--banana`/`--mist` from a hardcoded `#000`, was identical to this branch's and merged without conflict. See §6, "Relief".
 >
@@ -50,7 +52,7 @@ Silbak occupies the same slot in a person's day as Wordle: **90 seconds, once, s
 
 ### Non-goals for v1
 
-Multiplayer, real-time play, unlimited/endless mode, accounts, leaderboards, monetization, native apps.
+Multiplayer, real-time play, unlimited/endless mode, accounts, monetization. *(Native apps and leaderboards were dropped from this list in v0.14: an iPhone app is planned with Game Center leaderboards — see `docs/IOS-PLAN.md`. Leaderboards need no Silbak account or server.)*
 
 ---
 
@@ -58,7 +60,7 @@ Multiplayer, real-time play, unlimited/endless mode, accounts, leaderboards, mon
 
 **Board.** Six apes arranged in a vertical ladder. Position 1 (top) is the **silverback**; position 6 (bottom) is the **omega**. Positions 2–5 are unlabeled.
 
-**Interaction.** Tap an ape to select it; tap a second to swap them. Tap the same ape to deselect. Drag is not required — tap-to-swap is the primary input and must work on touch and keyboard.
+**Interaction.** Tap an ape to select it; tap a second to swap them. Tap the same ape to deselect. Drag is not required — tap-to-swap is the primary input and must work on touch and keyboard. *On iOS, drag is primary: dropping a rung on another slot swaps the two, the same move a tap-swap makes, and tap-to-swap remains available for precision and assistive input (`docs/IOS-PLAN.md` D11).*
 
 **Turn.** Submit the current arrangement. The troop answers with one number: **how many apes stand on their true rung** — "4 of 6". Nothing about which ones, nothing about direction. This is the Mastermind / Bulls-and-Cows convention, and it needs no legend.
 

@@ -1,0 +1,127 @@
+# Silbak for iPhone — Plan
+
+Status: agreed direction, open questions resolved, nothing built yet · Owner: Oz · Written: 2026-12-06
+
+This records the decisions made while planning the iOS port, with the reasoning
+behind each, so a fresh session (local or cloud) can pick up the work without
+re-deriving them. Read it with `docs/DESIGN.md`, which stays the source of truth
+for game rules, generation, feedback semantics and visual tokens.
+
+---
+
+## 1. Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | **Native SwiftUI app**, not React Native/Expo, Capacitor, or a web wrapper. | The iPhone app is where the game will live long-term, so native feel and platform features (Game Center, iCloud, widgets, haptics) outweigh code reuse with the web app. |
+| D2 | **Port the engine to Swift.** Cross-platform drift from the TypeScript engine is acceptable. | The owner explicitly does not require web and iOS to produce identical puzzles. The engine is ~1,000 lines of pure logic, so the port is cheap. |
+| D3 | **Still verify the Swift port against the TypeScript golden snapshot** while porting. | Not a product requirement (see D2), but nearly free: `rng.ts` is 32-bit integer math that maps directly to Swift's `&*`/`&+` and `UInt32`, and a mismatch is almost always a porting bug, not a design choice. After the port lands, the Swift engine may diverge deliberately. |
+| D4 | **Same repo, top-level `ios/` folder.** No new repository. | Keeps the design history (`docs/`), the project skills (playtest, executive-review), and the TypeScript reference engine next to the port. Claude cloud sessions' GitHub access is already scoped to this repo. The pnpm workspace only globs `apps/*` and `packages/*`, so Turborepo and `pnpm build/test` ignore `ios/`. |
+| D5 | **The web app stays as it is.** It isn't retired or frozen, and isn't required to stay in sync with iOS. | Owner's call. Consequence: web players don't get iCloud/Game Center sync, and web and iOS features may diverge. |
+| D6 | **Device-local storage is the source of truth.** iCloud key-value store syncs it. Game Center handles competitive and social features only. | See §4. Game Center's saved-games API needs both Game Center *and* iCloud Drive signed in, saves whole blobs, and leaves conflict resolution to the app. It's a poor fit for a few KB that change every guess. |
+| D7 | **When devices disagree, merge so no one loses progress.** Take the higher streak and union the played history. | Syncing must never be the reason a player loses a streak. |
+| D8 | **No backend.** `apps/api` stays an empty placeholder. | iCloud covers cross-device sync, and Game Center covers friends, leaderboards and achievements. |
+| D9 | **Development happens mainly in Claude Code on the owner's Mac.** Cloud sessions are for parallel work and large playtests. | Xcode and the Simulator exist only on the Mac. There, Claude can build, launch the Simulator, screenshot, and iterate on UI itself. Swift is not installed in the cloud container (checked 2026-12-06). Add it to a cloud environment once the engine package exists, so playtests can run there. |
+| D10 | **The Apple Developer Program ($99/yr) is not needed until phase 5.** Enroll as an **Individual**. | A free Apple ID covers the Simulator and on-device installs, which expire after 7 days. iCloud, Game Center, TestFlight and the App Store all need the paid program. Individual enrollment is fast and needs no business entity. The owner's legal name appears as the App Store seller. Moving to an Organization later is possible but slow. |
+| D11 | **Drag is the primary input on iOS. Tap-to-swap stays as a second input.** | Phone players expect to drag. Tap-to-swap stays for precision and for VoiceOver/Switch Control, so DESIGN.md's rule that tap-to-swap must always work still holds. Drop a dragged rung into a slot and it swaps with that slot's occupant, so drag and tap produce the same kind of move. It is not an insert-and-shift. The web app keeps tap-to-swap as primary (DESIGN.md §2). |
+| D12 | **After the port, the Swift engine leads. The TypeScript engine is frozen.** | iOS is the game's home. Tuning (`NOISE`, bands, `DOMINANCE_MARGIN`, `PAR`), playtests and executive reviews target the Swift engine and the `silbak-playtest` CLI. The TS engine keeps powering web unchanged and gets bug fixes only, so web and iOS puzzles will diverge as Swift is retuned (allowed by D2). Once the port matches the snapshot, update the playtest-puzzles and executive-review skills to point at the Swift CLI. |
+| D13 | **Full archive from day one, but archive solves never touch the streak or leaderboards.** | Matches web: every puzzle from #1 to yesterday is playable. Counting archive solves on leaderboards would let players farm them. Archive play can earn only its own archive achievements (§4). |
+
+## 2. Repository layout
+
+```
+ios/
+  CLAUDE.md            iOS-specific guidance: build/test commands, what runs on Linux vs needs Xcode
+  SilbakEngine/        Swift package, no UI imports: engine + tests + `silbak-playtest` CLI
+                       (Foundation only, so it builds and tests on Linux too)
+  SilbakGame/          Swift package: game model, streak/stats, share text, persistence + sync
+  Silbak.xcodeproj     SwiftUI app target (widget target later)
+packages/engine        TypeScript engine: reference during the port, still powers the web app
+apps/web               unchanged (D5)
+```
+
+Housekeeping when `ios/` is created:
+- `.gitignore`: `xcuserdata/`, `DerivedData/`, `.build/`, `*.xcuserstate`.
+- `.github/workflows/azure-static-web-apps.yml` runs on pushes to `master`. Add `paths-ignore: ['ios/**']` so merges that only touch iOS don't redeploy the web app.
+- Add an iOS pointer to the root `CLAUDE.md` (done alongside this doc), and write `ios/CLAUDE.md` once there are real commands to document.
+
+## 3. Phases
+
+### Phase 1: Engine port (works on Linux or Mac)
+- Port `packages/engine/src/*` (`rng`, `troop`, `classes`, `clues`, `permutations`, `select`, `grade`, `index`, `version`) into `ios/SilbakEngine`.
+- Port the test suites (`invariants`, `model-tuning`, `trickiness`, `diversity`, `determinism`) to Swift Testing/XCTest. Port the TS golden snapshot as fixture data and match it (D3).
+- Build a `silbak-playtest` executable with the same `info` / `guess` interface as `scripts/playtest-cli.ts`. It must never print the solution. Point `.claude/skills/playtest-puzzles` at it.
+- The JS `Math.floor(rng() * n)` and the `/ 4294967296` float division must be reproduced exactly. Write the hash and mulberry32 in `UInt32` with wrapping operators.
+- Keep the solution-boundary rule from `CLAUDE.md`: the engine returns it, and the game layer strips it and keeps it out of anything a view can read.
+
+### Phase 2: Game layer (`SilbakGame`)
+- An `@Observable` game model replacing `useGameStore.ts`. It handles daily and archive play uniformly (`isArchive` flag), resubmission blocking, and terminal-guess streak writes (DESIGN.md v0.10 semantics).
+- Persistence mirrors the current `Persisted` envelope in `apps/web/src/lib/storage.ts`: `current` (in-progress arrangement, history, status, ledger marks), `streak {count, max, lastPlayedKey}`, `played` (capped at 60, with `par`). Keep the rule that **an unreadable payload starts clean instead of crashing**.
+- Day rollover at **local midnight** (never UTC), checked via `.NSCalendarDayChanged` and on `scenePhase` becoming active. These replace the web's `visibilitychange`/focus/interval listeners.
+- Share text and stats ported from `lib/share.ts` and `lib/stats.ts`.
+
+### Phase 3: SwiftUI screens (Mac)
+- Ladder and rungs, field notes, deduction ledger (`DeductionGrid`), attempts history, result card, archive, about.
+- Ape portraits: redraw `ApeGlyph.tsx` as SwiftUI `Shape`/`Canvas` using the same 100×100 geometry and the five-token fur/skin/silver palette (DESIGN.md §6, Portraits).
+- A debug-only screen replacing `/dev/apes` that renders every valid trait combination. It is the portraits' only test, as on web.
+- `styles/tokens.css` becomes a Swift theme. **`--banana` keeps meaning only "correct"**, and the other reserved-token rules in DESIGN.md §6 carry over.
+
+### Phase 4: iOS polish
+- Haptics on submit and on the count reveal. Swap animation. Honor Reduce Motion.
+- Native share sheet (`ShareLink`).
+- Local daily-puzzle notification at a player-chosen time. A local notification needs no paid account.
+- App icon taken from `apps/web/public/favicon.svg` (the portrait cropped to its `--rock` disc).
+
+### Phase 5: Sync, Game Center, ship (needs the paid developer account)
+- iCloud key-value store (`NSUbiquitousKeyValueStore`) mirroring the persisted envelope, merging per D7.
+- Game Center sign-in (optional: the game must be fully playable without it), leaderboards and achievements (§4).
+- TestFlight, App Store listing, privacy label (expected: no data collected beyond Apple-managed iCloud/Game Center).
+
+### Later
+- Home-screen widget: today's status and streak (WidgetKit target sharing an App Group with the app).
+- More achievements and modes as they're designed.
+
+## 4. Where data lives
+
+| Data | Home | Notes |
+|---|---|---|
+| Everything (source of truth) | On device (SwiftData or a small JSON file) | Works offline and signed out. |
+| Streak, played history, today's in-progress game | iCloud key-value store | Up to 1 MB, syncs iPhone ↔ iPad, no sign-in prompt. Merge per D7. |
+| Leaderboard stats (§4.1) | Game Center leaderboards | Friends + global. Daily puzzles only (D13). |
+| Milestones (§4.2) | Game Center achievements | Daily puzzles unless the entry says archive. |
+
+### 4.1 Leaderboards (draft, revise freely)
+
+| Leaderboard | Type | Score |
+|---|---|---|
+| Longest streak | All-time, higher is better | `streak.max` |
+| Current streak | All-time, higher is better, resubmitted each day | `streak.count` |
+| Daily solves | All-time, higher is better | count of solved daily puzzles |
+| At or under par | All-time, higher is better | count of daily solves with guesses ≤ par |
+| This week's guesses | Recurring weekly (Mon–Sun), lower is better | sum of guesses across the week's daily puzzles; an unsolved day scores 7. Only players who play all 7 days get submitted. |
+
+### 4.2 Achievements (draft, revise freely)
+
+| Achievement | Condition |
+|---|---|
+| First Rung | Solve your first daily puzzle |
+| Troop Regular / Keeper / Elder / Silverback | Streak of 7 / 30 / 100 / 365 |
+| One Look | Solve a daily puzzle in one guess (the share line's 🥇) |
+| Under Par ×10 / ×50 | Solve 10 / 50 daily puzzles under par (strictly fewer guesses than par) |
+| Perfect Week | Solve every daily puzzle Monday–Sunday, each at or under par |
+| Saturday Solver | Solve a Saturday puzzle (the hardest band) at or under par |
+| Last Banana | Solve a daily puzzle on the sixth guess |
+| Field Historian / Archivist | Solve 10 / 50 archive puzzles (the only archive-earned achievements, per D13) |
+
+Exact thresholds and names are decided in phase 5. Achievements cost nothing to add later, but an achievement that is removed stays visible to players who earned it.
+
+## 5. Resolved questions
+
+All resolved on 2026-12-06:
+
+1. **Drag versus tap-to-swap:** both, with drag primary (D11). DESIGN.md §2 updated.
+2. **DESIGN.md non-goals:** updated now rather than at phase 1 (DESIGN.md v0.14). A native iOS app and Game Center leaderboards are no longer non-goals. Accounts, multiplayer, endless mode and monetization still are.
+3. **Enrollment type:** Individual (D10).
+4. **Engine evolution:** Swift leads after the port, TS frozen (D12).
+5. **Achievements and leaderboards:** draft lists in §4.1 and §4.2. Final names and thresholds are set in phase 5.
+6. **Archive on iOS:** full archive from day one, no effect on streak or leaderboards, archive-only achievements allowed (D13).
