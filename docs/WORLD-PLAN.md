@@ -1,6 +1,6 @@
 # Silbak's Clearing — Plan
 
-Status: phases 0 (decisions) and 1 (coins) done 2026-12-06 · Owner: Oz · Written: 2026-12-06
+Status: phases 0 (decisions), 1 (coins) and 2 (the figure) done 2026-12-06 · Owner: Oz · Written: 2026-12-06
 
 This plan covers the home base around the daily puzzle: a small clearing, seen from
 above in a three-quarter top-down view on an upright iPhone, where the player's ape
@@ -197,15 +197,18 @@ punishment, which keeps W13.
 
 - **Palette.** The board's palette (DESIGN.md §6 tokens): `--fur*`, `--skin` and
   `--silver` for apes; `--rock` and `--moss` for wood and earth; `--card`/`--bark`
-  greens alongside a few new foliage, grass, path and water tokens added to §6 when
-  phase 2 lands.
+  greens alongside four world tokens added to §6 in phase 2 (iOS only, `Theme.swift`):
+  `--grass` `#8CC063`, `--foliage` `#3E8E41`, `--path` `#EDD9A8` and `--water`
+  `#5DB3C4`. The path is paler and yellower than `--rock`, so wooden things don't melt
+  into it.
 - **`--banana` stays reserved** for correctness. The world may show bananas as
   objects, drawn in a separate fruit colour, never in the token. The troop sitting
   in its solved order uses no banana either.
 - **Outlines.** Every figure and object gets the portrait's outline (W9). The ground
   and path don't, as in your reference images: soft-edged shapes in flat tones.
 - **Shadows.** A flat, unblurred contact shadow under everything standing, matching
-  §6's no-blur rule.
+  §6's no-blur rule: `--fur-deep` at 25%, drawn as its own shape rather than baked into
+  the figure, so a walking figure bobs off it.
 
 ### 5.5 The hut
 
@@ -247,9 +250,13 @@ struct Challenge: Codable { let id: String; let giver: String; let text: String
   Core Graphics in the same structure as `ApeGlyph.swift`: per-part geometry, trait
   tables, underlay-then-fill outlines, clipped shading masses.
 - **Views and poses.** Each figure has three views (front, back, side). Each view
-  has an idle pose (2 frames, a breathing bob) and a walk pose (4 frames), driven by
-  a few parameters (limb swing, body bob) rather than drawn frame by frame. Left is
-  the side view mirrored.
+  has an idle pose (2 frames, a breathing bob, 1.5fps) and a walk pose (4 frames, a
+  diagonal-pair knuckle-walk, 8fps), driven by a few parameters (limb swing, a lift
+  per diagonal pair, body bob, breath) rather than drawn frame by frame. The side view
+  faces left, as the portrait does, and right is it mirrored.
+- **Size.** The ape walks at 48pt (DESIGN.md §6, "The clearing's figures"), a little
+  chunkier than the portrait: head 20% larger, limbs 10% thicker, crest 15% taller,
+  and juveniles at 0.72 of an adult.
 - **Trait tells**, carried over from the portrait (W10):
   - Age: overall scale and crest height.
   - Build: hump and limb thickness.
@@ -257,8 +264,9 @@ struct Challenge: Codable { let id: String; let giver: String; let text: String
     as a shoulder edge from the front.
   - Scar: a cheek mark in the front and side views.
 - **Rendering.** At launch, each needed figure, view and frame is drawn into a
-  texture at the screen's scale and cached. A troop of six plus your ape plus a
-  visitor is at most a few hundred small textures.
+  texture at the screen's scale and cached (`FigureAtlas`). A troop of six plus your
+  ape plus a visitor is at most a few hundred small textures. Today's troop (108
+  frames) takes about 15ms.
 - **Objects** (trees, hut, stall, tent, tally tree, furniture) are drawings built the
   same way. They use the same outline rule and are drawn from the same
   three-quarter top-down angle.
@@ -315,6 +323,31 @@ What the plan called for:
 - **Gate:** must land before or with IOS-PLAN phase 5 (W8).
 
 ### Phase 2: The figure
+
+**Done 2026-12-06.**
+
+- `ios/Silbak/Figure/`:
+  - `ApeFigure.swift` holds the vocabulary: `FigureView`, `FigurePose` and its
+    `FigureMotion`, `FigureKey`, `FigureMetrics` (48pt, the frame rates, the foot
+    anchor), the live `ApeFigure` view and the separate `FigureShadow`.
+  - `FigurePainter.swift` draws the three views. It reads the portrait's tables and,
+    for the side view, its paths (now internal in `ApeGlyph.swift`). The shared
+    drawing helpers moved to `ios/Silbak/Drawing.swift`.
+  - `FigureAtlas.swift` caches baked `CGImage`s, hands out `SKTexture`s, and prewarms
+    today's troop at launch.
+- **The debug Figures tab** (`DevFiguresView`) renders all 78 trait combinations ×
+  3 views × 6 frames from the atlas, beside each portrait, animated or as a filmstrip,
+  at 48pt or 3×. `-SilbakTab figures` opens straight onto it.
+- **Decided with the owner:** the 48pt size, the "a little chunkier" stylization and
+  the Sunlit token colours.
+- **Changed from this plan:** the side view faces left and right is its mirror (the
+  plan said the opposite), so it can reuse the portrait's geometry and keep the light
+  on the face.
+- **Known soft spots** for phase 3 to watch in motion:
+  - The back view is the weakest of the three: its arms are a little blocky.
+  - The walk's passing frames are subtle at 48pt.
+
+What the plan called for:
 
 - `ApeFigure`: three views, idle and walk poses, every trait tell, and texture
   rendering at launch. Plus the debug Figures tab.

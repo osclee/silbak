@@ -45,8 +45,22 @@ struct SilbakApp: App {
 }
 
 struct RootView: View {
-    enum Tab: Hashable { case today, archive, stats, apes }
-    @State private var tab = Tab.today
+    enum Tab: String, Hashable { case today, archive, stats, apes, figures }
+    @State private var tab = Self.initialTab()
+    @Environment(AppState.self) private var app
+    @Environment(\.displayScale) private var displayScale
+
+    /// Debug builds launched with `-SilbakTab <name>` open on that tab, so a
+    /// Simulator run can land straight on the Apes or Figures sheet.
+    private static func initialTab() -> Tab {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-SilbakTab"), i + 1 < args.count, let tab = Tab(rawValue: args[i + 1]) {
+            return tab
+        }
+        #endif
+        return .today
+    }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -64,11 +78,21 @@ struct RootView: View {
             DevApesView()
                 .tabItem { Label("Apes", systemImage: "square.grid.3x3") }
                 .tag(Tab.apes)
+            // The world figure's only test (WORLD-PLAN §6).
+            DevFiguresView()
+                .tabItem { Label("Figures", systemImage: "figure.walk") }
+                .tag(Tab.figures)
             #endif
         }
         // Forest, never banana: the tab bar's selection is not "correct".
         .tint(Theme.forest)
         .environment(\.openStats) { tab = .stats }
+        // Draw today's troop into textures once the first frame is up
+        // (WORLD-PLAN W12), and again when the day rolls over.
+        .task(id: app.daily.dateKey) {
+            await Task.yield()
+            FigureAtlas.shared.prewarm(app.daily.puzzle.troop, scale: displayScale)
+        }
     }
 }
 

@@ -8,7 +8,10 @@ import CoreText
 ///   selection, not secondary buttons, not a relief edge. The two primary
 ///   actions (Submit, Share) wear it as on web.
 /// - `blood` is the scar mark and the warm half of the relief split, nothing else.
-/// - `furDeep`…`silver` belong to the portrait (`ApeGlyph`) only.
+/// - `furDeep`…`silver` belong to the apes: the portrait (`ApeGlyph`) and
+///   the world figure (`ApeFigure`). `furDeep` is also the ink outline of
+///   everything standing in the clearing (WORLD-PLAN W9).
+/// - `grass`…`water` are the clearing's ground (iOS only, WORLD-PLAN §5.4).
 /// - `mist` is secondary text on green panels; `moss` is secondary text on
 ///   the `paper` page ground (and the selected rung's surface).
 enum Theme {
@@ -22,12 +25,18 @@ enum Theme {
     static let banana = Color(hex: 0xFFC93C)
     static let blood = Color(hex: 0xE14E2E)
 
-    // Portrait palette — ApeGlyph only.
+    // Ape palette — ApeGlyph and ApeFigure only.
     static let furDeep = Color(hex: 0x1A1614)
     static let fur = Color(hex: 0x2E2622)
     static let furLight = Color(hex: 0x5A4D44)
     static let skin = Color(hex: 0x5C5654)
     static let silver = Color(hex: 0xC2BEB6)
+
+    // World palette — the clearing's ground and plants (iOS only, not in tokens.css).
+    static let grass = Color(hex: 0x8CC063)
+    static let foliage = Color(hex: 0x3E8E41)
+    static let path = Color(hex: 0xEDD9A8)
+    static let water = Color(hex: 0x5DB3C4)
 
     // Relief: the extruded side of a block, one per surface it sits on.
     static let reliefEdgeCard = Color(hex: 0x245631)

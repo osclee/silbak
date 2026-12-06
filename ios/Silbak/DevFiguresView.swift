@@ -1,0 +1,229 @@
+#if DEBUG
+import SwiftUI
+import SilbakEngine
+
+/// Debug-only figure sheet (WORLD-PLAN §6, "Checking"): every valid trait
+/// combination × view × frame of the world figure, each beside its rung
+/// portrait. It is the figure's only test, as the Apes tab is the portrait's —
+/// eyeball all 78 after touching anything in `Figure/`, and re-check the Apes
+/// tab too if a shared tell moved.
+///
+/// It shows the baked textures from `FigureAtlas`, not the live drawing, so
+/// it checks the same pixels the clearing will use.
+struct DevFiguresView: View {
+    private enum Mode: String, CaseIterable { case animate, filmstrip }
+
+    @State private var mode = Self.argument("-SilbakFigureMode").flatMap(Mode.init) ?? .animate
+    @State private var walking = true
+    @State private var zoomed = false
+    @State private var paused = false
+    @State private var stepFrame = 0
+    @State private var age = Self.argument("-SilbakFigureAge").flatMap(Age.init)
+    @Environment(\.displayScale) private var displayScale
+
+    private var size: CGFloat { FigureMetrics.size * (zoomed ? 3 : 1) }
+
+    /// `-SilbakFigureAge <age>` and `-SilbakFigureMode <animate|filmstrip>`
+    /// preset the sheet, so a Simulator run can screenshot one age at a time.
+    private static func argument(_ name: String) -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Theme.space4) {
+                    Text("Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped.")
+                        .font(.silbak(.body, 15))
+                        .foregroundStyle(Theme.moss)
+                    controls
+                    ForEach(DevTraits.rows.filter { age == nil || $0.0 == age }, id: \.0) { rowAge, cells in
+                        Text(rowAge.rawValue).monoLabel(Theme.moss, size: 13)
+                        ForEach(cells) { cell in
+                            card(cell)
+                        }
+                    }
+                    Text("World tokens").monoLabel(Theme.moss, size: 13)
+                    swatches
+                }
+                .padding(Theme.space4)
+            }
+            .background(Theme.paper)
+            .navigationTitle("Figures")
+        }
+    }
+
+    // MARK: Controls
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: Theme.space2) {
+            Picker("Mode", selection: $mode) {
+                Text("Animate").tag(Mode.animate)
+                Text("Filmstrip").tag(Mode.filmstrip)
+            }
+            .pickerStyle(.segmented)
+            Picker("Age", selection: $age) {
+                Text("All").tag(Age?.none)
+                ForEach(Age.allCases, id: \.self) { Text($0.rawValue).tag(Age?.some($0)) }
+            }
+            .pickerStyle(.segmented)
+            if mode == .animate {
+                Picker("Pose", selection: $walking) {
+                    Text("Walk").tag(true)
+                    Text("Idle").tag(false)
+                }
+                .pickerStyle(.segmented)
+                HStack {
+                    Toggle("3×", isOn: $zoomed).fixedSize()
+                    Toggle("Pause", isOn: $paused).fixedSize()
+                    Stepper("\(stepFrame)", value: $stepFrame, in: 0...3)
+                        .disabled(!paused)
+                }
+            }
+        }
+        .font(.silbak(.mono, 13, relativeTo: .caption))
+        .foregroundStyle(Theme.moss)
+    }
+
+    // MARK: Cells
+
+    private func card(_ cell: DevApeCell) -> some View {
+        VStack(alignment: .leading, spacing: Theme.space1) {
+            switch mode {
+            case .animate: animated(cell)
+            case .filmstrip: filmstrip(cell)
+            }
+            Text(cell.label)
+                .font(.silbak(.mono, 10, relativeTo: .caption2))
+                .foregroundStyle(Theme.mist)
+        }
+        .padding(Theme.space2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.bark, in: RoundedRectangle(cornerRadius: Theme.radiusSmall))
+    }
+
+    /// The portrait, then side, front, back and right, walking or idling in
+    /// step with every other cell.
+    private func animated(_ cell: DevApeCell) -> some View {
+        TimelineView(.periodic(from: .distantPast, by: 1 / FigureMetrics.walkFPS)) { context in
+            let pose = pose(at: context.date)
+            FlowRow(spacing: Theme.space1) {
+                portrait(cell)
+                tile(key(cell, .side, pose), size: size)
+                tile(key(cell, .front, pose), size: size)
+                tile(key(cell, .back, pose), size: size)
+                tile(key(cell, .side, pose), size: size, mirrored: true)
+            }
+        }
+    }
+
+    /// Every frame of every view, still: idle 0–1 then walk 0–3, one row a view.
+    private func filmstrip(_ cell: DevApeCell) -> some View {
+        VStack(alignment: .leading, spacing: Theme.space1) {
+            portrait(cell)
+            VStack(alignment: .leading, spacing: Theme.space1) {
+                ForEach(FigureView.allCases, id: \.self) { view in
+                    HStack(spacing: 2) {
+                        ForEach(FigurePose.all, id: \.self) { pose in
+                            tile(key(cell, view, pose), size: FigureMetrics.size)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func portrait(_ cell: DevApeCell) -> some View {
+        ApeGlyph(id: cell.id % troopSize, age: cell.age, build: cell.build, silver: cell.silver, scar: cell.scar, size: 56)
+            .background(Theme.rock)
+            .clipShape(Circle())
+    }
+
+    private func key(_ cell: DevApeCell, _ view: FigureView, _ pose: FigurePose) -> FigureKey {
+        FigureKey(id: cell.id % troopSize, age: cell.age, build: cell.build, silver: cell.silver, scar: cell.scar,
+                  view: view, pose: pose)
+    }
+
+    private func pose(at date: Date) -> FigurePose {
+        if paused { return walking ? .walk(stepFrame % 4) : .idle(stepFrame % 2) }
+        let t = date.timeIntervalSinceReferenceDate
+        return walking ? .walk(Int(t * FigureMetrics.walkFPS) % 4) : .idle(Int(t * FigureMetrics.idleFPS) % 2)
+    }
+
+    /// One baked frame on grass, over its contact shadow.
+    private func tile(_ key: FigureKey, size: CGFloat, mirrored: Bool = false) -> some View {
+        ZStack {
+            FigureShadow(key: key, size: size)
+            if let image = FigureAtlas.shared.image(key, size: size, scale: displayScale) {
+                Image(decorative: image, scale: displayScale)
+                    .resizable()
+                    .frame(width: size, height: size)
+            }
+        }
+        .scaleEffect(x: mirrored ? -1 : 1)
+        .padding(2)
+        .background(Theme.grass, in: RoundedRectangle(cornerRadius: Theme.radiusSmall))
+    }
+
+    private var swatches: some View {
+        let tokens: [(String, Color, String)] = [
+            ("grass", Theme.grass, "#8CC063"), ("foliage", Theme.foliage, "#3E8E41"),
+            ("path", Theme.path, "#EDD9A8"), ("water", Theme.water, "#5DB3C4"),
+        ]
+        let sample = FigureKey(id: 0, age: .prime, build: .solid, silver: .partSilver, scar: false, view: .side, pose: .idle(0))
+        return HStack(spacing: Theme.space2) {
+            ForEach(tokens, id: \.0) { name, color, hex in
+                VStack(spacing: 2) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: Theme.radiusSmall).fill(color)
+                        FigureShadow(key: sample)
+                        ApeFigure(key: sample)
+                    }
+                    .frame(width: 72, height: 56)
+                    Text(name)
+                    Text(hex)
+                }
+                .font(.silbak(.mono, 10, relativeTo: .caption2))
+                .foregroundStyle(Theme.moss)
+            }
+        }
+    }
+}
+
+/// A left-to-right row that wraps, for cells of mixed sizes.
+private struct FlowRow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(proposal.width ?? .infinity, subviews)
+        return CGSize(width: proposal.width ?? rows.width, height: rows.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = arrange(bounds.width, subviews)
+        for (i, p) in rows.points.enumerated() {
+            subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: .unspecified)
+        }
+    }
+
+    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> (points: [CGPoint], width: CGFloat, height: CGFloat) {
+        var points: [CGPoint] = []
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0 && x + s.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            points.append(CGPoint(x: x, y: y))
+            x += s.width + spacing
+            maxX = max(maxX, x - spacing)
+            rowHeight = max(rowHeight, s.height)
+        }
+        return (points, maxX, y + rowHeight)
+    }
+}
+#endif
