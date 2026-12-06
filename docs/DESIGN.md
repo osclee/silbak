@@ -6,7 +6,7 @@ Status: draft v0.18 · Owner: Oz · Last updated: 2026-12-06
 
 > **v0.18 changelog:** on iOS the clearing replaces the tab bar (`WORLD-PLAN.md` phase 3).
 >
-> - **The places.** The app opens in a SpriteKit clearing with your ape beside today's troop. The troop opens the board, the research tent opens Archive and the tally tree opens Stats, each pushed full-screen with a "Clearing" back button.
+> - **The places.** The app opens in a SpriteKit clearing with your ape beside today's troop. The troop opens the board, the research tent opens Archive and the tally tree opens Stats, each pushed full-screen with a "Clearing" back button. A place your ape stands at is highlighted, and a second tap opens it.
 > - **Launch.** A first launch and a reminder tap open the board directly.
 > - **Your ape.** You pick its build once. Its age, silver and scar follow your lifetime record and never go back.
 > - **Chrome.** A thin top bar holds the coin count and a gear (the reminder and How to play).
@@ -645,7 +645,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - **What's in it.** Your ape stands beside **today's troop**. The **research tent** is on the left and the **tally tree** on the right. **Your hut** sits at the top of the path and the pond below. The trader's stall and the trail into the trees are up a scroll.
   - **Getting around.** The camera follows your ape vertically and never scrolls sideways. Tapping open ground walks your ape there, and dragging steers it. Lower on screen draws in front.
   - **Today's troop.** Before you play, the troop mills about the gathering spot. Once the daily is over, the six sit on a fallen log in their true order until midnight.
-- **The places.** Tapping one walks your ape toward it. The place opens on arrival or after 0.6s, whichever is sooner, and under Reduce Motion it opens at once.
+- **The places.** Tapping one walks your ape to it (under Reduce Motion, your ape is there at once). When your ape stands in a place's zone, however it got there, the place is highlighted: a flat `--paper` ring on the ground around it, a slow swell (not under Reduce Motion), and a tag near the bottom of the screen naming it, never in banana. A second tap on the place or the tag opens it. Walking past never opens anything. Your ape starts beside today's troop, so the troop starts highlighted and the daily is one tap from launch.
   - The troop opens the board.
   - The tent opens Archive, grouped by month, each row reading "#81 · Sat 5 Dec".
   - The tally tree opens Stats: tiles, the guess distribution with today's result highlighted, and vs par this month.

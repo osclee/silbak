@@ -33,7 +33,7 @@ clearing's art follows) and `docs/IOS-PLAN.md` (the app this is built into).
 | W11 | **Three-quarter top-down everywhere**, the camera of a top-down RPG. The ground is seen from above, and figures and objects stand up off it, showing their front and a little of their top. The clearing scrolls vertically and the hut fits on one screen. Things lower on the screen are drawn in front. | It suits a tall screen, gives the hut a real floor to decorate on a square grid, and needs three views per figure (front, back, side, mirrored for left and right). That costs less than isometric and gives a better decorating floor than side-on. One camera means one depth rule and one art style for every place. |
 | W12 | **The clearing and hut are a SpriteKit scene inside SwiftUI** (`SpriteView`). The figure and object drawings are rendered to textures at the device's scale when the app launches. The board, archive, stats, trader and challenge screens stay SwiftUI. | SpriteKit gives depth sorting, camera follow and cheap sprite animation. Rendering the vector drawings at launch keeps them sharp on every device without the cost of drawing live shape nodes every frame. Menus, lists and VoiceOver are what SwiftUI is good at. |
 | W13 | **Nothing in the clearing can be lost.** Items stay bought and placements stay placed, and a merge that leaves the balance negative takes no items away (§3.2). | Same promise as D7: sync and bugs must never be the reason a player loses something they earned. |
-| W14 | **The tab bar goes.** Today, Archive and Stats become places in the clearing that your ape walks to: today's troop, the research tent, the tally tree (§5.2). Tapping a place opens it within 0.6s, the time it takes the ape to set off and the screen to follow. Every place is also a plain button for VoiceOver and Switch Control. | You asked for navigation to happen through the character. A 0.6s cap keeps it from ever being slower than the tab bar by more than a moment. The button list keeps it accessible, the same reasoning as tap-to-swap (IOS-PLAN D11). |
+| W14 | **The tab bar goes.** Today, Archive and Stats become places in the clearing that your ape walks to: today's troop, the research tent, the tally tree (§5.2). Tapping a place walks your ape there and highlights it; a second tap (on the place or on the tag naming it) opens it. Your ape starts beside today's troop, so the troop starts highlighted and the daily is still one tap from launch. Every place is also a plain button for VoiceOver and Switch Control. *(Changed 2026-12-06: phase 3 first opened a place on arrival or at a 0.6s cap. In play, screens opened on their own when the ape merely came near a place, so opening now waits for a confirming tap.)* | You asked for navigation to happen through the character. Opening only on a confirming tap means walking around the clearing never throws a screen at you, and the highlight shows what a tap will open. The button list keeps it accessible, the same reasoning as tap-to-swap (IOS-PLAN D11). |
 | W15 | **The first launch opens straight onto today's board.** The clearing is introduced after the first game ends, from the result sheet. Notification taps and the widget also open the board directly. | The "learnable in one turn" pillar (DESIGN.md §1): a new player's first minute is the puzzle and its four tips, not a world to work out. Anyone arriving with a reason to play (a reminder) goes straight to playing. |
 
 ## 2. What goes where
@@ -165,9 +165,12 @@ single place.
 | **The foraging trail** | Forage | §4. |
 | **Visiting primates** | A challenge sheet | §5.6. |
 
-- **Tap a place:** your ape walks toward it, and the place opens when the ape arrives
-  or after 0.6s, whichever is sooner (W14). Coming back, your ape stands at the place
-  it went to.
+- **Tap a place:** your ape walks to it. Whenever your ape stands in a place's zone
+  (within 34pt of its stand point, however it got there), the place is highlighted:
+  a flat `--paper` ring on the ground, a slow swell (not under Reduce Motion), and a
+  tag over the bottom of the screen naming it. A second tap on the place or the tag
+  opens it (W14). Coming back, your ape stands at the place it went to, still
+  highlighting it.
 - **Tap open ground:** your ape walks there. Holding and dragging steers it.
 - **Accessibility:** the scene is hidden from VoiceOver, and an overlay of plain
   buttons in the order the table lists stands in for it. Reduce Motion opens places
@@ -399,11 +402,11 @@ What the plan called for:
   gear. The gear opens the reminder, How to play and, in debug builds, the Apes and
   Figures sheets. Those replace the debug tabs, and `-SilbakTab` became
   `-SilbakOpen`.
-- **Measured** in the Simulator (iPhone 18 Pro), from the start spot by the troop:
-  - The troop opens on arrival at ~0.27s.
-  - The tent and the tally tree open at the 0.6s cap.
-  - Each screen is visible 30–90ms after it opens, then the system's push slide
-    runs.
+- **Opening a place.** At first, a place opened on arrival or at a 0.6s cap. That
+  was measured in the Simulator: the troop opened at ~0.27s and the others at the
+  cap. It was then changed in review to highlight-then-confirm (W14), because
+  screens opened on their own as the ape came near a place. Each screen is
+  visible 20–90ms after the confirming tap, then the system's push slide runs.
 - **The phase 2 soft spots, watched in motion.** Both were left as they are:
   - The back view's arms read fine while walking, carried by the arm swing.
     Standing, the back view is the least characterful view, a dark mound with a
@@ -475,8 +478,7 @@ What the plan called for:
    comes at 3, 12 and 40 solves at or under par.
 3. ~~**Is a loss worth 5 coins?**~~ Resolved 2026-12-06: yes. Finishing a game you're
    losing is worth encouraging. A day abandoned unfinished still pays nothing.
-4. ~~**Is 0.6s the right cap**~~ Resolved 2026-12-06: keep it. In the Simulator,
-   the troop opens on arrival at ~0.27s, and the tent and the tally tree hit the
-   cap. Each screen is up within 0.1s of opening.
+4. ~~**Is 0.6s the right cap**~~ Superseded 2026-12-06: there is no cap. A place
+   highlights when your ape reaches it and opens on a second tap (W14).
 5. ~~**Which settings live behind the gear.**~~ Resolved 2026-12-06: the reminder
    and How to play. The tally tree is your record only.

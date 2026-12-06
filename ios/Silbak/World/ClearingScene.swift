@@ -13,7 +13,8 @@ enum ClearingDepth {
 /// screens tall, three-quarter top-down, upright only. The camera follows
 /// your ape vertically and never scrolls sideways; things lower on screen
 /// draw in front; tap the ground to walk there, hold and drag to steer, tap
-/// a place to walk to it and open it.
+/// a place to walk to it. Standing in a place's zone highlights it, and a
+/// second tap on the highlighted place opens it.
 ///
 /// Everything is a sprite: the ground, props and apes are baked to textures
 /// by `WorldAtlas` and `FigureAtlas`.
@@ -31,11 +32,13 @@ final class ClearingScene: SKScene {
         var reduceMotion: Bool
     }
 
-    /// A place to open: when your ape arrives, or at `openCap`, whichever is
-    /// sooner (W14). At once under Reduce Motion.
+    /// A highlighted place was tapped again: open it (W14).
     var onOpen: ((Place) -> Void)?
+    /// The place your ape stands in the zone of, highlighted; nil for none.
+    var onFocus: ((Place?) -> Void)?
 
-    static let openCap: TimeInterval = 0.6
+    /// How close to a place's stand point counts as being at it.
+    static let focusRadius: CGFloat = 34
     /// Points per second. The walk is 4 frames at 8fps.
     static let walkSpeed: CGFloat = 105
     static let millSpeed: CGFloat = 32
@@ -62,7 +65,9 @@ final class ClearingScene: SKScene {
     }
 
     private var target: CGPoint?
-    private var pending: (place: Place, deadline: TimeInterval, tapped: ContinuousClock.Instant)?
+    /// The highlighted place, and the flat ring on the ground that marks it.
+    private(set) var focused: Place?
+    private let focusRing = SKSpriteNode()
     private var now: TimeInterval = 0
     private var lastUpdate: TimeInterval?
     private var rng = SystemRandomNumberGenerator()
@@ -137,7 +142,11 @@ final class ClearingScene: SKScene {
         marker.zPosition = ClearingDepth.shadows + 1
         marker.removeFromParent()
         content.addChild(marker)
+        focusRing.zPosition = ClearingDepth.shadows + 2
+        focusRing.removeFromParent()
+        content.addChild(focusRing)
         target = nil
+        setFocus(nil)
 
         placeTroop()
         cam.position = CGPoint(x: layout.view.width / 2, y: cameraTarget(current: layout.view.height / 2, layout))
@@ -243,6 +252,8 @@ final class ClearingScene: SKScene {
         if next.tallyMarks != old.tallyMarks || next.tallyTier != old.tallyTier {
             placeTally()
         }
+        // A rebuilt troop or tree is a new node: highlight it again.
+        if let f = focused { focused = nil; setFocus(f) }
     }
 
     /// Coming back from a place: your ape stands where it went, facing you,
@@ -253,7 +264,6 @@ final class ClearingScene: SKScene {
         player.view = .front
         player.activity = .idle
         target = nil
-        pending = nil
         cam.position.y = cameraTarget(current: cam.position.y, layout)
     }
 
@@ -274,7 +284,6 @@ final class ClearingScene: SKScene {
             // A drag steers: it never opens a place.
             steering = true
             touchPlace = nil
-            pending = nil
         }
     }
 
@@ -286,9 +295,8 @@ final class ClearingScene: SKScene {
             target = layout.walkable(t.location(in: self))
             steering = false
         } else if let place = touchPlace {
-            go(to: place)
+            if place == focused { open(place) } else { go(to: place) }
         } else {
-            pending = nil
             target = layout.walkable(t.location(in: self))
         }
         touchPlace = nil
@@ -300,21 +308,72 @@ final class ClearingScene: SKScene {
         touchPlace = nil
     }
 
-    /// Walks to a place and opens it on arrival or at the cap. Under Reduce
-    /// Motion it opens at once.
+    /// Walks to a place's stand point, where it is highlighted. Under Reduce
+    /// Motion your ape is there at once.
     func go(to place: Place) {
         guard let layout else { return }
         let stand = layout.standPoint(place)
         if model.reduceMotion {
             player.position = stand
             target = nil
-            pending = nil
-            WorldAtlas.log.info("Opened \(String(describing: place), privacy: .public) at once (Reduce Motion)")
-            onOpen?(place)
+            updateFocus(layout)
+        } else {
+            target = stand
+        }
+    }
+
+    /// Opens the highlighted place, from the scene or the tag over it.
+    func openFocused() {
+        if let focused { open(focused) }
+    }
+
+    private func open(_ place: Place) {
+        WorldAtlas.log.info("Opened \(String(describing: place), privacy: .public) on a confirming tap")
+        onOpen?(place)
+    }
+
+    // MARK: Focus
+
+    /// The place whose stand point your ape is nearest, within the zone.
+    private func updateFocus(_ layout: ClearingLayout) {
+        let near = Place.allCases
+            .map { ($0, hypot(player.position.x - layout.standPoint($0).x, player.position.y - layout.standPoint($0).y)) }
+            .filter { $0.1 < Self.focusRadius }
+            .min { $0.1 < $1.1 }?.0
+        if near != focused { setFocus(near) }
+    }
+
+    /// Highlights a place: a flat `paper` ring on the ground around it and,
+    /// unless Reduce Motion is on, a slow swell. Never banana.
+    private func setFocus(_ place: Place?) {
+        if let old = focused, let node = places[old] {
+            node.removeAction(forKey: "focus")
+            node.setScale(1)
+        }
+        focused = place
+        onFocus?(place)
+        guard let place, let layout else {
+            focusRing.isHidden = true
             return
         }
-        target = stand
-        pending = (place, now + Self.openCap, .now)
+        let area: CGRect
+        if let node = places[place] {
+            area = node.calculateAccumulatedFrame()
+        } else {
+            area = layout.gathering   // the milling troop has no prop
+        }
+        let width = min(area.width * 0.92, layout.view.width * 0.9)
+        let ring = CGSize(width: width, height: max(18, width * 0.3))
+        let foot = (places[place]?.position) ?? CGPoint(x: area.midX, y: area.midY)
+        focusRing.texture = WorldAtlas.shared.marker(size: ring, scale: renderScale)
+        focusRing.size = ring
+        focusRing.position = places[place] == nil ? foot : CGPoint(x: foot.x, y: foot.y + 2)
+        focusRing.isHidden = false
+        if !model.reduceMotion, let node = places[place] {
+            let swell = SKAction.sequence([.scale(to: 1.035, duration: 0.45), .scale(to: 1, duration: 0.45)])
+            swell.timingMode = .easeInEaseOut
+            node.run(.repeatForever(swell), withKey: "focus")
+        }
     }
 
     private func place(at p: CGPoint) -> Place? {
@@ -346,16 +405,7 @@ final class ClearingScene: SKScene {
         movePlayer(dt, layout)
         if model.seated == nil, !model.reduceMotion { moveTroop(dt, layout) }
 
-        if let p = pending {
-            let stand = layout.standPoint(p.place)
-            let arrived = target == nil && hypot(player.position.x - stand.x, player.position.y - stand.y) < 4
-            if arrived || now >= p.deadline {
-                pending = nil
-                let ms = Int((ContinuousClock.now - p.tapped) / .milliseconds(1))
-                WorldAtlas.log.info("Opened \(String(describing: p.place), privacy: .public) \(ms, privacy: .public)ms after the tap, \(arrived ? "on arrival" : "at the cap", privacy: .public)")
-                onOpen?(p.place)
-            }
-        }
+        updateFocus(layout)
 
         cam.position.y = cameraTarget(current: cam.position.y, layout, dt: dt)
         player.sortDepth(worldHeight: layout.world.height)

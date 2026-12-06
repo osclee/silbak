@@ -33,7 +33,7 @@ xcodebuild build -project Silbak.xcodeproj -scheme Silbak -destination 'platform
 
 Then launch `/tmp/SilbakDD/Build/Products/Debug-iphonesimulator/Silbak.app` in the Simulator. In debug builds the launch argument `-SilbakFreshState` swaps in an in-memory store, so a run starts from a clean player without wiping the app's data, and `-SilbakOpen <clearing|today|archive|stats|apes|figures>` opens on that screen, pushed over the clearing (for example `xcrun simctl launch booted app.silbak.Silbak -SilbakFreshState -SilbakOpen figures`). `-SilbakOpen clearing` skips a fresh player's first-launch board. Two more flags are for the clearing: `-SilbakPlaceButtons` shows the VoiceOver place buttons without VoiceOver, and `-SilbakApe <juvenile|subadult|prime|elder>` draws your ape at that age with the most silver it can carry.
 
-The clearing logs to subsystem `app.silbak.Silbak`. The `clearing` category records each place open: the time from tap to open, whether it opened on arrival or at the cap, and when the screen appeared. The `figures` category times the atlas prewarm. To read them:
+The clearing logs to subsystem `app.silbak.Silbak`. The `clearing` category records each place opened by a confirming tap, and how long its screen took to appear. The `figures` category times the atlas prewarm. To read them:
 
 ```bash
 xcrun simctl spawn booted log show --last 3m --info --predicate 'subsystem == "app.silbak.Silbak" AND category == "clearing"' --style compact
@@ -115,7 +115,7 @@ Tests inject `InMemoryStore` and a movable clock (`Tests/SilbakGameTests/Support
     - Depth is `zPosition = worldHeight − foot y`, so lower on screen draws in front.
     - The camera's x is fixed. Its y follows your ape and is clamped to the world.
     - A tap on open ground walks your ape there, a drag steers it, and a tap on a place goes there.
-    - A place opens on arrival or at `openCap` (0.6s), at once under Reduce Motion, through `onOpen`.
+    - Focus: each frame, the place whose stand point is within `focusRadius` (34pt) of your ape is highlighted (`setFocus`: a `paper` ring and a swell, reported through `onFocus`, which shows `FocusTag` in `ClearingView`). A tap on the highlighted place, or `openFocused()` from the tag, opens it through `onOpen`. A tap on any other place only walks there (teleports under Reduce Motion).
     - The troop mills, or sits on the log in `revealOrder` once the daily is over.
   - **The shell.** `ClearingView` makes the scene once and keeps it. It feeds a `Model` from `AppState`, and drives the pause through `setRunning`, since SpriteView reads `isPaused` only at creation. The scene pauses when the path isn't empty or the app isn't active.
   - **The chrome.** `ClearingView` also holds the top bar (coins with an earning popover, and the gear → `SettingsSheet`: reminder, How to play, Debug), the place buttons for VoiceOver and Switch Control, the closed-place note for the hut and the stall, and `BuildPicker`. The picker appears once a returning player has no build. It can't be dismissed until you choose, and it writes `PlayerRecord.chooseBuild`.
