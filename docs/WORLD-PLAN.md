@@ -136,8 +136,8 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
 
 ### 5.1 Layout
 
-A clearing about one and a half screens tall, with grass, a dirt path, a pond and
-trees around the edge. The first screen holds everything the old tab bar did, so
+A rainforest clearing about one and a half screens tall: a forest floor, a mud
+path, a jungle pool, and thick forest all around the edge. The first screen holds everything the old tab bar did, so
 reaching the daily, archive or stats never needs a scroll. Draft layout, from top to
 bottom:
 
@@ -208,10 +208,26 @@ and OR-ing `lastBanana`; `build` takes the most recent choice.
 
 - **Palette.** The board's palette (DESIGN.md §6 tokens): `--fur*`, `--skin` and
   `--silver` for apes; `--rock` and `--moss` for wood and earth; `--card`/`--bark`
-  greens alongside four world tokens added to §6 in phase 2 (iOS only, `Theme.swift`):
-  `--grass` `#8CC063`, `--foliage` `#3E8E41`, `--path` `#EDD9A8` and `--water`
-  `#5DB3C4`. The path is paler and yellower than `--rock`, so wooden things don't melt
-  into it.
+  greens alongside five world tokens (iOS only, `Theme.swift`).
+  - **The tokens.** `--grass` `#6A9445`, `--foliage` `#2E7438`, `--canopy` `#1D4A2A`,
+    `--path` `#A8714A` and `--water` `#4A9A86`.
+  - **History.** Phase 2 added four of them as a sunny park. DESIGN.md v0.19 turned
+    them into a rainforest: a shaded floor, red-brown mud and a green pool. It also
+    added `--canopy` for the forest round the edge, so the clearing reads as the
+    light place cut out of it.
+  - **Contrast.** The mud is redder and darker than wood, so wooden things stand off
+    it. The floor stays light enough that the near-black apes, the `--paper` ring
+    under your ape and the place highlight all still read.
+- **The look.** A gorilla's rainforest, not a park:
+  - buttressed giants with lianas, tree ferns and bamboo at the edge;
+  - an understory band of big leaves, ginger, ferns and vines;
+  - leaf litter, moss and knuckle-walk tracks on the floor;
+  - day-nests, a lookout boulder and food plants by the gathering spot.
+  
+  The places keep their footprints but wear the forest. The hut is leaf-thatched on
+  stilts and the tally tree a strangler fig. The tent has a tarp, vines and a
+  mosquito net. The stall is bamboo and woven leaf. DESIGN.md §6, "The clearing's
+  objects", has the details.
 - **`--banana` stays reserved** for correctness. The world may show bananas as
   objects, drawn in a separate fruit colour, never in the token. The troop sitting
   in its solved order uses no banana either.
@@ -278,9 +294,11 @@ struct Challenge: Codable { let id: String; let giver: String; let text: String
   texture at the screen's scale and cached (`FigureAtlas`). A troop of six plus your
   ape plus a visitor is at most a few hundred small textures. Today's troop (108
   frames) takes about 15ms.
-- **Objects** (trees, hut, stall, tent, tally tree, furniture) are drawings built the
-  same way. They use the same outline rule and are drawn from the same
-  three-quarter top-down angle.
+- **Objects** (trees, understory, habitat props, hut, stall, tent, tally tree,
+  furniture) are drawings built the same way. They use the same outline rule and are
+  drawn from the same three-quarter top-down angle. The places are in
+  `WorldPainter`. The rainforest plants and habitat are in `JunglePainter`. Mist and
+  light shafts are flat `--paper` overlays with no blur.
 - **Checking.** A debug Figures sheet renders every species × trait combination ×
   view × frame, the same way the Apes sheet checks the portraits. It's the art's only
   test, so look at the whole matrix after any change to the figure code, and
@@ -374,6 +392,9 @@ What the plan called for:
   - `ClearingLayout` places everything in fractions of the launch view, so the
     clearing fits every iPhone.
   - `GroundPainter` draws the grass, path and pond, with no outlines.
+  - Re-dressed as a rainforest later the same day (DESIGN.md v0.19). That added
+    `JunglePainter`, the understory band, the habitat props and the mist and light
+    shafts.
   - `WorldPainter` draws the trees, tent, tally tree, hut, stall and log in the
     figure's rules.
   - `WorldAtlas` bakes all of these to textures, the ground in three horizontal tiles.
