@@ -19,6 +19,21 @@ struct GroundPainter {
         let world = layout.world
         ctx.fill(Path(CGRect(origin: .zero, size: tile.size)), with: .color(Theme.grass))
 
+        // The forest's shade at the edges: a scalloped band down each side
+        // and across the top, flat, where the canopy hangs over the floor.
+        for i in 0..<Int(world.height / 40) + 2 {
+            let y = CGFloat(i) * 40 - 20
+            for (k, x) in [CGFloat(0), world.width].enumerated() {
+                let r = 44 + speckleNoise(291 + k, i) * 30
+                let c = f(CGPoint(x: x + (k == 0 ? -1 : 1) * speckleNoise(293 + k, i) * 14, y: y))
+                ctx.fill(circle(c.x, c.y, r), with: .color(WorldTone.floorShade))
+            }
+        }
+        for i in 0..<Int(world.width / 36) + 2 {
+            let c = f(CGPoint(x: CGFloat(i) * 36 - 10, y: world.height + 10))
+            ctx.fill(circle(c.x, c.y, 52 + speckleNoise(295, i) * 30), with: .color(WorldTone.floorShade))
+        }
+
         // Paler patches where the sun lies on the grass.
         for i in 0..<14 {
             let c = CGPoint(x: speckleNoise(301, i) * world.width, y: speckleNoise(302, i) * world.height)
@@ -26,8 +41,40 @@ struct GroundPainter {
             ctx.fill(ellipse(f(c).x, f(c).y, rx, ry), with: .color(WorldTone.grassLight.opacity(0.35)))
         }
 
-        // Tufts: little three-blade marks, and a few flowers.
-        let tufts = Int(world.width * world.height / 1900)
+        // Moss: soft cushions of a brighter green, a few speckles lit.
+        for i in 0..<Int(world.width * world.height / 16000) {
+            let c = f(CGPoint(x: speckleNoise(371, i) * world.width, y: speckleNoise(372, i) * world.height))
+            guard c.y > -30, c.y < tile.height + 30 else { continue }
+            let r = 7 + speckleNoise(373, i) * 9
+            var cushion = Path()
+            for k in 0..<4 {
+                let a = Double(k) * 1.7 + Double(i)
+                cushion = cushion.union(ellipse(c.x + CGFloat(cos(a)) * r * 0.7, c.y + CGFloat(sin(a)) * r * 0.35, r * 0.8, r * 0.5))
+            }
+            ctx.fill(cushion, with: .color(WorldTone.mossGreen))
+            for k in 0..<5 {
+                let x = c.x - r + speckleNoise(374, i * 5 + k) * r * 1.6, y = c.y - r * 0.4 + speckleNoise(375, i * 5 + k) * r * 0.5
+                ctx.fill(circle(x, y, 1), with: .color(WorldTone.mossLit))
+            }
+        }
+
+        // Leaf litter: fallen leaves in olive and brown, no outline.
+        let litter = [WorldTone.litterBrown, WorldTone.litterOlive, WorldTone.litterDark]
+        for i in 0..<Int(world.width * world.height / 1300) {
+            let p = f(CGPoint(x: speckleNoise(381, i) * world.width, y: speckleNoise(382, i) * world.height))
+            guard p.y > -8, p.y < tile.height + 8 else { continue }
+            let len = 3.2 + speckleNoise(383, i) * 2.6
+            let a = Double(speckleNoise(384, i)) * .pi
+            let tf = CGAffineTransform(translationX: p.x, y: p.y).rotated(by: a)
+            var leaf = Path()
+            leaf.move(to: CGPoint(x: -len, y: 0))
+            leaf.addQuadCurve(to: CGPoint(x: len, y: 0), control: CGPoint(x: 0, y: len * 0.75))
+            leaf.addQuadCurve(to: CGPoint(x: -len, y: 0), control: CGPoint(x: 0, y: -len * 0.75))
+            ctx.fill(leaf.applying(tf), with: .color(litter[i % 3].opacity(0.85)))
+        }
+
+        // Tufts: little three-blade marks.
+        let tufts = Int(world.width * world.height / 2600)
         for i in 0..<tufts {
             let p = f(CGPoint(x: speckleNoise(311, i) * world.width, y: speckleNoise(312, i) * world.height))
             guard p.y > -8, p.y < tile.height + 8 else { continue }
@@ -37,12 +84,35 @@ struct GroundPainter {
             t.move(to: CGPoint(x: p.x + 3, y: p.y - 3.5)); t.addLine(to: CGPoint(x: p.x + 1, y: p.y))
             ctx.stroke(t, with: .color(WorldTone.grassDark.opacity(0.75)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
         }
+
+        // Ground ferns: flat little fronds, a spine and paired leaflets.
         for i in 0..<Int(world.width * world.height / 9000) {
+            let p = f(CGPoint(x: speckleNoise(391, i) * world.width, y: speckleNoise(392, i) * world.height))
+            guard p.y > -12, p.y < tile.height + 12 else { continue }
+            for k in 0..<3 {
+                let a = -Double.pi / 2 + (Double(k) - 1) * 0.75 + Double(speckleNoise(393, i) - 0.5) * 0.4
+                let len = 9 + speckleNoise(394, i * 3 + k) * 4
+                let dx = CGFloat(cos(a)), dy = CGFloat(sin(a))
+                var fr = Path()
+                fr.move(to: p); fr.addLine(to: CGPoint(x: p.x + dx * len, y: p.y + dy * len))
+                for j in 1..<5 {
+                    let t = CGFloat(j) / 5, w = (1 - t) * 3.2
+                    let q = CGPoint(x: p.x + dx * len * t, y: p.y + dy * len * t)
+                    fr.move(to: CGPoint(x: q.x - dy * w, y: q.y + dx * w)); fr.addLine(to: CGPoint(x: q.x + dy * w, y: q.y - dx * w))
+                }
+                ctx.stroke(fr, with: .color((k == 1 ? WorldTone.grassDark : Theme.foliage).opacity(0.85)),
+                           style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            }
+        }
+
+        // A few red and orange forest flowers: five petals round a pale eye.
+        for i in 0..<Int(world.width * world.height / 14000) {
             let p = f(CGPoint(x: speckleNoise(321, i) * world.width, y: speckleNoise(322, i) * world.height))
             guard p.y > -4, p.y < tile.height + 4 else { continue }
-            let petal = i % 3 == 0 ? Theme.mist : Theme.paper
-            for (dx, dy) in [(-1.6, 0.0), (1.6, 0.0), (0.0, -1.6), (0.0, 1.6)] {
-                ctx.fill(circle(p.x + dx, p.y + dy, 1.3), with: .color(petal))
+            let petal = i % 3 == 0 ? WorldTone.flowerOrange : WorldTone.flowerRed
+            for k in 0..<5 {
+                let a = Double(k) * 2 * .pi / 5 - .pi / 2
+                ctx.fill(circle(p.x + CGFloat(cos(a)) * 1.8, p.y + CGFloat(sin(a)) * 1.8, 1.4), with: .color(petal))
             }
             ctx.fill(circle(p.x, p.y, 0.9), with: .color(WorldTone.woodLight))
         }
@@ -73,7 +143,46 @@ struct GroundPainter {
             }
         }
 
+        prints(&ctx)
         pond(&ctx)
+    }
+
+    /// Gorilla sign on the mud: knuckle-walk tracks up the spine and out
+    /// along the trail. Each step is a knuckle print (four pads in an arc)
+    /// and, behind it, a foot with its thumb-like big toe. Pressed in, so a
+    /// dark hollow with a pale rim on its lower right, lit from the upper left.
+    private func prints(_ ctx: inout GraphicsContext) {
+        for (k, pts) in [layout.paths[0], layout.paths[4]].enumerated() {
+            var step = 0
+            for i in 0..<(pts.count - 1) {
+                let a = f(pts[i]), b = f(pts[i + 1])
+                let len = hypot(b.x - a.x, b.y - a.y)
+                let ux = (b.x - a.x) / len, uy = (b.y - a.y) / len
+                var d: CGFloat = 10 + speckleNoise(401 + k, i) * 8
+                while d < len - 6 {
+                    let side: CGFloat = step % 2 == 0 ? 1 : -1
+                    let c = CGPoint(x: a.x + ux * d - uy * side * 6, y: a.y + uy * d + ux * side * 6)
+                    if c.y > -10, c.y < tile.height + 10 { track(&ctx, at: c, ux: ux, uy: uy, side: side) }
+                    d += 24
+                    step += 1
+                }
+            }
+        }
+    }
+
+    private func track(_ ctx: inout GraphicsContext, at c: CGPoint, ux: CGFloat, uy: CGFloat, side: CGFloat) {
+        // In the step's own frame: x along the direction of travel.
+        let tf = CGAffineTransform(a: ux, b: uy, c: -uy, d: ux, tx: c.x, ty: c.y)
+        var hollow = Path()
+        for j in 0..<4 {
+            let t = (CGFloat(j) - 1.5) * 1.9
+            hollow.addEllipse(in: CGRect(x: 3.4 - abs(t) * 0.35 - 1.3, y: t - 0.95, width: 2.6, height: 1.9))
+        }
+        hollow.addEllipse(in: CGRect(x: -7.5, y: -2.2, width: 5.6, height: 4.4))
+        hollow.addEllipse(in: CGRect(x: -4.6, y: side * 2.6 - 0.9, width: 2.2, height: 1.8))
+        let h = hollow.applying(tf)
+        ctx.fill(h.offsetBy(dx: 0.7, dy: 0.7), with: .color(WorldTone.mudLit.opacity(0.7)))
+        ctx.fill(h, with: .color(WorldTone.mudDark.opacity(0.75)))
     }
 
     /// The pond: a bank band, the water, a deeper middle, ripple lines, lily

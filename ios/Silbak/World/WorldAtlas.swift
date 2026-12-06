@@ -51,6 +51,30 @@ final class WorldAtlas {
         return tiles
     }
 
+    /// The mist hanging under the canopy at the top of the world: flat,
+    /// translucent `paper` bands with gently waved edges, never blurred.
+    func mist(size: CGSize, scale: CGFloat) -> SKTexture {
+        bake(size, scale: min(scale, 2)) { ctx in
+            for (i, (y, h, a)) in [(0.0, 0.42, 0.2), (0.3, 0.3, 0.16), (0.58, 0.24, 0.12)].enumerated() {
+                let top = size.height * y, bottom = size.height * (y + h)
+                var band = Path()
+                band.move(to: CGPoint(x: 0, y: top))
+                let waves = 4
+                for k in 0..<waves {
+                    let x0 = size.width * CGFloat(k) / CGFloat(waves), x1 = size.width * CGFloat(k + 1) / CGFloat(waves)
+                    band.addQuadCurve(to: CGPoint(x: x1, y: top), control: CGPoint(x: (x0 + x1) / 2, y: top + ((k + i) % 2 == 0 ? 8 : -6)))
+                }
+                band.addLine(to: CGPoint(x: size.width, y: bottom))
+                for k in (0..<waves).reversed() {
+                    let x0 = size.width * CGFloat(k) / CGFloat(waves), x1 = size.width * CGFloat(k + 1) / CGFloat(waves)
+                    band.addQuadCurve(to: CGPoint(x: x0, y: bottom), control: CGPoint(x: (x0 + x1) / 2, y: bottom + ((k + i) % 2 == 0 ? -10 : 8)))
+                }
+                band.closeSubpath()
+                ctx.fill(band, with: .color(Theme.paper.opacity(a)))
+            }
+        }
+    }
+
     /// A prop's flat contact shadow: an unblurred ellipse of `furDeep` at 25%.
     func shadow(size: CGSize, scale: CGFloat) -> SKTexture {
         bake(size, scale: scale) { ctx in

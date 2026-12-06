@@ -149,6 +149,50 @@ struct ClearingLayout: Equatable {
         return spots
     }
 
+    /// The understory band along the edges, under and between the trees:
+    /// big leaves, ginger, ferns and vines, so the clearing reads as cut out
+    /// of thick forest. Variants cycle through `Prop.understory`'s four.
+    var understory: [TreeSpot] {
+        var spots: [TreeSpot] = []
+        func add(_ u: CGFloat, _ v: CGFloat, _ variant: Int, _ size: CGFloat) {
+            spots.append(TreeSpot(foot: pt(u, v), variant: variant, size: size))
+        }
+        // Down each side, two staggered rows. Gaps by the tent (left,
+        // v ≈ 0.5) and the tally tree (right) keep them clear, and nothing
+        // stands in front of the log's end seats (v ≈ 0.25…0.385): the
+        // silverback sits on the left one.
+        let left: [(CGFloat, CGFloat)] = [(0.04, 0.12), (0.09, 0.2), (-0.05, 0.3), (0.03, 0.41), (0.01, 0.58),
+                                          (0.08, 0.7), (0.02, 0.77), (0.09, 0.88), (0.03, 1.02), (0.1, 1.07),
+                                          (0.02, 1.2), (0.08, 1.26), (0.03, 1.36)]
+        let right: [(CGFloat, CGFloat)] = [(0.96, 0.1), (0.99, 0.2), (1.05, 0.28), (0.98, 0.41), (0.99, 0.6),
+                                           (0.92, 0.64), (0.97, 0.79), (0.91, 0.86), (0.98, 1.0), (0.9, 1.05),
+                                           (0.97, 1.18), (0.92, 1.24), (0.98, 1.34)]
+        for (i, (u, v)) in left.enumerated() { add(u, v, i, 1.15 + CGFloat(i % 3) * 0.15) }
+        for (i, (u, v)) in right.enumerated() { add(u, v, i + 2, 1.15 + CGFloat((i + 1) % 3) * 0.15) }
+        // Across the top, either side of the trail's gap.
+        for (i, (u, v)) in [(0.2, 1.38), (0.36, 1.4), (0.48, 1.37), (0.78, 1.39), (0.88, 1.41)].enumerated() {
+            add(u, v, i + 1, 1.25)
+        }
+        // Along the pond's back corners.
+        add(0.14, 0.04, 0, 1.1)
+        add(0.86, 0.05, 1, 1.1)
+        return spots
+    }
+
+    // MARK: Habitat
+
+    /// Two day-nests by the gathering spot.
+    var nests: [CGPoint] { [pt(0.21, 0.31), pt(0.33, 0.215)] }
+    /// The silverback's lookout boulder, at the gathering spot's right.
+    var lookout: CGPoint { pt(0.8, 0.19) }
+    /// Food plants: wild celery (even variants) and bamboo shoots (odd).
+    var foodPlants: [TreeSpot] {
+        [TreeSpot(foot: pt(0.13, 0.43), variant: 0, size: 1),
+         TreeSpot(foot: pt(0.65, 0.19), variant: 1, size: 0.9),
+         TreeSpot(foot: pt(0.21, 0.87), variant: 0, size: 1),
+         TreeSpot(foot: pt(0.29, 1.28), variant: 1, size: 1)]
+    }
+
     /// The ground your ape can stand on: the world minus a margin, and
     /// never in the pond.
     func walkable(_ p: CGPoint) -> CGPoint {

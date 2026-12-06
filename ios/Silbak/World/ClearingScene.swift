@@ -7,6 +7,8 @@ import SilbakEngine
 enum ClearingDepth {
     static let ground: CGFloat = -20_000
     static let shadows: CGFloat = -10_000
+    /// Mist and light shafts, above every prop and ape.
+    static let overlay: CGFloat = 20_000
 }
 
 /// The clearing (WORLD-PLAN §5, W11, W12): a SpriteKit scene one and a half
@@ -116,13 +118,23 @@ final class ClearingScene: SKScene {
             content.addChild(node)
         }
 
+        for spot in layout.understory {
+            addProp(.understory(variant: spot.variant), at: spot.foot, size: spot.size)
+        }
         for spot in layout.trees {
             addProp(.tree(variant: spot.variant), at: spot.foot, size: spot.size)
+        }
+        for foot in layout.nests { addProp(.nest, at: foot) }
+        addProp(.boulder, at: layout.lookout)
+        for spot in layout.foodPlants {
+            addProp(.food(variant: spot.variant), at: spot.foot, size: spot.size)
         }
         places[.tent] = addProp(.tent, at: layout.tentFoot)
         places[.hut] = addProp(.hut, at: layout.hutFoot)
         places[.trader] = addProp(.stall, at: layout.stallFoot)
         placeTally()
+
+        addAtmosphere(layout)
 
         // Your ape keeps its place across a rebuild, in fractions of the view.
         if let previous {
@@ -148,6 +160,27 @@ final class ClearingScene: SKScene {
 
         placeTroop()
         cam.position = CGPoint(x: layout.view.width / 2, y: cameraTarget(current: layout.view.height / 2, layout))
+    }
+
+    /// Mist under the canopy at the top of the world, and a few shafts of
+    /// light slanting in from the upper left: flat, translucent `paper`,
+    /// hard-edged, over everything (DESIGN.md §6, no blur). The shafts are
+    /// plain colour sprites, so they cost no texture.
+    private func addAtmosphere(_ layout: ClearingLayout) {
+        let size = CGSize(width: layout.world.width, height: (layout.view.height * 0.22).rounded())
+        let mist = SKSpriteNode(texture: WorldAtlas.shared.mist(size: size, scale: renderScale), size: size)
+        mist.anchorPoint = CGPoint(x: 0, y: 1)
+        mist.position = CGPoint(x: 0, y: layout.world.height)
+        mist.zPosition = ClearingDepth.overlay
+        content.addChild(mist)
+        for (u, v, w, a) in [(0.24, 1.16, 30.0, 0.1), (0.5, 0.98, 46.0, 0.07), (0.82, 0.84, 22.0, 0.09)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+            let shaft = SKSpriteNode(color: UIColor(Theme.paper), size: CGSize(width: w, height: layout.view.height * 0.7))
+            shaft.position = layout.pt(u, v)
+            shaft.zRotation = 0.42
+            shaft.alpha = a
+            shaft.zPosition = ClearingDepth.overlay - 1
+            content.addChild(shaft)
+        }
     }
 
     @discardableResult

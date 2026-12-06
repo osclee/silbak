@@ -181,8 +181,8 @@ struct DevFiguresView: View {
 
     private var swatches: some View {
         let tokens: [(String, Color, String)] = [
-            ("grass", Theme.grass, "#8CC063"), ("foliage", Theme.foliage, "#3E8E41"),
-            ("path", Theme.path, "#EDD9A8"), ("water", Theme.water, "#5DB3C4"),
+            ("grass", Theme.grass, "#6A9445"), ("foliage", Theme.foliage, "#2E7438"),
+            ("canopy", Theme.canopy, "#1D4A2A"), ("path", Theme.path, "#A8714A"), ("water", Theme.water, "#4A9A86"),
         ]
         let sample = FigureKey(id: 0, age: .prime, build: .solid, silver: .partSilver, scar: false, view: .side, pose: .idle(0))
         return HStack(spacing: Theme.space2) {
