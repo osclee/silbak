@@ -19,7 +19,7 @@ Run all three. Skipping one produces a review with a blind spot exactly the shap
 
 1. Read `CLAUDE.md`, `docs/DESIGN.md` (all of it — the changelog at the top tells you what changed recently), every file in `packages/engine/src/`, and every file in `apps/web/src/`. This takes ~15 minutes and is not optional: the agent prompts below only work if you can tell them exactly which files and lines to look at, and you cannot judge their findings without your own model of the code.
 2. Read the most recent `docs/REVIEW-*.md`. Its Part B is a phased plan; note which phases have shipped (check `git log` and the code, not just the doc). A re-review's first job is to say which prior findings are fixed, which regressed, and what's new — not to re-report the same list.
-3. Baseline: from `packages/engine/`, run `npx vitest run` (expect all green; `difficulty-simulation.test.ts` takes ~40s and prints tables) and `npx tsx scripts/playtest-cli.ts info <n>` (expect JSON with no `solution` field). If either is broken, fix or report that first — everything downstream depends on them.
+3. Baseline: from `ios/SilbakEngine/`, run `swift test -c release` (expect all green) and `swift build -c release --product silbak-playtest && .build/release/silbak-playtest info <n>` (expect JSON with no `solution` field) — the Swift engine leads (`docs/IOS-PLAN.md` D12). If the review covers the web app too, also run `npx vitest run` from `packages/engine/` (`difficulty-simulation.test.ts` takes ~40s and prints tables). If either is broken, fix or report that first — everything downstream depends on them.
 4. Pick fresh puzzle numbers for the playtest. `EPOCH` in `packages/engine/src/version.ts` is 2026-01-01; today's number is `puzzleNumber(todayKey())`. Prior runs used #400–429 (this workflow) and earlier ranges (see `playtest-puzzles`). Use a block ≥ 30 numbers past anything already played; 30 consecutive numbers covers each weekday ~4×.
 
 ## Step 1: Dispatch everything in one message
@@ -42,7 +42,7 @@ Additionally, keep track of TWO specific things across all puzzles:
 
 Update the `<describe what it currently shows>` from your Step 0 reading — if Phase 1 of the 2026-09-13 plan has shipped, the history now shows arrangements and the question should ask whether *that* was enough. Also tell the agents the current rules-page trait summary verbatim, so their "trait heuristics" match what a real player is told.
 
-Expect tsx cache contention when 5 agents share `packages/engine/` — the playtest skill's "resume, don't restart" note applies. In the 2026-09-13 run no agent stalled, but the prompt's "retry once after 60s" line is what prevented it.
+Give playtest agents the prebuilt `silbak-playtest` binary's absolute path (see `playtest-puzzles`); if they use `npx tsx` instead, expect tsx cache contention — the playtest skill's "resume, don't restart" note applies. In the 2026-09-13 run no agent stalled, but the prompt's "retry once after 60s" line is what prevented it.
 
 ### 1b. Engine audit agent (read-only)
 
