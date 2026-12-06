@@ -1,6 +1,7 @@
 import SwiftUI
 import SilbakEngine
 import SilbakGame
+import TipKit
 
 /// The ladder: six rungs, silverback at the top. Two inputs, one move (plan
 /// D11): drag a rung onto another to swap them (primary on iPhone), or tap
@@ -9,22 +10,44 @@ import SilbakGame
 /// — a swap, never an insert-and-shift.
 struct LadderView: View {
     let game: GameModel
+    /// Set by the board once a fresh game end has counted out: a solve
+    /// lights the rungs top to bottom, a loss trades the ladder into the true
+    /// order. Reopening a finished day shows the end state with no animation.
+    var ending = false
+    var onEndingFinished: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The rung a drag is hovering over, i.e. where a drop would land.
     @State private var dropTarget: Int?
     /// The last swap, which drives its flight. Nil until the first one.
     @State private var flight: SwapFlight?
+    /// How many rungs, from the top, have lit up as correct on a solve.
+    @State private var lit: Int
+    /// What the ladder shows once a loss has revealed the true order; nil
+    /// while it shows the player's own arrangement. Display only: the game
+    /// is over, so `GameModel` refuses moves.
+    @State private var shownOverride: [ApeId]?
+
+    init(game: GameModel, ending: Bool = false, onEndingFinished: @escaping () -> Void = {}) {
+        self.game = game
+        self.ending = ending
+        self.onEndingFinished = onEndingFinished
+        _lit = State(initialValue: game.status == .won ? troopSize : 0)
+        _shownOverride = State(initialValue: game.status == .lost ? game.revealOrder : nil)
+    }
+
+    private var shown: [ApeId] { shownOverride ?? game.arrangement }
 
     var body: some View {
         let troop = game.puzzle.troop
-        VStack(spacing: Theme.space3) {
-            ForEach(Array(game.arrangement.enumerated()), id: \.element) { rung, apeId in
+        VStack(spacing: Theme.space2) {
+            ForEach(Array(shown.enumerated()), id: \.element) { rung, apeId in
                 RungView(
                     rung: rung,
                     ape: troop[apeId],
                     selected: game.selected == rung,
                     dropTarget: dropTarget == rung,
                     playing: !game.isOver,
+                    lit: rung < lit,
                     onTap: { tap(rung) }
                 )
                 .modifier(SwapFlightEffect(role: flight?.role(of: apeId) ?? .still, trigger: flight?.id ?? 0))
@@ -44,12 +67,25 @@ struct LadderView: View {
                 ))
             }
         }
+        // Anchored on the top rung's footprint (a popover can't fit beside
+        // the whole ladder); the tip retires on the first swap.
+        .overlay(alignment: .top) {
+            // Hit testing off *after* the tip, or its host swallows rung 1's taps.
+            Color.clear
+                .frame(height: 58)
+                .popoverTip(SwapTip(), arrowEdge: .top)
+                .allowsHitTesting(false)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Ape ladder, silverback at top")
         // Picking a rung up is a selection tick; a swap landing is a light
         // knock. The system already gives drag its own lift haptic.
         .sensoryFeedback(.selection, trigger: game.selected) { _, new in new != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: flight?.id)
+        .task(id: ending) {
+            guard ending else { return }
+            await playEnding()
+        }
     }
 
     /// The first tap picks a rung up; a second tap on another swaps them.
@@ -78,6 +114,48 @@ struct LadderView: View {
             flight = next
             withAnimation(.timingCurve(0.65, 0, 0.35, 1, duration: Theme.swapDuration)) { game.swap(a, b) }
         }
+        GameTips.didSwap()
+    }
+
+    /// A solve lights each rung's badge banana, top to bottom — every rung
+    /// is correct, which is the one thing banana means. A loss trades the
+    /// ladder into the true order one swap at a time, with the same flight a
+    /// player's swap has. Leaving the screen mid-way jumps to the end state
+    /// and skips the result sheet (the action bar can still open it).
+    private func playEnding() async {
+        let won = game.status == .won
+        let target = game.revealOrder
+        func finish() {
+            if won { lit = troopSize } else if let target { shownOverride = target }
+        }
+        if reduceMotion {
+            finish()
+            onEndingFinished()
+            return
+        }
+        do {
+            if won {
+                while lit < troopSize {
+                    try await Task.sleep(for: .milliseconds(90))
+                    withAnimation(.spring(duration: 0.3, bounce: 0.5)) { lit += 1 }
+                }
+            } else if let target {
+                var current = shown
+                try await Task.sleep(for: .milliseconds(250))
+                for r in 0..<troopSize where current[r] != target[r] {
+                    guard let j = current.firstIndex(of: target[r]) else { continue }
+                    flight = SwapFlight(id: (flight?.id ?? 0) + 1, rising: current[j], falling: current[r])
+                    current.swapAt(r, j)
+                    withAnimation(.timingCurve(0.65, 0, 0.35, 1, duration: Theme.swapDuration)) { shownOverride = current }
+                    try await Task.sleep(for: .milliseconds(380))
+                }
+            }
+            try await Task.sleep(for: .milliseconds(450))
+        } catch {
+            finish()
+            return
+        }
+        onEndingFinished()
     }
 }
 
@@ -145,50 +223,63 @@ private struct DragToSwap: ViewModifier {
 }
 
 /// No pressed or disabled styling of its own: the rung's look is entirely
-/// selection, drop target and the 0.75 game-over fade (`.plain` would dim a
-/// disabled rung a second time).
+/// selection and drop target (`.plain` would dim a finished ladder).
 private struct RungButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
     }
 }
 
+/// One rung, compact enough that all six and Submit fit one screen: the
+/// rung number rides on the portrait's corner, and only the two named rungs
+/// say what they are.
 struct RungView: View {
     let rung: Int
     let ape: Ape
     let selected: Bool
     let dropTarget: Bool
     let playing: Bool
+    /// Lit as correct at the end of a solve.
+    var lit = false
     let onTap: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: Theme.space3) {
-                Text(rankBadge)
-                    .font(.silbak(.mono, 10, relativeTo: .caption2))
-                    .textCase(.uppercase)
-                    .foregroundStyle(Theme.mist)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .frame(minWidth: 62, alignment: .leading)
-                PortraitDisc(ape: ape)
+                PortraitDisc(ape: ape, size: 46)
+                    .overlay(alignment: .bottomTrailing) { badge.offset(x: 4, y: 2) }
                 VStack(alignment: .leading, spacing: 2) {
                     // The name is display-face, with the wordmark's cut; the traits
                     // stay flat mono — they're data read letter by letter.
-                    Text(ape.name)
-                        .font(.silbak(.display, 17, relativeTo: .headline))
-                        .foregroundStyle(Theme.paper)
-                        .lineLimit(1)
-                        .reliefSplit()
+                    // The two named rungs say so on the name's line, leaving
+                    // the trait line the rung's full width.
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(ape.name)
+                            .font(.silbak(.display, 17, relativeTo: .headline))
+                            .foregroundStyle(Theme.paper)
+                            .lineLimit(1)
+                            .reliefSplit()
+                        Spacer(minLength: Theme.space2)
+                        if !positionName.isEmpty {
+                            Text(positionName)
+                                .monoLabel(Theme.mist, size: 10)
+                                .fixedSize()
+                        }
+                    }
                     Text(traits)
-                        .font(.silbak(.mono, 12, relativeTo: .caption))
+                        .font(.silbak(.mono, 11, relativeTo: .caption))
                         .foregroundStyle(Theme.mist)
-                        .fixedSize(horizontal: false, vertical: true)
+                        // One line normally; at accessibility sizes the
+                        // traits matter more than fitting one screen.
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(0.8)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, Theme.space3)
-            .padding(.horizontal, Theme.space4)
+            .padding(.vertical, 6)
+            .padding(.leading, Theme.space3)
+            .padding(.trailing, Theme.space4)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -199,13 +290,26 @@ struct RungView: View {
         .relief(selected ? Theme.moss : Theme.card,
                 edge: selected ? Theme.reliefEdgeMoss : Theme.reliefEdgeCard,
                 ring: selected || dropTarget)
-        .opacity(playing ? 1 : 0.75)
         .offset(x: selected ? 10 : 0)
         .animation(.easeOut(duration: Theme.motionFast), value: selected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint(selected ? "Choose another ape to swap with" : "")
+    }
+
+    /// The rung number on the portrait's corner. Banana once lit: a solve
+    /// marks every rung correct, the token's one meaning.
+    private var badge: some View {
+        Text("\(rung + 1)")
+            .font(.silbak(.monoMedium, 11, relativeTo: .caption2))
+            .foregroundStyle(lit ? Theme.forest : Theme.paper)
+            .frame(width: 19, height: 19)
+            .background(lit ? Theme.banana : Theme.forest, in: Circle())
+            .overlay(Circle().strokeBorder(Theme.card, lineWidth: 1.5))
+            .scaleEffect(lit ? 1.2 : 1)
+            // A fixed 19pt disc: the number can't scale past it.
+            .dynamicTypeSize(...DynamicTypeSize.large)
     }
 
     private var positionName: String {
@@ -216,10 +320,8 @@ struct RungView: View {
         }
     }
 
-    private var rankBadge: String {
-        positionName.isEmpty ? String(format: "%02d", rung + 1) : positionName
-    }
-
+    /// One line: "prime · heavy · part-silver · scarred". The trait words stay
+    /// exactly as the field notes spell them.
     private var traits: String {
         "\(ape.age.rawValue) · \(ape.build.rawValue) · \(formatSilver(ape.silver))\(ape.scar ? " · scarred" : "")"
     }

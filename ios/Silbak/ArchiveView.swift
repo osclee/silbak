@@ -10,28 +10,68 @@ struct ArchiveView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.space3) {
-                    Text("Past puzzles. Playing here doesn't affect your streak.")
-                        .font(.silbak(.body, 15))
-                        .foregroundStyle(Theme.moss)
-                        .padding(.bottom, Theme.space1)
-                    ForEach(app.archiveNumbers.reversed(), id: \.self) { n in
-                        NavigationLink(value: n) {
-                            ArchiveRow(number: n, result: app.player.played[n])
+                LazyVStack(alignment: .leading, spacing: Theme.space2, pinnedViews: .sectionHeaders) {
+                    ForEach(months, id: \.key) { month in
+                        Section {
+                            ForEach(month.numbers, id: \.self) { n in
+                                NavigationLink(value: n) {
+                                    ArchiveRow(number: n, result: app.player.played[n])
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        } header: {
+                            Text(month.title)
+                                .font(.silbak(.display, 18, relativeTo: .headline))
+                                .foregroundStyle(Theme.forest)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, Theme.space2)
+                                .background(Theme.paper)
+                                .accessibilityAddTraits(.isHeader)
                         }
-                        .buttonStyle(.plain)
                     }
+                    Text("Past troops are practice: they never touch your streak.")
+                        .font(.silbak(.body, 13))
+                        .foregroundStyle(Theme.moss)
+                        .padding(.top, Theme.space3)
                 }
-                .padding(Theme.space4)
+                .padding(.horizontal, Theme.space4)
+                .padding(.bottom, Theme.space4)
             }
+            .scrollIndicators(.hidden)
             .background(Theme.paper)
             .navigationTitle("Archive")
+            .toolbarBackground(Theme.paper, for: .navigationBar)
             .navigationDestination(for: Int.self) { n in
                 if let game = app.archiveGame(n) {
                     ArchivePuzzleView(game: game)
                 }
             }
         }
+    }
+
+    private struct Month {
+        let key: String
+        let title: String
+        let numbers: [Int]
+    }
+
+    /// Newest first, one section per calendar month: "December 2026".
+    private var months: [Month] {
+        let names = ["January", "February", "March", "April", "May", "June", "July",
+                     "August", "September", "October", "November", "December"]
+        var result: [Month] = []
+        for n in app.archiveNumbers.reversed() {
+            let key = String(dateKey(forPuzzleNumber: n).prefix(7))
+            if result.last?.key == key {
+                result[result.count - 1] = Month(key: key, title: result[result.count - 1].title,
+                                                 numbers: result[result.count - 1].numbers + [n])
+            } else {
+                let m = (Int(key.suffix(2)) ?? 1) - 1
+                let title = "\(names.indices.contains(m) ? names[m] : key) \(key.prefix(4))"
+                result.append(Month(key: key, title: title, numbers: [n]))
+            }
+        }
+        return result
     }
 }
 
@@ -41,16 +81,15 @@ private struct ArchiveRow: View {
     let result: PlayedEntry?
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Troop #\(number)")
-                    .font(.silbak(.display, 17, relativeTo: .headline))
-                    .foregroundStyle(Theme.paper)
-                    .reliefSplit()
-                Text(archiveDateLabel(dateKey(forPuzzleNumber: number)))
-                    .font(.silbak(.mono, 12, relativeTo: .caption))
-                    .foregroundStyle(Theme.mist)
-            }
+        HStack(spacing: Theme.space3) {
+            Text("#\(number)")
+                .font(.silbak(.display, 17, relativeTo: .headline))
+                .foregroundStyle(Theme.paper)
+                .reliefSplit()
+                .frame(minWidth: 48, alignment: .leading)
+            Text(shortDateLabel(dateKey(forPuzzleNumber: number)))
+                .font(.silbak(.mono, 13, relativeTo: .caption))
+                .foregroundStyle(Theme.mist)
             Spacer()
             if let result {
                 Text("\(result.solved ? "🍌" : "🪨") \(result.guesses)/\(maxGuesses)")
@@ -70,13 +109,6 @@ private struct ArchiveRow: View {
     }
 }
 
-/// "Sunday · 2026-12-06".
-func archiveDateLabel(_ key: String) -> String {
-    let names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    let weekday = CivilDate.weekday(key)
-    return "\(names.indices.contains(weekday) ? names[weekday] : "") · \(key)"
-}
-
 /// A fresh archive game, held for as long as the screen is on the stack.
 private struct ArchivePuzzleView: View {
     @State private var game: GameModel
@@ -86,8 +118,8 @@ private struct ArchivePuzzleView: View {
     }
 
     var body: some View {
-        BoardView(game: game, stats: nil, dateHeader: game.dateKey)
+        BoardView(game: game, stats: nil)
             .navigationTitle("Troop #\(game.puzzle.number)")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .tabBar)
     }
 }

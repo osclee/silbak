@@ -1,79 +1,94 @@
 import SwiftUI
 import SilbakEngine
 import SilbakGame
+import TipKit
 
 /// One puzzle's board — the daily or an archive day, identical apart from the
-/// header and the stats strip (DESIGN.md §7). Port of `Board.tsx`.
+/// title and the result sheet's stats. Built to fit one screen: field notes,
+/// the six rungs, and an action bar pinned above the tab bar. The guesses
+/// and the ledger share a panel under the ladder.
 struct BoardView: View {
     let game: GameModel
-    /// The result card's stats strip; nil for archive play, which has none.
+    /// The player's daily record, for the result sheet; nil for archive play.
     var stats: Stats?
-    /// Archive play shows the date beside the troop number.
-    var dateHeader: String?
     /// How many guesses have had their count revealed on screen. Guesses
     /// already made when the board opened count as revealed; a fresh submit
-    /// counts up in the verdict first, and the result card waits for it.
+    /// counts up in the action bar first, and the history waits for it.
     @State private var revealed: Int
+    /// Whether this game's end has been shown — true at once for a day that
+    /// was already over when the board opened, so it doesn't replay.
+    @State private var endShown: Bool
+    /// Runs the ladder's ending (solve lights, loss reorder).
+    @State private var ending = false
+    @State private var showResult = false
+    @State private var showHelp = false
 
-    init(game: GameModel, stats: Stats? = nil, dateHeader: String? = nil) {
+    init(game: GameModel, stats: Stats? = nil) {
         self.game = game
         self.stats = stats
-        self.dateHeader = dateHeader
         _revealed = State(initialValue: game.history.count)
+        _endShown = State(initialValue: game.isOver)
     }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.space4) {
-                BoardHeader(number: game.puzzle.number, dateHeader: dateHeader)
+            VStack(spacing: Theme.space3) {
                 FieldNotesView(clues: game.puzzle.clues)
-                LadderView(game: game)
-                if let last = game.history.last {
-                    VerdictView(guessNumber: game.history.count, feedback: last.feedback,
-                                stale: last.arrangement != game.arrangement,
-                                ended: game.isOver, revealed: $revealed)
-                }
-                if game.isOver {
-                    if revealed >= game.history.count {
-                        ResultCardView(game: game, stats: stats)
-                            .transition(.opacity)
-                    }
-                } else {
-                    ControlsView(game: game)
-                }
-                LedgerView(game: game)
-                // A fresh guess joins the history once the verdict has counted
-                // it out, so its badge doesn't give the number away first.
-                AttemptsHistoryView(history: Array(game.history.prefix(revealed)), troop: game.puzzle.troop)
+                LadderView(game: game, ending: ending) { showResult = true }
+                NotebookView(game: game, revealed: revealed)
+                    .padding(.top, Theme.space2)
             }
-            .padding(Theme.space4)
-            // Room for the last block's relief drop above the tab bar.
+            .padding(.horizontal, Theme.space4)
+            .padding(.top, Theme.space2)
             .padding(.bottom, Theme.space4)
         }
         .scrollIndicators(.hidden)
         .background(Theme.paper)
-        // The submit's own knock; the verdict's count-up follows it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ActionBar(game: game, revealed: $revealed) { showResult = true }
+                .padding(.horizontal, Theme.space4)
+                .padding(.top, Theme.space2)
+                .padding(.bottom, Theme.space2 + Theme.reliefLift)
+                .background(Theme.paper)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.paper, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                BoardTitle(number: game.puzzle.number, dateKey: game.dateKey)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showHelp = true } label: {
+                    Image(systemName: "questionmark.circle")
+                }
+                .tint(Theme.forest)
+                .accessibilityLabel("How to play")
+            }
+        }
+        .sheet(isPresented: $showHelp) { HowToPlayView() }
+        .sheet(isPresented: $showResult) { ResultSheet(game: game, stats: stats) }
+        // The submit's own knock; the count-up follows it.
         .sensoryFeedback(.impact(weight: .medium), trigger: game.history.count)
+        .onChange(of: revealed) { _, n in
+            guard game.isOver, n >= game.history.count, !endShown else { return }
+            endShown = true
+            ending = true
+        }
     }
 }
 
-struct BoardHeader: View {
+/// The navigation bar's centre: the wordmark over "Troop #219 · Sun 6 Dec".
+struct BoardTitle: View {
     let number: Int
-    var dateHeader: String?
+    let dateKey: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space2) {
-            Text("Karisoke observation log · Troop #\(number)\(dateHeader.map { " · \($0)" } ?? "")")
-                .font(.silbak(.mono, 12, relativeTo: .caption))
-                .tracking(1)
-                .textCase(.uppercase)
-                .foregroundStyle(Theme.moss)
-            Wordmark()
-            Text("Six apes, one hierarchy — rung 1 is the silverback, rung 6 the omega. Tap two to swap them, or drag one onto another, then submit. After each guess the troop tells you *how many* apes stand on their true rung — not which ones. Traits tell you something, but not everything.")
-                .font(.silbak(.body, 15))
-                .lineSpacing(3)
-                .foregroundStyle(Theme.moss)
+        VStack(spacing: 0) {
+            Wordmark(size: 22, cut: 1)
+            Text("Troop #\(number) · \(shortDateLabel(dateKey))")
+                .monoLabel(Theme.moss, size: 10)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -82,21 +97,23 @@ struct BoardHeader: View {
 /// the one place banana appears as decoration: it *is* the mark (DESIGN.md §6).
 struct Wordmark: View {
     var size: CGFloat = 44
+    /// The relief split's offset and the BAK stroke's width.
+    var cut: CGFloat = 2
 
     var body: some View {
         HStack(spacing: 0) {
             Text("SIL").foregroundStyle(Theme.forest)
-                .reliefSplit(2, cool: Theme.bark)
+                .reliefSplit(cut, cool: Theme.bark)
             ZStack {
                 // A text stroke, as eight hard forest offsets under the fill.
                 ForEach(0..<8, id: \.self) { i in
                     let angle = Double(i) * .pi / 4
                     Text("BAK").foregroundStyle(Theme.forest)
-                        .offset(x: cos(angle) * 1.5, y: sin(angle) * 1.5)
+                        .offset(x: cos(angle) * cut * 0.75, y: sin(angle) * cut * 0.75)
                 }
                 Text("BAK").foregroundStyle(Theme.banana)
             }
-            .reliefSplit(2, cool: Theme.bark)
+            .reliefSplit(cut, cool: Theme.bark)
         }
         .font(.silbak(.display, size, relativeTo: .largeTitle))
         .accessibilityElement(children: .ignore)
@@ -105,164 +122,98 @@ struct Wordmark: View {
     }
 }
 
+/// The day's clues. No nameplate: they open the board, and VoiceOver hears
+/// the panel's name instead.
 struct FieldNotesView: View {
     let clues: [Clue]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space2) {
-            PanelHeader(title: "Field notes", detail: "\(clues.count) observation\(clues.count == 1 ? "" : "s")")
             ForEach(Array(clues.enumerated()), id: \.offset) { _, clue in
                 HStack(alignment: .firstTextBaseline, spacing: Theme.space2) {
                     // Banana on web (FieldNotes.module.css), but a list bullet is
                     // decoration, which §6 reserves banana against — mist here.
                     Text("▸").foregroundStyle(Theme.mist).accessibilityHidden(true)
                     Text(clue.text).foregroundStyle(Theme.paper)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.silbak(.body, 15))
             }
-        }
-        .padding(Theme.space4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .relief()
-    }
-}
-
-/// A panel's nameplate (display face, relief split — it is voice) beside its
-/// measurement or legend (mono — it is data). DESIGN.md §6, Type.
-struct PanelHeader: View {
-    let title: String
-    let detail: String
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) { titleText; Spacer(minLength: Theme.space2); detailText }
-            VStack(alignment: .leading, spacing: Theme.space1) { titleText; detailText }
-        }
-    }
-
-    private var titleText: some View {
-        Text(title)
-            .font(.silbak(.display, 15, relativeTo: .headline))
-            .tracking(0.75)
-            .textCase(.uppercase)
-            .foregroundStyle(Theme.paper)
-            .reliefSplit()
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var detailText: some View {
-        Text(detail).monoLabel()
-    }
-}
-
-/// The last guess's count. Tied to the arrangement it graded: once the board
-/// changes it stays visible but steps back to mist, since the count no longer
-/// describes what's on the ladder.
-///
-/// A fresh guess's count is revealed rather than printed: after a beat it
-/// counts up from 0, one light tap per correct rung, so the number can be
-/// felt as well as read; a solve ends on the success haptic and a sixth miss
-/// on the error one. Reduce Motion shows the number at once and keeps only
-/// that closing haptic. VoiceOver hears the final count either way.
-struct VerdictView: View {
-    let guessNumber: Int
-    let feedback: Feedback
-    let stale: Bool
-    /// This guess ended the game.
-    let ended: Bool
-    @Binding var revealed: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The count on screen while revealing; nil once it shows the real thing.
-    @State private var counting: Int?
-    @State private var ticks = 0
-    @State private var finale = 0
-
-    private static let beat = Duration.milliseconds(180)
-    private static let tickInterval = Duration.milliseconds(110)
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space1) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Guess \(guessNumber)").monoLabel(size: 11)
-                Spacer(minLength: Theme.space2)
-                if stale {
-                    Text("board changed since")
-                        .font(.silbak(.mono, 11, relativeTo: .caption2))
-                        .foregroundStyle(Theme.mist)
-                }
-            }
-            // banana only for a live count of correct rungs. A 0 is muted, as
-            // the history badge mutes it (web's verdict golds every count).
-            Text(counting.map(countingText) ?? feedbackText(feedback))
-                .font(.silbak(.display, 20, relativeTo: .headline))
-                .foregroundStyle(stale || (counting ?? feedback.exact) == 0 ? Theme.mist : Theme.banana)
-                .contentTransition(.numericText(value: Double(counting ?? feedback.exact)))
         }
         .padding(.vertical, Theme.space3)
         .padding(.horizontal, Theme.space4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .relief()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Guess \(guessNumber): \(feedbackText(feedback))\(stale ? " Board changed since." : "")")
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.8), trigger: ticks)
-        .sensoryFeedback(trigger: finale) { _, _ in feedback.exact == troopSize ? .success : .error }
-        .task(id: guessNumber) { await reveal() }
-    }
-
-    private func countingText(_ n: Int) -> String {
-        "\(n) of \(troopSize) on their true rung."
-    }
-
-    private func reveal() async {
-        guard guessNumber > revealed else { return }
-        if !reduceMotion {
-            counting = 0
-            do {
-                try await Task.sleep(for: Self.beat)
-                for n in stride(from: 1, through: feedback.exact, by: 1) {
-                    withAnimation(.snappy(duration: 0.1)) { counting = n }
-                    ticks += 1
-                    try await Task.sleep(for: Self.tickInterval)
-                }
-            } catch {
-                // Left the screen mid-count: it starts over on return.
-                counting = nil
-                return
-            }
-        }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-            counting = nil
-            revealed = guessNumber
-        }
-        if ended { finale += 1 }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Field notes")
     }
 }
 
-struct ControlsView: View {
+/// The guesses and the ledger, one panel with two pages. The ledger opens
+/// first until there's a guess to look at; the first counted guess turns
+/// the page to the history.
+struct NotebookView: View {
+    enum Page { case guesses, ledger }
+
     let game: GameModel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let revealed: Int
+    @State private var page: Page
+
+    init(game: GameModel, revealed: Int) {
+        self.game = game
+        self.revealed = revealed
+        _page = State(initialValue: revealed == 0 ? .ledger : .guesses)
+    }
 
     var body: some View {
-        let unchanged = !game.canSubmit
-        VStack(spacing: Theme.space2) {
-            Button("Submit ranking") {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                    guard let feedback = game.submit() else { return }
-                    // The web's aria-live region, as a VoiceOver announcement.
-                    AccessibilityNotification.Announcement("Guess \(game.history.count): \(feedbackText(feedback))").post()
-                }
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(unchanged)
-
-            HStack {
-                Text("\(game.guessesLeft) guess\(game.guessesLeft == 1 ? "" : "es") left · par \(game.puzzle.par)")
+        VStack(alignment: .leading, spacing: Theme.space3) {
+            HStack(spacing: Theme.space5) {
+                tab("Guesses", .guesses)
+                tab("Ledger", .ledger)
+                    .popoverTip(LedgerTip(), arrowEdge: .bottom)
                 Spacer()
-                Text(unchanged ? "Change something first" : "Tap or drag to swap")
             }
-            .monoLabel(Theme.moss, size: 12)
-            .tracking(0.36)
+            switch page {
+            case .guesses:
+                if revealed == 0 {
+                    Text("Each guess lands here with its count.")
+                        .font(.silbak(.body, 14))
+                        .foregroundStyle(Theme.mist)
+                } else {
+                    AttemptsHistoryView(history: Array(game.history.prefix(revealed)), troop: game.puzzle.troop)
+                }
+            case .ledger:
+                LedgerView(game: game)
+            }
         }
+        .padding(Theme.space4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .relief()
+        .onChange(of: revealed) { old, new in
+            if old == 0, new > 0 { withAnimation(.easeOut(duration: 0.2)) { page = .guesses } }
+        }
+    }
+
+    private func tab(_ title: String, _ target: Page) -> some View {
+        let on = page == target
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) { page = target }
+            if target == .ledger { GameTips.didOpenLedger() }
+        } label: {
+            Text(title)
+                .font(.silbak(.display, 16, relativeTo: .headline))
+                .tracking(0.75)
+                .textCase(.uppercase)
+                .foregroundStyle(on ? Theme.paper : Theme.mist.opacity(0.7))
+                .reliefSplit(on ? 1 : 0)
+                .padding(.bottom, Theme.space1)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(on ? Theme.paper : .clear).frame(height: 2)
+                }
+                .frame(minHeight: 32)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected, .isHeader] : .isHeader)
     }
 }
 
@@ -277,7 +228,7 @@ struct AttemptsHistoryView: View {
                     HStack(spacing: Theme.space2) {
                         Text("#\(i + 1)")
                             .font(.silbak(.mono, 11, relativeTo: .caption2))
-                            .foregroundStyle(Theme.moss)
+                            .foregroundStyle(Theme.mist)
                             .frame(width: 24, alignment: .leading)
                         HStack(spacing: Theme.space1) {
                             ForEach(entry.arrangement, id: \.self) { apeId in
@@ -312,4 +263,14 @@ struct AttemptsHistoryView: View {
 /// distinct names apart six to a row. Shared by the ledger and the history.
 func shortName(_ name: String) -> String {
     name.prefix(4).uppercased()
+}
+
+/// "Sun 6 Dec" for a date key.
+func shortDateLabel(_ key: String) -> String {
+    let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    let parts = key.split(separator: "-").compactMap { Int($0) }
+    let weekday = CivilDate.weekday(key)
+    guard parts.count == 3, months.indices.contains(parts[1] - 1), days.indices.contains(weekday) else { return key }
+    return "\(days[weekday]) \(parts[2]) \(months[parts[1] - 1])"
 }

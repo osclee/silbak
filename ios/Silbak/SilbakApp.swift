@@ -8,6 +8,7 @@ struct SilbakApp: App {
 
     init() {
         Fonts.register()
+        GameTips.configure()
         _app = State(initialValue: AppState(store: Self.store()))
     }
 
@@ -44,22 +45,30 @@ struct SilbakApp: App {
 }
 
 struct RootView: View {
+    enum Tab: Hashable { case today, archive, stats, apes }
+    @State private var tab = Tab.today
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             TodayView()
                 .tabItem { Label("Today", systemImage: "sun.max") }
+                .tag(Tab.today)
             ArchiveView()
                 .tabItem { Label("Archive", systemImage: "books.vertical") }
-            AboutView()
-                .tabItem { Label("Rules", systemImage: "questionmark.circle") }
+                .tag(Tab.archive)
+            StatsView()
+                .tabItem { Label("Stats", systemImage: "chart.bar") }
+                .tag(Tab.stats)
             #if DEBUG
             // The portraits' only test, as /dev/apes is on web.
             DevApesView()
                 .tabItem { Label("Apes", systemImage: "square.grid.3x3") }
+                .tag(Tab.apes)
             #endif
         }
         // Forest, never banana: the tab bar's selection is not "correct".
         .tint(Theme.forest)
+        .environment(\.openStats) { tab = .stats }
     }
 }
 
@@ -72,7 +81,6 @@ struct TodayView: View {
         NavigationStack {
             BoardView(game: app.daily, stats: app.stats)
                 .id(app.daily.dateKey)
-                .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

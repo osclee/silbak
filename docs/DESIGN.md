@@ -2,8 +2,10 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.14 · Owner: Oz · Last updated: 2026-12-06
+Status: draft v0.15 · Owner: Oz · Last updated: 2026-12-06
 
+> **v0.15 changelog:** the iPhone app stopped being a page. It had ported the web screens one for one, so it opened with a rules paragraph and a stack of labelled panels, and the board ran two screens tall with Submit below the ladder. On iOS now, the board fits one screen: the wordmark lives in the navigation bar, the field notes lose their nameplate, rungs are compact, and Submit sits in a bar pinned above the tab bar with the last count and a pip per guess. The guesses and the ledger share one panel. A solve lights every rung banana, and a loss trades the ladder into the true order; a result sheet with a countdown to the next troop follows either. The Rules tab became a Stats tab, with the guess distribution and the reminder setting. The rules themselves are four one-line tips during the first game plus a four-card sheet behind a ? button. Popover tips don't count as the tutorial modal the "learnable in one turn" pillar rules out. Web is unchanged. See §1 and §7, "iOS".
+>
 > **v0.14 changelog:** a native iPhone app is now planned (`docs/IOS-PLAN.md`), so "native apps" and "leaderboards" leave the v1 non-goals. Leaderboards arrive via Game Center on iOS only, with no backend and no accounts. On iOS, drag becomes the primary way to reorder the ladder, and tap-to-swap stays as a second input that must keep working. Web is unchanged. After the port, the Swift engine becomes the one that gets tuned. The TypeScript engine is frozen for web, so this document's engine sections describe Swift going forward.
 
 > **v0.13 changelog:** the SILBAK wordmark's construction — hard unblurred offsets, warm on one side and cool on the other, an ink stroke on the accent half — became a system the whole board is built from, instead of a one-off on the title. Field notes, the rungs, the verdict strip, the ledger and the attempt history are now inked and extruded blocks; the ape names and the panel nameplates carry the lettering's split. Nothing about play changed. Two contrast defects were fixed in passing. `ResultCard`'s headline set no colour and so inherited `--forest` from `body`, ~1.6:1 on `--card` — only the loss variant showed it, since the win variant overrides the colour. And the attempt history's guess number was `--mist`, a dark-panel token, sitting on the `--paper` page ground; it is `--moss` now, the token §6 defines for that position. That second one was fixed twice independently — `4456f15` on master reached it in parallel and set plain `#000` — and `--moss` was chosen by hand when the branches met, on the grounds that `#000` is not in the palette. The same commit's other half, restoring the count badge to `--banana`/`--mist` from a hardcoded `#000`, was identical to this branch's and merged without conflict. See §6, "Relief".
@@ -44,7 +46,7 @@ Silbak occupies the same slot in a person's day as Wordle: **90 seconds, once, s
 
 | Pillar | Means | Fails when |
 |---|---|---|
-| Learnable in one turn | First submission teaches the feedback language | We add a tutorial modal |
+| Learnable in one turn | First submission teaches the feedback language (on iOS, with one-line popover tips during the first game) | We add a tutorial modal |
 | Deduction with tension | Clues leave a real range of valid orders (see §4 — raised from the original 3–22 target) | Clues fully determine the answer |
 | Theme carries signal | Traits correlate with rank, imperfectly | Traits become decoration |
 | Spoiler-free share | Grid shows path, never content | We include arrows or names in share text |
@@ -553,6 +555,17 @@ As of v0.4, the canopy scene (previous section) adds a second, deliberately sepa
 Each attempts row shows the full submitted arrangement and its count: one cell per rung, a four-letter name clipped from the ape's full name, then a `n/6` badge (`--banana` when n > 0, since a count of correct rungs is exactly what that token means). With count-only feedback the history is the primary deduction surface — the fact "guess 3 moved only Kanzi and dropped from 3 to 2" lives in two rows — so it can't be glyph-only chips. The ledger (§2) sits between the controls and the history. The submit button (and the keyboard path in the store) refuses to resubmit an arrangement identical to the last graded one, since that guess teaches nothing new. A visually-hidden `aria-live` region announces each guess's count.
 
 Result state replaces the submit block with headline, the par line ("Two over par · par 3", or 🥇 for a clean read), the banana/rock grid, a stats strip (played, win %, streak, best, vs par this month — daily only), and the copy button. The archive (`/archive/:number`) reuses the identical board with a date header, no streak effect, and no stats.
+
+### iOS (v0.15)
+
+The app doesn't port the page above; it keeps the same pieces and arranges them for a phone game:
+
+- **One screen.** On an iPhone 18 Pro a fresh board shows the field notes, all six rungs and Submit without scrolling. The wordmark and "Troop #82 · Sun 6 Dec" sit in the navigation bar, with a ? button. There's no rules paragraph and no eyebrow. The field notes have no nameplate, since they open the board. Each rung's number rides on its portrait's corner. Only rungs 1 and 6 carry a word ("silverback", "omega"), set on the name's line so the traits keep a full line.
+- **The action bar** is pinned above the tab bar. While playing it shows the last guess's count, big (banana when it's above 0, mist when it's 0 or the board has changed since). It counts up one tap at a time with a bump on each, over a pip per guess (banana when that guess scored, mist on a 0), par, and Submit. When the game ends it becomes "Solved 3/6 · par 3", a share button, and Results. Its type stops growing at xxxLarge, because it is pinned and would otherwise cover the ladder.
+- **The notebook.** The guesses and the ledger share one panel under the ladder, as two tabs. The ledger shows first, until the first guess has counted out. Neither carries a legend: what ✗/✓ mean is a tip and a How to play card.
+- **Endings.** On a solve, the rung badges light banana from top to bottom, since every rung is correct, which is the token's one meaning. On a loss, the ladder trades itself into the true order one swap at a time, with the player's own swap flight, instead of listing the order as text. Then a result sheet opens with the headline, par line, grid, streak and win %, Share, and for the daily a countdown to local midnight. The full stats live on the Stats tab. Reduce Motion skips straight to the end state.
+- **Teaching.** Four TipKit popovers, each shown once and each waiting on the step before it: swap, then submit, then what the count means, then the ledger (on the second guess). The ? sheet is four cards, each a picture and at most two lines: the ladder, the count, field notes (with a phrasebook of every clue form), and the traits from low rank to high.
+- **Tabs.** Today, Archive (grouped by month, with each row reading "#81 · Sat 5 Dec"), and Stats (tiles, guess distribution with today's result highlighted, vs par this month, the reminder, How to play).
 
 ---
 

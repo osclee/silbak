@@ -67,6 +67,8 @@ struct RecordsTests {
         #expect(stats.monthLabel == "Oct")
         // +1, then a loss (7 strokes) against the weekday's derived par.
         #expect(stats.vsParMonth == 1 + (maxGuesses + 1 - parForDateKey("2026-10-02")))
+        #expect(stats.solvesByGuesses == [0, 1, 0, 0, 1, 0])
+        #expect(stats.losses == 1)
     }
 }
 

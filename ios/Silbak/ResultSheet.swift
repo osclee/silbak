@@ -1,0 +1,119 @@
+import SwiftUI
+import SilbakEngine
+import SilbakGame
+
+/// The end of a game, as a sheet over the board (`ResultCard.tsx` on web):
+/// headline, par line, the banana/rock grid, the streak, sharing, and — for
+/// the daily — how long until the next troop. On a loss the ladder behind it
+/// has already traded itself into the true order, so there's no list here.
+/// The full stats live on the Stats tab.
+struct ResultSheet: View {
+    let game: GameModel
+    /// The player's daily record; nil for archive play, which has none.
+    var stats: Stats?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openStats) private var openStats
+
+    var body: some View {
+        let solved = game.status == .won
+        ScrollView {
+            VStack(spacing: Theme.space4) {
+                Text(solved ? headline : "The troop settled without you")
+                    .font(.silbak(.display, 30, relativeTo: .title))
+                    // banana for a solve: the game's one "correct" moment.
+                    .foregroundStyle(solved ? Theme.banana : Theme.paper)
+                    .reliefSplit(2)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, Theme.space5)
+
+                Text(parLine(game))
+                    .font(.silbak(.mono, 14, relativeTo: .subheadline))
+                    .foregroundStyle(Theme.mist)
+
+                if let share = game.shareText {
+                    // The share text minus its header line: the same grid the player sends.
+                    Text(share.split(separator: "\n").dropFirst().joined(separator: "\n"))
+                        .font(.system(size: 26))
+                        .lineSpacing(6)
+                        .accessibilityHidden(true)
+                }
+
+                if !solved {
+                    Text("The ladder now shows the true order.")
+                        .font(.silbak(.body, 14))
+                        .foregroundStyle(Theme.mist)
+                }
+
+                if let stats {
+                    HStack(spacing: Theme.space5) {
+                        bigStat("\(stats.streak)", "day streak")
+                        bigStat("\(stats.winPercent)%", "won")
+                    }
+                    .padding(.vertical, Theme.space2)
+                }
+
+                if let share = game.shareText {
+                    ShareLink(item: share) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.horizontal, Theme.space5)
+                }
+
+                if stats != nil {
+                    VStack(spacing: 2) {
+                        Text("Next troop in").monoLabel(Theme.mist, size: 11)
+                        Text(nextMidnight, style: .timer)
+                            .font(.silbak(.display, 24, relativeTo: .title3))
+                            .foregroundStyle(Theme.paper)
+                            .monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+
+                    Button("See all stats") {
+                        dismiss()
+                        openStats()
+                    }
+                    .font(.silbak(.bodyMedium, 15))
+                    .foregroundStyle(Theme.paper)
+                    .underline()
+                    .frame(minHeight: 44)
+                }
+            }
+            .padding(.horizontal, Theme.space4)
+            .padding(.bottom, Theme.space5)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.card)
+    }
+
+    private var headline: String {
+        let n = game.history.count
+        return n == 1 ? "First try!" : "Solved in \(n)"
+    }
+
+    private var nextMidnight: Date {
+        let calendar = Calendar.autoupdatingCurrent
+        return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date())) ?? Date()
+    }
+
+    private func bigStat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 0) {
+            Text(value)
+                .font(.silbak(.display, 36, relativeTo: .largeTitle))
+                .foregroundStyle(Theme.paper)
+                .reliefSplit()
+            Text(label).monoLabel(Theme.mist, size: 11)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension EnvironmentValues {
+    /// Switches the root tab bar to Stats.
+    @Entry var openStats: () -> Void = {}
+}
