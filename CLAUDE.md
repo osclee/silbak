@@ -8,6 +8,8 @@ Silbak is a Wordle-style daily deduction game: rank a troop of gorillas from sil
 
 `docs/IOS-PLAN.md` records the agreed plan for the native iPhone app (SwiftUI, Swift engine port under `ios/`, iCloud sync + Game Center) — read it before starting any iOS work. `ios/CLAUDE.md` has the iOS build/test commands; the Swift engine in `ios/SilbakEngine` now leads, and the TypeScript engine is frozen apart from bug fixes (plan D12).
 
+`docs/WORLD-PLAN.md` is the plan for the iOS-only home base around the daily: a portrait, three-quarter top-down clearing drawn in vector that replaces the tab bar (Today, Archive and Stats become places the player's ape walks to), plus a hut, trader, earned-only coins, Forage practice troops and primate challenges. Read it before touching navigation, coins, items or the clearing; its decisions are numbered W1–W15.
+
 `docs/REVIEW-2026-09-13.md` is the current executive review and phased implementation plan (Part B). When asked to improve the game without a more specific brief, work its phases in order, and update its findings if the code has moved on since it was written. To run a fresh review (or re-check progress against that plan), use the `executive-review` skill (`.claude/skills/executive-review/SKILL.md`) — it encodes the three-lens workflow (browser play-through + blind playtest + code audits) and the report/plan format.
 
 ## Commands
