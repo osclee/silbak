@@ -1,6 +1,6 @@
 # Silbak for iPhone — Plan
 
-Status: phases 1 (engine port), 2 (game layer) and 3 (SwiftUI screens) done 2026-12-06 — see §3 · Owner: Oz · Written: 2026-12-06
+Status: phases 1 (engine port), 2 (game layer), 3 (SwiftUI screens) and 4 (iOS polish) done 2026-12-06 — see §3 · Owner: Oz · Written: 2026-12-06
 
 This records the decisions made while planning the iOS port, with the reasoning
 behind each, so a fresh session (local or cloud) can pick up the work without
@@ -76,6 +76,9 @@ Housekeeping when `ios/` is created:
 - `styles/tokens.css` becomes a Swift theme. **`--banana` keeps meaning only "correct"**, and the other reserved-token rules in DESIGN.md §6 carry over.
 
 ### Phase 4: iOS polish
+
+**Done 2026-12-06.** The swap now has the web's full flight (lean, lift, shadow, 260ms on the same curve). Haptics: a selection tick on picking a rung up, a light knock when a swap lands, a medium knock on submit, then the verdict counts up from 0 with one light tap per correct rung, ending on success (solve) or error (sixth miss). The history row and result card wait for the count to finish. Reduce Motion drops the flight and the count-up but keeps the haptics. The reminder is a toggle and time in the Rules tab. Each reminder names its troop, and today's is skipped once today's daily is over: 14 dated notifications, rebuilt on every activation, so a repeating trigger isn't used. Which days get one is `ReminderSchedule` in SilbakGame, which is tested. The app icon is `favicon.svg` rendered at 1024px by the web's `icons` script. Verified in the Simulator: swap flight (recorded), count-up (recorded), a reminder firing, and the home-screen icon. The canopy backdrop was never in this phase's list and is moved to Later.
+
 - Haptics on submit and on the count reveal. Swap animation. Honor Reduce Motion.
 - ~~Native share sheet (`ShareLink`).~~ Done in phase 3.
 - Local daily-puzzle notification at a player-chosen time. A local notification needs no paid account.
@@ -87,6 +90,7 @@ Housekeeping when `ios/` is created:
 - TestFlight, App Store listing, privacy label (expected: no data collected beyond Apple-managed iCloud/Game Center).
 
 ### Later
+- The canopy backdrop (DESIGN.md §6), ported from `CanopyScene.tsx`.
 - Home-screen widget: today's status and streak (WidgetKit target sharing an App Group with the app).
 - More achievements and modes as they're designed.
 
