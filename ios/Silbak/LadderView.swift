@@ -12,6 +12,8 @@ struct LadderView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The rung a drag is hovering over, i.e. where a drop would land.
     @State private var dropTarget: Int?
+    /// The last swap, which drives its flight. Nil until the first one.
+    @State private var flight: SwapFlight?
 
     var body: some View {
         let troop = game.puzzle.troop
@@ -23,8 +25,10 @@ struct LadderView: View {
                     selected: game.selected == rung,
                     dropTarget: dropTarget == rung,
                     playing: !game.isOver,
-                    onTap: { move { game.select(rung) } }
+                    onTap: { tap(rung) }
                 )
+                .modifier(SwapFlightEffect(role: flight?.role(of: apeId) ?? .still, trigger: flight?.id ?? 0))
+                .zIndex(flight?.role(of: apeId) == .rising ? 2 : flight?.role(of: apeId) == .falling ? 1 : 0)
                 .modifier(DragToSwap(
                     enabled: !game.isOver,
                     apeId: apeId,
@@ -34,7 +38,7 @@ struct LadderView: View {
                     onDrop: { droppedId in
                         dropTarget = nil
                         guard let from = game.arrangement.firstIndex(of: droppedId), from != rung else { return false }
-                        move { game.swap(from, rung) }
+                        swap(from, rung)
                         return true
                     }
                 ))
@@ -42,12 +46,78 @@ struct LadderView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Ape ladder, silverback at top")
+        // Picking a rung up is a selection tick; a swap landing is a light
+        // knock. The system already gives drag its own lift haptic.
+        .sensoryFeedback(.selection, trigger: game.selected) { _, new in new != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: flight?.id)
+    }
+
+    /// The first tap picks a rung up; a second tap on another swaps them.
+    private func tap(_ rung: Int) {
+        if let first = game.selected, first != rung {
+            swap(first, rung)
+        } else {
+            withAnimation(.easeOut(duration: Theme.motionFast)) { game.select(rung) }
+        }
     }
 
     /// Rungs are keyed by ape, so a swap animates as the two cards trading
-    /// places. Reduce Motion makes it instant.
-    private func move(_ change: () -> Void) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: Theme.swapDuration), change)
+    /// places, and `SwapFlightEffect` adds the lean and lift that make it read
+    /// as a trade (DESIGN.md §6, Motion). Reduce Motion makes it instant: no
+    /// slide, no flight. The haptic still lands either way.
+    private func swap(_ a: Int, _ b: Int) {
+        guard a != b, game.arrangement.indices.contains(a), game.arrangement.indices.contains(b) else { return }
+        let upper = min(a, b), lower = max(a, b)
+        // The ape now on the lower rung climbs to the upper one.
+        let next = SwapFlight(id: (flight?.id ?? 0) + 1,
+                              rising: game.arrangement[lower], falling: game.arrangement[upper])
+        if reduceMotion {
+            game.swap(a, b)
+            flight = SwapFlight(id: next.id, rising: nil, falling: nil)
+        } else {
+            flight = next
+            withAnimation(.timingCurve(0.65, 0, 0.35, 1, duration: Theme.swapDuration)) { game.swap(a, b) }
+        }
+    }
+}
+
+/// One swap: which ape climbed the ladder and which went down. `id` counts
+/// swaps, so the same pair trading back still runs a fresh flight.
+private struct SwapFlight: Equatable {
+    enum Role { case rising, falling, still }
+
+    let id: Int
+    let rising: ApeId?
+    let falling: ApeId?
+
+    func role(of ape: ApeId) -> Role {
+        ape == rising ? .rising : ape == falling ? .falling : .still
+    }
+}
+
+/// The swap's mid-flight pose, layered over the slide the layout animation
+/// already does. Peaks at the halfway point and is gone at both ends: the
+/// climbing rung leans 10pt left, swells 4% and lifts a soft shadow so it
+/// reads as passing *over*; the descending one leans right and dips to 97%
+/// behind it. Same numbers and curve as web's `Ladder.tsx` FLIP.
+private struct SwapFlightEffect: ViewModifier {
+    let role: SwapFlight.Role
+    let trigger: Int
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 0.0, trigger: trigger) { view, p in
+            let sign: CGFloat = role == .rising ? -1 : role == .falling ? 1 : 0
+            let scale = role == .rising ? 1 + 0.04 * p : role == .falling ? 1 - 0.03 * p : 1
+            view
+                .scaleEffect(scale)
+                .offset(x: sign * Theme.swapLean * p)
+                // The one blur in the relief system, and only in flight: two
+                // identical green cards crossing are otherwise one shape.
+                .shadow(color: Theme.forest.opacity(role == .rising ? 0.38 * p : 0), radius: 9, y: 10 * p)
+        } keyframes: { _ in
+            CubicKeyframe(1.0, duration: Theme.swapDuration / 2)
+            CubicKeyframe(0.0, duration: Theme.swapDuration / 2)
+        }
     }
 }
 

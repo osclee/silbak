@@ -52,6 +52,9 @@ struct AboutView: View {
                     section("Par and sharing") {
                         para("Each weekday has a **par** — the number of guesses a careful player needs. Mondays and Sundays are gentler, Saturdays are not. Your result shares as a grid of 🍌 and 🪨, one row per guess, banana at each rung you had right — no names, no ape order, nothing that spoils the answer, but the shape of each row is yours. Solve in one and the line earns a 🥇.")
                     }
+                    section("Daily reminder") {
+                        ReminderSettingsView()
+                    }
                 }
                 .padding(Theme.space4)
             }

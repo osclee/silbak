@@ -50,6 +50,8 @@ enum Theme {
     static let motionFast = 0.08
     /// The swap: slow enough to read as "these two traded places" (DESIGN.md §6, Motion).
     static let swapDuration = 0.26
+    /// How far each rung leans out of the column mid-swap.
+    static let swapLean: CGFloat = 10
 }
 
 extension Color {

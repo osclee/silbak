@@ -19,7 +19,15 @@ struct SilbakApp: App {
                 // Replaces the web's visibilitychange/focus listeners: coming
                 // back to the app after midnight moves to the new daily.
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { app.refreshDay() }
+                    guard phase == .active else { return }
+                    app.refreshDay()
+                    // Keeps the reminder window rolling forward and picks up
+                    // a time-zone change since the last launch.
+                    Task { await Reminders.reschedule(todayDone: app.daily.isOver) }
+                }
+                // Finishing today's daily drops today's reminder.
+                .onChange(of: app.daily.isOver) { _, over in
+                    if over { Task { await Reminders.reschedule(todayDone: true) } }
                 }
         }
     }

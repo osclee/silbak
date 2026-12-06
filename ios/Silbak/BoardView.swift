@@ -10,6 +10,17 @@ struct BoardView: View {
     var stats: Stats?
     /// Archive play shows the date beside the troop number.
     var dateHeader: String?
+    /// How many guesses have had their count revealed on screen. Guesses
+    /// already made when the board opened count as revealed; a fresh submit
+    /// counts up in the verdict first, and the result card waits for it.
+    @State private var revealed: Int
+
+    init(game: GameModel, stats: Stats? = nil, dateHeader: String? = nil) {
+        self.game = game
+        self.stats = stats
+        self.dateHeader = dateHeader
+        _revealed = State(initialValue: game.history.count)
+    }
 
     var body: some View {
         ScrollView {
@@ -19,15 +30,21 @@ struct BoardView: View {
                 LadderView(game: game)
                 if let last = game.history.last {
                     VerdictView(guessNumber: game.history.count, feedback: last.feedback,
-                                stale: last.arrangement != game.arrangement)
+                                stale: last.arrangement != game.arrangement,
+                                ended: game.isOver, revealed: $revealed)
                 }
                 if game.isOver {
-                    ResultCardView(game: game, stats: stats)
+                    if revealed >= game.history.count {
+                        ResultCardView(game: game, stats: stats)
+                            .transition(.opacity)
+                    }
                 } else {
                     ControlsView(game: game)
                 }
                 LedgerView(game: game)
-                AttemptsHistoryView(history: game.history, troop: game.puzzle.troop)
+                // A fresh guess joins the history once the verdict has counted
+                // it out, so its badge doesn't give the number away first.
+                AttemptsHistoryView(history: Array(game.history.prefix(revealed)), troop: game.puzzle.troop)
             }
             .padding(Theme.space4)
             // Room for the last block's relief drop above the tab bar.
@@ -35,6 +52,8 @@ struct BoardView: View {
         }
         .scrollIndicators(.hidden)
         .background(Theme.paper)
+        // The submit's own knock; the verdict's count-up follows it.
+        .sensoryFeedback(.impact(weight: .medium), trigger: game.history.count)
     }
 }
 
@@ -139,10 +158,27 @@ struct PanelHeader: View {
 /// The last guess's count. Tied to the arrangement it graded: once the board
 /// changes it stays visible but steps back to mist, since the count no longer
 /// describes what's on the ladder.
+///
+/// A fresh guess's count is revealed rather than printed: after a beat it
+/// counts up from 0, one light tap per correct rung, so the number can be
+/// felt as well as read; a solve ends on the success haptic and a sixth miss
+/// on the error one. Reduce Motion shows the number at once and keeps only
+/// that closing haptic. VoiceOver hears the final count either way.
 struct VerdictView: View {
     let guessNumber: Int
     let feedback: Feedback
     let stale: Bool
+    /// This guess ended the game.
+    let ended: Bool
+    @Binding var revealed: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The count on screen while revealing; nil once it shows the real thing.
+    @State private var counting: Int?
+    @State private var ticks = 0
+    @State private var finale = 0
+
+    private static let beat = Duration.milliseconds(180)
+    private static let tickInterval = Duration.milliseconds(110)
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space1) {
@@ -157,15 +193,48 @@ struct VerdictView: View {
             }
             // banana only for a live count of correct rungs. A 0 is muted, as
             // the history badge mutes it (web's verdict golds every count).
-            Text(feedbackText(feedback))
+            Text(counting.map(countingText) ?? feedbackText(feedback))
                 .font(.silbak(.display, 20, relativeTo: .headline))
-                .foregroundStyle(stale || feedback.exact == 0 ? Theme.mist : Theme.banana)
+                .foregroundStyle(stale || (counting ?? feedback.exact) == 0 ? Theme.mist : Theme.banana)
+                .contentTransition(.numericText(value: Double(counting ?? feedback.exact)))
         }
         .padding(.vertical, Theme.space3)
         .padding(.horizontal, Theme.space4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .relief()
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Guess \(guessNumber): \(feedbackText(feedback))\(stale ? " Board changed since." : "")")
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.8), trigger: ticks)
+        .sensoryFeedback(trigger: finale) { _, _ in feedback.exact == troopSize ? .success : .error }
+        .task(id: guessNumber) { await reveal() }
+    }
+
+    private func countingText(_ n: Int) -> String {
+        "\(n) of \(troopSize) on their true rung."
+    }
+
+    private func reveal() async {
+        guard guessNumber > revealed else { return }
+        if !reduceMotion {
+            counting = 0
+            do {
+                try await Task.sleep(for: Self.beat)
+                for n in stride(from: 1, through: feedback.exact, by: 1) {
+                    withAnimation(.snappy(duration: 0.1)) { counting = n }
+                    ticks += 1
+                    try await Task.sleep(for: Self.tickInterval)
+                }
+            } catch {
+                // Left the screen mid-count: it starts over on return.
+                counting = nil
+                return
+            }
+        }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+            counting = nil
+            revealed = guessNumber
+        }
+        if ended { finale += 1 }
     }
 }
 
