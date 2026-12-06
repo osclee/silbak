@@ -1,0 +1,78 @@
+name: iOS
+
+# Tests the Swift packages under ios/. Separate from the web CI/CD workflow,
+# which ignores ios/ and only runs on pushes to master; this one also runs on
+# pull requests so Swift changes are checked before they merge.
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  push:
+    branches: [master]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine-macos:
+    name: SilbakEngine (macOS)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios/SilbakEngine
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: swift --version
+
+      # Release mode: the suites generate 1,000 puzzles, ~3s optimised vs ~60s
+      # in debug. The tests use only the public API, so no -enable-testing.
+      - name: Test
+        run: swift test -c release
+
+      - name: Playtest CLI smoke test
+        run: |
+          swift build -c release --product silbak-playtest
+          out=$(.build/release/silbak-playtest info 1)
+          echo "$out" | grep -q '"number": 1'
+          if echo "$out" | grep -q solution; then echo "info printed a solution field" >&2; exit 1; fi
+
+      - name: Build for iOS Simulator
+        run: >
+          xcodebuild build
+          -scheme SilbakEngine
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/DerivedData"
+          -quiet
+
+  # The plan (docs/IOS-PLAN.md D9) relies on the engine building on Linux so
+  # cloud sessions can run playtests there; this keeps that true.
+  engine-linux:
+    name: SilbakEngine (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    defaults:
+      run:
+        working-directory: ios/SilbakEngine
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Test
+        run: swift test -c release
+
+      - name: Playtest CLI smoke test
+        run: |
+          swift build -c release --product silbak-playtest
+          .build/release/silbak-playtest info 1 | grep -q '"number": 1'

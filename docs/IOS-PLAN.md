@@ -49,7 +49,7 @@ Housekeeping when `ios/` is created:
 
 ### Phase 1: Engine port (works on Linux or Mac)
 
-**Done 2026-12-06.** `ios/SilbakEngine` matches the TypeScript engine's 365-day golden output (troops, solutions, clue text, spaces, par) and its `silbak-playtest` prints byte-identical JSON to `playtest-cli.ts`. All five suites are ported; `difficulty-simulation.test.ts` (a non-asserting sweep harness) is not yet — port it when Swift-side retuning starts. Commands are in `ios/CLAUDE.md`. Not yet checked on Linux: the package uses no Foundation outside the CLI's `exit`/`fputs` and the tests' fixture loading, so it should build there, but add Swift to a cloud environment and run `swift test` before relying on it (D9).
+**Done 2026-12-06.** `ios/SilbakEngine` matches the TypeScript engine's 365-day golden output (troops, solutions, clue text, spaces, par) and its `silbak-playtest` prints byte-identical JSON to `playtest-cli.ts`. All five suites are ported; `difficulty-simulation.test.ts` (a non-asserting sweep harness) is not yet — port it when Swift-side retuning starts. Commands are in `ios/CLAUDE.md`. `.github/workflows/ios.yml` tests it on macOS and Linux for every PR touching `ios/`; cloud sessions still need Swift added to their environment before they can run playtests (D9).
 
 - Port `packages/engine/src/*` (`rng`, `troop`, `classes`, `clues`, `permutations`, `select`, `grade`, `index`, `version`) into `ios/SilbakEngine`.
 - Port the test suites (`invariants`, `model-tuning`, `trickiness`, `diversity`, `determinism`) to Swift Testing/XCTest. Port the TS golden snapshot as fixture data and match it (D3).

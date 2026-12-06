@@ -20,6 +20,8 @@ swift build -c release --product silbak-playtest
 .build/release/silbak-playtest guess <puzzleNumber> <id0,id1,...>
 ```
 
+CI: `.github/workflows/ios.yml` runs these on pull requests and master pushes that touch `ios/` — release-mode tests and a CLI smoke test on macOS and on Linux (`swift:6.0` container), plus an iOS Simulator build of the library.
+
 The tests use only the public API (no `@testable import`), which is why release-mode testing works. Keep it that way.
 
 The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`. For parallel blind playtests, build once and hand agents the binary's absolute path — `swift run` locks `.build/` and parallel callers stall on it. See the `playtest-puzzles` skill.
