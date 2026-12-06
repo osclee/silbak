@@ -2,8 +2,9 @@ import Observation
 import SilbakEngine
 
 /// The player's persisted record — streak, played history, today's daily in
-/// progress — and the one writer of it. Daily `GameModel`s write through
-/// here; archive games never touch it (plan D13).
+/// progress, the coin ledger — and the one writer of it. Daily `GameModel`s
+/// write through here; archive games never touch it (plan D13) beyond the
+/// earn-only `CoinWallet` that `AppState.archiveGame` hands them.
 @MainActor
 @Observable
 public final class PlayerRecord {
@@ -17,6 +18,8 @@ public final class PlayerRecord {
 
     public var streak: Streak { state.streak }
     public var played: [Int: PlayedEntry] { state.played }
+    public var coins: CoinLedger { state.coins }
+    public var balance: Int { state.coins.balance }
 
     /// Settles a `current` left over from another day. Idempotent.
     func rollOver(to today: String) {
@@ -30,14 +33,46 @@ public final class PlayerRecord {
     }
 
     /// Saves today's progress after a submit, and on the terminal submit
-    /// records the result and streak in the same write.
-    func saveSubmit(_ current: CurrentGame, puzzle: Puzzle) {
+    /// records the result, the streak and the coins in the same write.
+    /// Returns the coin events this submit added.
+    @discardableResult
+    func saveSubmit(_ current: CurrentGame, puzzle: Puzzle, earned: [CoinEvent] = []) -> [CoinEvent] {
         var next = state
         next.current = current
+        var added: [CoinEvent] = []
         if current.status != .playing {
             next = recordResult(next, puzzle: puzzle, guesses: current.history.count, solved: current.status == .won)
+            (next.coins, added) = next.coins.adding(earned)
         }
         commit(next)
+        return added
+    }
+
+    /// Appends earn events, skipping any already in the ledger. Returns the
+    /// ones added.
+    @discardableResult
+    func earn(_ events: [CoinEvent]) -> [CoinEvent] {
+        let (ledger, added) = state.coins.adding(events)
+        guard !added.isEmpty else { return [] }
+        var next = state
+        next.coins = ledger
+        commit(next)
+        return added
+    }
+
+    /// Folds another device's ledger into this one (union by event id). The
+    /// hook IOS-PLAN phase 5's iCloud mirror calls; idempotent.
+    public func mergeCoins(_ remote: CoinLedger) {
+        let merged = state.coins.merged(with: remote)
+        guard merged != state.coins else { return }
+        var next = state
+        next.coins = merged
+        commit(next)
+    }
+
+    /// An earn-only handle on this record's ledger, for archive games.
+    func wallet(today: @escaping @MainActor () -> String) -> CoinWallet {
+        CoinWallet(today: today) { [weak self] events in self?.earn(events) ?? [] }
     }
 
     /// Ledger marks are saved only once the day has a `current`: writing one

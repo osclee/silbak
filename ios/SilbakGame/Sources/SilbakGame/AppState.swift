@@ -38,8 +38,10 @@ public final class AppState {
     /// A fresh archive game, or nil outside `archiveNumbers`.
     public func archiveGame(_ number: Int) -> GameModel? {
         guard archiveNumbers.contains(number) else { return nil }
-        return .archive(dateKey(forPuzzleNumber: number))
+        return .archive(dateKey(forPuzzleNumber: number), wallet: player.wallet { [clock] in clock.todayKey() })
     }
+
+    public var balance: Int { player.balance }
 
     public var stats: Stats {
         computeStats(player.played, streak: player.streak, todayKey: todayKey)

@@ -33,6 +33,22 @@ struct StatsView: View {
                         .accessibilityElement(children: .combine)
                     }
 
+                    // Until the clearing's coin count replaces it (WORLD-PLAN phase 3).
+                    section("Coins") {
+                        HStack {
+                            Text("In your purse").monoLabel(Theme.mist, size: 11)
+                            Spacer()
+                            Text("\(app.balance)")
+                                .font(.silbak(.display, 18, relativeTo: .headline))
+                                .foregroundStyle(Theme.paper)
+                        }
+                        .accessibilityElement(children: .combine)
+                        Text("Every daily you finish pays, and solving pays more. Each archive solve pays once.")
+                            .font(.silbak(.body, 14))
+                            .foregroundStyle(Theme.mist)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
                     section("Reminder") {
                         ReminderSettingsView()
                     }

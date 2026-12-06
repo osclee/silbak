@@ -91,7 +91,9 @@ struct PersistenceTests {
 
     @Test func matchesTheWebEnvelopeShape() throws {
         let json = try #require(try JSONSerialization.jsonObject(with: sample.encoded()) as? [String: Any])
-        #expect(json["v"] as? Int == 2)
+        // v3 adds `coins` (iOS only); every web field keeps its shape.
+        #expect(json["v"] as? Int == 3)
+        #expect(json["coins"] is [Any])
         let played = try #require(json["played"] as? [String: Any])
         #expect(played.keys.sorted() == ["9"])
         let current = try #require(json["current"] as? [String: Any])
@@ -104,6 +106,8 @@ struct PersistenceTests {
     @Test func readsAWebPayload() {
         let web = #"{"v":2,"current":{"dateKey":"2026-09-25","arrangement":[5,4,3,2,1,0],"history":[{"arrangement":[5,4,3,2,1,0],"feedback":{"exact":1}}],"status":"playing","marks":{"1:4":"no"}},"streak":{"count":2,"max":2,"lastPlayedKey":"2026-09-24"},"played":{"8":{"guesses":4,"solved":true},"9":{"guesses":3,"solved":true,"par":4}}}"#
         let state = PersistedState.decode(Data(web.utf8))
+        #expect(state.v == 3)
+        #expect(state.coins.events.isEmpty)
         #expect(state.streak.count == 2)
         #expect(state.played[8]?.par == nil)
         #expect(state.current?.marks[LedgerCell(ape: 1, rung: 4)] == .no)

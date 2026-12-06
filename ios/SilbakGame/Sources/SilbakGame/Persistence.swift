@@ -11,11 +11,13 @@ public protocol PersistenceStore: Sendable {
 
 extension PersistedState {
     /// Decodes an envelope, or returns `.empty` for anything unreadable:
-    /// bad JSON, a different version, a malformed field. Never throws.
+    /// bad JSON, an unknown version, a malformed field. Never throws. A v2
+    /// envelope (no coins) comes back as v3 with an empty ledger.
     public static func decode(_ data: Data) -> PersistedState {
         guard var state = try? JSONDecoder().decode(PersistedState.self, from: data),
-              state.v == version
+              readableVersions.contains(state.v)
         else { return .empty }
+        state.v = version
         if let current = state.current, !current.isWellFormed { state.current = nil }
         return state
     }

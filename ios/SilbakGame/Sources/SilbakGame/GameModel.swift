@@ -23,25 +23,33 @@ public final class GameModel {
     /// The true order, published only once the game is over — DESIGN.md §2:
     /// "Loss reveals the true order."
     public private(set) var revealOrder: [ApeId]?
+    /// What the finished game paid (WORLD-PLAN §3.1), for the result sheet;
+    /// nil while playing.
+    public private(set) var award: CoinAward?
 
     @ObservationIgnored private let solution: Solution
     /// The daily's record; nil for archive play, which is practice only.
     @ObservationIgnored private let player: PlayerRecord?
+    /// Archive play's one write: coins. Nil for the daily, which pays
+    /// through `player`.
+    @ObservationIgnored private let wallet: CoinWallet?
 
     /// Today's (or any day's) daily, resuming saved progress for that day.
     public static func daily(_ dateKey: String, player: PlayerRecord) -> GameModel {
-        GameModel(generate(dateKey), player: player)
+        GameModel(generate(dateKey), player: player, wallet: nil)
     }
 
-    /// An archive day: fresh board, nothing persisted, no streak effect.
-    public static func archive(_ dateKey: String) -> GameModel {
-        GameModel(generate(dateKey), player: nil)
+    /// An archive day: fresh board, nothing persisted, no streak effect. A
+    /// solve pays through `wallet` if there is one.
+    public static func archive(_ dateKey: String, wallet: CoinWallet? = nil) -> GameModel {
+        GameModel(generate(dateKey), player: nil, wallet: wallet)
     }
 
-    private init(_ generated: GeneratedPuzzle, player: PlayerRecord?) {
+    private init(_ generated: GeneratedPuzzle, player: PlayerRecord?, wallet: CoinWallet?) {
         puzzle = stripSolution(generated)
         solution = generated.solution
         self.player = player
+        self.wallet = wallet
         isArchive = player == nil
         selected = nil
 
@@ -59,6 +67,18 @@ public final class GameModel {
             marks = [:]
         }
         revealOrder = status == .playing ? nil : solution.order
+        // A finished daily reopened: its coins were paid at its terminal
+        // submit, so the ledger says which lines it earned. A day finished
+        // before the ledger existed paid nothing and shows no award.
+        if let player, status != .playing {
+            let lines = dailyLines()
+            let paid = Set(lines.map(\.event.id).filter(player.coins.contains))
+            if !paid.isEmpty { award = CoinAward(lines: lines, paid: paid) }
+        }
+    }
+
+    private func dailyLines() -> [CoinLine] {
+        EarnRules.daily(number: puzzle.number, guesses: history.count, solved: status == .won, par: puzzle.par, at: dateKey)
     }
 
     public var dateKey: String { puzzle.dateKey }
@@ -106,10 +126,16 @@ public final class GameModel {
         marks = autoMarks(marks, arrangement: arrangement, feedback: feedback)
         if status != .playing { revealOrder = solution.order }
 
-        player?.saveSubmit(
-            CurrentGame(dateKey: dateKey, arrangement: arrangement, history: history, status: status, marks: marks),
-            puzzle: puzzle
-        )
+        let current = CurrentGame(dateKey: dateKey, arrangement: arrangement, history: history, status: status, marks: marks)
+        if let player {
+            let lines = isOver ? dailyLines() : []
+            let added = player.saveSubmit(current, puzzle: puzzle, earned: lines.map(\.event))
+            if isOver { award = CoinAward(lines: lines, paid: Set(added.map(\.id))) }
+        } else if isOver {
+            let lines = wallet.map { EarnRules.archive(number: puzzle.number, solved: status == .won, at: $0.today()) } ?? []
+            let added = wallet?.earn(lines.map(\.event)) ?? []
+            award = CoinAward(lines: lines, paid: Set(added.map(\.id)))
+        }
         return feedback
     }
 

@@ -193,7 +193,11 @@ struct GameModelTests {
         win(game)
         #expect(game.status == .won)
         #expect(game.shareText != nil)
-        #expect(store.load() == .empty)
+        // The only thing an archive solve writes is its coins (WORLD-PLAN §3.1).
+        var withoutCoins = store.load()
+        #expect(withoutCoins.coins.events.map(\.id) == ["a:3"])
+        withoutCoins.coins = CoinLedger()
+        #expect(withoutCoins == .empty)
         #expect(app.player.streak == Streak())
         // And reopening it starts fresh.
         #expect(app.archiveGame(3)!.history.isEmpty)

@@ -12,6 +12,7 @@ struct ResultSheet: View {
     /// The player's daily record; nil for archive play, which has none.
     var stats: Stats?
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var app
     @Environment(\.openStats) private var openStats
 
     var body: some View {
@@ -43,6 +44,10 @@ struct ResultSheet: View {
                     Text("The ladder now shows the true order.")
                         .font(.silbak(.body, 14))
                         .foregroundStyle(Theme.mist)
+                }
+
+                if let award = game.award, !award.lines.isEmpty {
+                    CoinAwardView(award: award, number: game.puzzle.number, balance: app.balance)
                 }
 
                 if let stats {
@@ -110,6 +115,54 @@ struct ResultSheet: View {
             Text(label).monoLabel(Theme.mist, size: 11)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// What the game paid (WORLD-PLAN §3.1), one row per reason, then the total
+/// and the balance. Mist and paper only: coins are not "correct", so no
+/// banana. An archive puzzle solved before shows that it already paid.
+private struct CoinAwardView: View {
+    let award: CoinAward
+    let number: Int
+    let balance: Int
+
+    var body: some View {
+        VStack(spacing: Theme.space1) {
+            if award.alreadyPaid {
+                Text("Already paid for #\(number)")
+                    .font(.silbak(.mono, 13, relativeTo: .footnote))
+                    .foregroundStyle(Theme.mist)
+            } else {
+                ForEach(award.lines.filter { award.paid.contains($0.event.id) }, id: \.event.id) { line in
+                    HStack {
+                        Text(line.label)
+                        Spacer()
+                        Text("+\(line.event.amount)")
+                    }
+                    .font(.silbak(.mono, 13, relativeTo: .footnote))
+                    .foregroundStyle(Theme.mist)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(line.label), \(line.event.amount) coins")
+                }
+                Rectangle()
+                    .fill(Theme.mist.opacity(0.4))
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
+                HStack {
+                    Text("Coins")
+                    Spacer()
+                    Text("+\(award.paidTotal)")
+                }
+                .font(.silbak(.monoMedium, 15, relativeTo: .subheadline))
+                .foregroundStyle(Theme.paper)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(award.paidTotal) coins earned")
+            }
+            Text("\(balance) in your purse")
+                .monoLabel(Theme.mist, size: 11)
+                .padding(.top, 2)
+        }
+        .frame(maxWidth: 260)
     }
 }
 
