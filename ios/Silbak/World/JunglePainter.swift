@@ -419,3 +419,114 @@ extension WorldPainter {
         }
     }
 }
+
+// MARK: - Gorilla habitat
+
+/// Decorative props around the gathering spot: the troop's day-nests, the
+/// silverback's lookout and the food plants they browse. None is tappable.
+extension WorldPainter {
+
+    /// A day-nest: stems bent inward round a flattened, pressed bed.
+    static func nest(_ ctx: inout GraphicsContext) {
+        let c = P(38, 24)
+        let bed = ellipse(c.x, c.y, 27, 11)
+        inked(&ctx, bed, WorldTone.nestBed)
+        inside(ctx, bed) { k in
+            k.fill(ellipse(c.x + 2, c.y + 1, 16, 6), with: .color(Theme.furDeep.opacity(0.28)))
+            for i in 0..<7 {
+                let x = c.x - 14 + CGFloat(i) * 4.6
+                detail(k, line(P(x, c.y - 4), P(x + 5, c.y + 3)), 0.25, width: 0.8)
+            }
+        }
+        // The rim: bent stems pointing in toward the bed, back half first.
+        let n = 16
+        let order = (0..<n).sorted { sin(Double($0) / Double(n) * 2 * .pi) < sin(Double($1) / Double(n) * 2 * .pi) }
+        for i in order {
+            let a = Double(i) / Double(n) * 2 * .pi
+            let p = P(c.x + CGFloat(cos(a)) * 30, c.y + CGFloat(sin(a)) * 12.5)
+            let inward = atan2(Double(c.y - p.y) * 2.2, Double(c.x - p.x))
+            let colour: Color = [WorldTone.withered, Theme.foliage, WorldTone.leafLight, WorldTone.bamboo][i % 4]
+            blade(&ctx, from: p, angle: inward + (i % 2 == 0 ? 0.35 : -0.35), length: 13, width: 3.4, bend: 1.5,
+                  color: colour, lit: nil, ink: 1.4)
+        }
+    }
+
+    /// The lookout: a big rounded boulder with a moss cap, a flat top for
+    /// the silverback to sit on, and ferns at its foot.
+    static func boulder(_ ctx: inout GraphicsContext) {
+        let body = ellipse(46, 46, 34, 26).union(ellipse(68, 54, 28, 18)).union(ellipse(30, 58, 22, 13))
+        inked(&ctx, body, WorldTone.stone)
+        inside(ctx, body) { c in
+            c.fill(ellipse(36, 34, 26, 16), with: .color(WorldTone.stoneLit.opacity(0.8)))
+            c.fill(ellipse(78, 66, 34, 16), with: .color(Theme.furDeep.opacity(0.22)))
+            c.fill(ellipse(50, 74, 60, 8), with: .color(Theme.furDeep.opacity(0.2)))
+            var crack = Path()
+            crack.move(to: P(56, 44)); crack.addLine(to: P(62, 54)); crack.addLine(to: P(60, 62)); crack.addLine(to: P(66, 70))
+            detail(c, crack, 0.5, width: 1.1)
+            detail(c, line(P(24, 56), P(32, 60)), 0.35)
+        }
+        // The moss cap, dripping down the sides.
+        var moss = Path()
+        for (x, y, r) in [(28.0, 30.0, 9.0), (40, 24, 11), (54, 25, 10), (66, 32, 8), (20, 40, 6), (72, 40, 5)] as [(CGFloat, CGFloat, CGFloat)] {
+            moss = moss.union(ellipse(x, y, r, r * 0.75))
+        }
+        moss = moss.intersection(body.offsetBy(dx: 0, dy: -1))
+        inked(&ctx, moss, WorldTone.mossGreen, ink: 1.8)
+        inside(ctx, moss) { c in
+            c.fill(ellipse(34, 22, 14, 6), with: .color(WorldTone.mossLit.opacity(0.8)))
+            for i in 0..<10 {
+                c.fill(circle(22 + speckleNoise(411, i) * 50, 22 + speckleNoise(412, i) * 18, 0.9), with: .color(WorldTone.leafLit))
+            }
+        }
+        let deg = Double.pi / 180
+        for (p, a) in [(P(14, 68), -150.0), (P(16, 70), -110.0), (P(86, 70), -40.0), (P(84, 72), -10.0)] {
+            frond(&ctx, from: p, angle: a * deg, length: 18, droop: 6, width: 4, color: Theme.foliage, lit: WorldTone.leafLit, ink: 1.4)
+        }
+    }
+
+    static func food(_ ctx: inout GraphicsContext, variant: Int) {
+        if variant % 2 == 0 { celery(&ctx) } else { shoots(&ctx) }
+    }
+
+    /// Wild celery: pale ribbed stalks, each topped with a three-part leaf.
+    static func celery(_ ctx: inout GraphicsContext) {
+        let base = P(32, 56)
+        let tops = [P(14, 22), P(46, 16), P(24, 12), P(54, 30), P(36, 24)]
+        for (i, t) in tops.enumerated() {
+            var stalk = Path()
+            stalk.move(to: P(base.x + CGFloat(i - 2) * 1.5, base.y))
+            stalk.addQuadCurve(to: t, control: P((base.x + t.x) / 2, base.y - 12))
+            ctx.stroke(stalk, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 4.8, lineCap: .round))
+            ctx.stroke(stalk, with: .color(WorldTone.celery), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+            ctx.stroke(stalk, with: .color(WorldTone.leafLit.opacity(0.7)), style: StrokeStyle(lineWidth: 0.8, lineCap: .round))
+            let up = atan2(Double(t.y - base.y), Double(t.x - base.x))
+            for (j, da) in [-0.9, 0.0, 0.9].enumerated() {
+                blade(&ctx, from: t, angle: up + da, length: j == 1 ? 11 : 9, width: 4, bend: 1,
+                      color: i % 2 == 0 ? Theme.foliage : WorldTone.leafLight, lit: WorldTone.leafLit, ink: 1.4, rib: true)
+            }
+        }
+    }
+
+    /// Bamboo shoots: sheathed cones pushing up through the litter.
+    static func shoots(_ ctx: inout GraphicsContext) {
+        for (x, h, w) in [(20.0, 40.0, 12.0), (40, 30, 10), (30, 20, 8)] as [(CGFloat, CGFloat, CGFloat)] {
+            let base: CGFloat = 58
+            let cone = polygon([P(x - w / 2, base), P(x - 1, base - h), P(x + 1.5, base - h - 3), P(x + w / 2, base)])
+            inked(&ctx, cone, WorldTone.shoot, ink: 2)
+            inside(ctx, cone) { c in
+                c.fill(Path(CGRect(x: x - w, y: base - h - 4, width: w * 0.85, height: h + 4)), with: .color(WorldTone.woodLight.opacity(0.35)))
+                c.fill(Path(CGRect(x: x + 1, y: base - h - 4, width: w, height: h + 4)), with: .color(Theme.furDeep.opacity(0.2)))
+                var y = base - 6
+                var i = 0
+                while y > base - h + 2 {
+                    detail(c, line(P(x - w, y + (i % 2 == 0 ? 3 : -1)), P(x + w, y + (i % 2 == 0 ? -1 : 3))), 0.45, width: 0.9)
+                    y -= 7; i += 1
+                }
+            }
+            blade(&ctx, from: P(x, base - h - 1), angle: -Double.pi / 2 - 0.3, length: 7, width: 2, color: Theme.foliage, lit: nil, ink: 1.2)
+        }
+        for (p, a) in [(P(10, 58), -2.4), (P(50, 58), -0.6), (P(46, 58), -1.0)] {
+            blade(&ctx, from: p, angle: a, length: 14, width: 3.2, bend: 3, color: WorldTone.leafLight, lit: nil, ink: 1.4)
+        }
+    }
+}
