@@ -1,6 +1,6 @@
 import SilbakEngine
 
-/// The result card's stats strip (daily only). Port of `lib/stats.ts`.
+/// The player's daily record, for the Stats tab (archive play never counts). Port of `lib/stats.ts`.
 public struct Stats: Equatable, Sendable {
     public var played: Int
     public var won: Int
@@ -11,6 +11,11 @@ public struct Stats: Equatable, Sendable {
     public var vsParMonth: Int
     /// "Jan" … "Dec".
     public var monthLabel: String
+    /// Solves by guess count: `solvesByGuesses[0]` is solves in one guess,
+    /// through `[maxGuesses - 1]`. Losses are `played - won`.
+    public var solvesByGuesses: [Int] = Array(repeating: 0, count: maxGuesses)
+
+    public var losses: Int { played - won }
 
     /// Rounded win percentage, 0 when nothing's been played.
     public var winPercent: Int {
@@ -25,8 +30,12 @@ public func computeStats(_ played: [Int: PlayedEntry], streak: Streak, todayKey:
     let month = todayKey.prefix(7)
     var won = 0
     var vsPar = 0
+    var solves = Array(repeating: 0, count: maxGuesses)
     for (number, entry) in played {
-        if entry.solved { won += 1 }
+        if entry.solved {
+            won += 1
+            if solves.indices.contains(entry.guesses - 1) { solves[entry.guesses - 1] += 1 }
+        }
         let key = dateKey(forPuzzleNumber: number)
         guard key.prefix(7) == month else { continue }
         // Entries recorded before par existed (web imports) derive it from the weekday.
@@ -39,6 +48,7 @@ public func computeStats(_ played: [Int: PlayedEntry], streak: Streak, todayKey:
         streak: streak.count,
         bestStreak: streak.max,
         vsParMonth: vsPar,
-        monthLabel: months.indices.contains(monthIndex) ? months[monthIndex] : String(month)
+        monthLabel: months.indices.contains(monthIndex) ? months[monthIndex] : String(month),
+        solvesByGuesses: solves
     )
 }

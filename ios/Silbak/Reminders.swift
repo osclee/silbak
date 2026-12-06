@@ -60,7 +60,8 @@ enum Reminders {
     }
 }
 
-/// The settings block in the Rules tab: a toggle and, when on, a time.
+/// The reminder setting on the Stats tab: a toggle and, when on, a time.
+/// It sits inside the tab's own panel, so it draws no panel of its own.
 struct ReminderSettingsView: View {
     @Environment(AppState.self) private var app
     @AppStorage(Reminders.enabledKey) private var enabled = false
@@ -88,9 +89,7 @@ struct ReminderSettingsView: View {
                 .foregroundStyle(Theme.mist)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(Theme.space4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .relief()
         .task { denied = await Reminders.isDenied() }
         .onChange(of: enabled) { _, on in
             Task {

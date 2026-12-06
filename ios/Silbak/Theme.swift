@@ -194,10 +194,13 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.silbak(.display, 17, relativeTo: .headline))
             .tracking(0.5)
             .textCase(.uppercase)
-            .foregroundStyle(Theme.forest)
+            .foregroundStyle(isEnabled ? Theme.forest : Theme.mist.opacity(0.7))
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(.vertical, Theme.space1)
-            .background(Theme.banana, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.5)
+            // Disabled drops banana for bark: a half-faded banana on the
+            // green panels reads as olive, not as "not yet".
+            .background(isEnabled ? Theme.banana : Theme.bark,
+                        in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }

@@ -84,6 +84,10 @@ Housekeeping when `ios/` is created:
 - Local daily-puzzle notification at a player-chosen time. A local notification needs no paid account.
 - App icon taken from `apps/web/public/favicon.svg` (the portrait cropped to its `--rock` disc).
 
+### Phase 4.5: App-native UI
+
+**Done 2026-12-06.** The app was still the web page, ported. It opened with a rules paragraph, had a legend on every panel, ran two screens tall, and kept a wall-of-text Rules tab. Now the board fits one screen: the wordmark is in the nav bar, rungs are compact, and Submit sits in a pinned action bar with the count and guess pips. The guesses and the ledger share a panel. A solve lights the rungs and a loss reorders the ladder into the true order, then a result sheet opens with a countdown to the next troop. Rules became four first-game TipKit tips plus a four-card ? sheet. The Rules tab became Stats, which holds the guess distribution (`Stats.solvesByGuesses`, tested) and the reminder. DESIGN.md v0.15, §7 "iOS". Verified in the Simulator: fresh board fit, all four tips in order, the count-up, a solve and a loss end to end, Stats, Archive, the ? sheet, and accessibility-XL type.
+
 ### Phase 5: Sync, Game Center, ship (needs the paid developer account)
 - iCloud key-value store (`NSUbiquitousKeyValueStore`) mirroring the persisted envelope, merging per D7.
 - Game Center sign-in (optional: the game must be fully playable without it), leaderboards and achievements (§4).
