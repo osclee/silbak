@@ -33,10 +33,12 @@ enum Theme {
     static let silver = Color(hex: 0xC2BEB6)
 
     // World palette — the clearing's ground and plants (iOS only, not in tokens.css).
-    static let grass = Color(hex: 0x8CC063)
-    static let foliage = Color(hex: 0x3E8E41)
-    static let path = Color(hex: 0xEDD9A8)
-    static let water = Color(hex: 0x5DB3C4)
+    // A rainforest's shaded floor, not a lawn (DESIGN.md v0.19).
+    static let grass = Color(hex: 0x6A9445)
+    static let foliage = Color(hex: 0x2E7438)
+    static let canopy = Color(hex: 0x1D4A2A)
+    static let path = Color(hex: 0xA8714A)
+    static let water = Color(hex: 0x4A9A86)
 
     // Relief: the extruded side of a block, one per surface it sits on.
     static let reliefEdgeCard = Color(hex: 0x245631)

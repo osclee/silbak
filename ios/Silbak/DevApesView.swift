@@ -8,7 +8,7 @@ import SilbakEngine
 /// It is the portrait's only test — eyeball all 78 after touching `ApeGlyph`.
 struct DevApesView: View {
     var body: some View {
-        NavigationStack {
+        Group {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.space5) {
                     Text("Every valid age × build × silver × scar tuple, at 56pt (rung size) and 46pt (legibility floor).")

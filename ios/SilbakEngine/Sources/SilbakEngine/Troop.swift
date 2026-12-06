@@ -18,7 +18,7 @@ public enum Age: String, CaseIterable, Codable, Sendable {
     }
 
     /// Silvering is gated by age — a full-silver juvenile is biologically absurd.
-    var silverCap: Silver {
+    public var silverCap: Silver {
         switch self {
         case .juvenile: .flecked
         case .subadult: .partSilver

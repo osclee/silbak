@@ -1,12 +1,13 @@
 import SilbakEngine
 
 /// Port of `apps/web/src/lib/storage.ts`'s `Persisted` envelope, plus the
-/// coin ledger. Apart from `coins` (iOS only, WORLD-PLAN phase 1) the JSON
-/// shape matches the web's `silbak:v2` payload field for field, so a later
+/// coin ledger, the lifetime counters and the player's build. Apart from
+/// those (iOS only, WORLD-PLAN phases 1 and 3) the JSON shape matches the web's `silbak:v2` payload field for field, so a later
 /// import or iCloud mirror (plan phase 5) reads the same thing on both sides.
 public struct PersistedState: Codable, Equatable, Sendable {
-    /// Envelope version. 2 (the web's, no coins) migrates to 3 with an empty
-    /// ledger; anything else decodes as unreadable and starts clean.
+    /// Envelope version. 2 (the web's, no coins) and 3 (no lifetime, no
+    /// build) migrate to 4; anything else decodes as unreadable and starts
+    /// clean.
     public var v: Int = PersistedState.version
     public var current: CurrentGame?
     public var streak: Streak
@@ -15,25 +16,36 @@ public struct PersistedState: Codable, Equatable, Sendable {
     /// Every coin earned and spent. Never capped or compacted: that would
     /// break the union merge (WORLD-PLAN §3.2).
     public var coins: CoinLedger
+    /// Every daily ever finished, uncapped: what your ape grows from
+    /// (WORLD-PLAN §5.3). `played` keeps only 60 days, so this can't be
+    /// derived from it.
+    public var lifetime: Lifetime
+    /// Your ape's build, picked on first entry to the clearing. Nil until then.
+    public var build: Build?
 
-    public static let version = 3
-    static let readableVersions: Set<Int> = [2, 3]
+    public static let version = 4
+    static let readableVersions: Set<Int> = [2, 3, 4]
     public static let empty = PersistedState(current: nil, streak: Streak(), played: [:])
 
-    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger()) {
+    /// A nil `lifetime` is counted from `played`, as a migrated record is.
+    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil) {
         self.current = current
         self.streak = streak
         self.played = played
         self.coins = coins
+        self.lifetime = lifetime ?? Lifetime(counting: played)
+        self.build = build
     }
 
     enum CodingKeys: String, CodingKey {
-        case v, current, streak, played, coins
+        case v, current, streak, played, coins, lifetime, build
     }
 
-    /// The ledger decodes on its own terms: missing (a v2 or web payload) or
-    /// unreadable, it starts empty and the rest of the record is kept.
-    /// Everything else fails the whole envelope, as before.
+    /// The ledger, the lifetime counters and the build each decode on their
+    /// own terms: missing (an older or web payload) or unreadable, the ledger
+    /// starts empty, the counters are counted from `played` and the build is
+    /// unpicked, and the rest of the record is kept. Everything else fails
+    /// the whole envelope, as before.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         v = try c.decode(Int.self, forKey: .v)
@@ -41,6 +53,57 @@ public struct PersistedState: Codable, Equatable, Sendable {
         streak = try c.decode(Streak.self, forKey: .streak)
         played = try c.decode([Int: PlayedEntry].self, forKey: .played)
         coins = ((try? c.decodeIfPresent(CoinLedger.self, forKey: .coins)) ?? nil) ?? CoinLedger()
+        lifetime = ((try? c.decodeIfPresent(Lifetime.self, forKey: .lifetime)) ?? nil) ?? Lifetime(counting: played)
+        build = (try? c.decodeIfPresent(Build.self, forKey: .build)) ?? nil
+    }
+}
+
+/// Lifetime counts of finished dailies (WORLD-PLAN §5.3). They only grow:
+/// a loss or a broken streak takes nothing away. Each day is settled once,
+/// at its terminal submit or by `applyRollover`, so nothing double-counts.
+public struct Lifetime: Codable, Equatable, Sendable {
+    /// Dailies finished, won or lost (an abandoned day counts as a loss).
+    public var played: Int
+    public var solved: Int
+    /// Solves in par or fewer guesses.
+    public var atOrUnderPar: Int
+    /// Whether any daily was ever solved on its last guess: the scar.
+    public var lastBanana: Bool
+
+    public init(played: Int = 0, solved: Int = 0, atOrUnderPar: Int = 0, lastBanana: Bool = false) {
+        self.played = played
+        self.solved = solved
+        self.atOrUnderPar = atOrUnderPar
+        self.lastBanana = lastBanana
+    }
+
+    /// The counters a record without them implies: what `played` still holds.
+    /// An entry predating par (web) is judged against its weekday's par.
+    public init(counting played: [Int: PlayedEntry]) {
+        self.init()
+        for (number, entry) in played {
+            record(guesses: entry.guesses, solved: entry.solved, par: entry.par ?? parForDateKey(dateKey(forPuzzleNumber: number)))
+        }
+    }
+
+    /// Counts one finished daily.
+    public mutating func record(guesses: Int, solved: Bool, par: Int) {
+        played += 1
+        guard solved else { return }
+        self.solved += 1
+        if guesses <= par { atOrUnderPar += 1 }
+        if guesses == maxGuesses { lastBanana = true }
+    }
+
+    /// Two devices' counters together (the phase 5 iCloud mirror): the
+    /// larger of each count, and the scar if either has it. Never lowers.
+    public func merged(with other: Lifetime) -> Lifetime {
+        Lifetime(
+            played: Swift.max(played, other.played),
+            solved: Swift.max(solved, other.solved),
+            atOrUnderPar: Swift.max(atOrUnderPar, other.atOrUnderPar),
+            lastBanana: lastBanana || other.lastBanana
+        )
     }
 }
 
@@ -176,6 +239,9 @@ func nextStreak(_ streak: Streak, dateKey: String, solved: Bool) -> Streak {
 /// the day's outcome is knowable (DESIGN.md v0.10).
 func recordResult(_ state: PersistedState, puzzle: Puzzle, guesses: Int, solved: Bool) -> PersistedState {
     var next = state
+    if state.played[puzzle.number] == nil {
+        next.lifetime.record(guesses: guesses, solved: solved, par: puzzle.par)
+    }
     next.played = capPlayed(next.played.merging([puzzle.number: PlayedEntry(guesses: guesses, solved: solved, par: puzzle.par)]) { _, new in new })
     next.streak = nextStreak(state.streak, dateKey: puzzle.dateKey, solved: solved)
     return next
@@ -198,7 +264,9 @@ public func applyRollover(_ state: PersistedState, today: String) -> PersistedSt
     guard next.played[number] == nil else { return next }
 
     let solved = current.status == .won
-    next.played = capPlayed(next.played.merging([number: PlayedEntry(guesses: current.history.count, solved: solved, par: parForDateKey(current.dateKey))]) { _, new in new })
+    let par = parForDateKey(current.dateKey)
+    next.lifetime.record(guesses: current.history.count, solved: solved, par: par)
+    next.played = capPlayed(next.played.merging([number: PlayedEntry(guesses: current.history.count, solved: solved, par: par)]) { _, new in new })
     next.streak = nextStreak(state.streak, dateKey: current.dateKey, solved: solved)
     return next
 }

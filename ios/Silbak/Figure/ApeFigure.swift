@@ -14,19 +14,31 @@ enum FigureView: String, CaseIterable, Hashable, Sendable {
     case front, back, side
 }
 
-/// One drawn frame: an idle breath (2 frames) or a step of the walk (4).
+/// One drawn frame: an idle breath (2 frames), a step of the walk (4), or a
+/// seated breath (2). Sitting is front view only: it is how today's troop
+/// waits on the log in its true order once the daily is over (WORLD-PLAN
+/// §5.2), facing the camera; any other view asked for `sit` draws the front.
 enum FigurePose: Hashable, Sendable {
     case idle(Int)
     case walk(Int)
+    case sit(Int)
 
     static let idleFrames: [FigurePose] = [.idle(0), .idle(1)]
     static let walkFrames: [FigurePose] = [.walk(0), .walk(1), .walk(2), .walk(3)]
+    static let sitFrames: [FigurePose] = [.sit(0), .sit(1)]
+    /// Every frame drawn in all three views. Sitting is front-only, so it is
+    /// listed separately.
     static let all = idleFrames + walkFrames
+
+    var isSitting: Bool {
+        if case .sit = self { return true }
+        return false
+    }
 
     /// The handful of parameters a pose is drawn from (WORLD-PLAN §6).
     var motion: FigureMotion {
         switch self {
-        case .idle(let n): n % 2 == 0 ? FigureMotion() : FigureMotion(bob: -0.6, breathe: 1)
+        case .idle(let n), .sit(let n): n % 2 == 0 ? FigureMotion() : FigureMotion(bob: -0.6, breathe: 1)
         // A diagonal-pair knuckle-walk: pair A (near fore + far hind) reaches
         // while pair B pushes back, then each pair is carried through in turn.
         // The body rides highest as a pair passes under it.
@@ -44,6 +56,7 @@ enum FigurePose: Hashable, Sendable {
         switch self {
         case .idle(let n): "idle \(n)"
         case .walk(let n): "walk \(n)"
+        case .sit(let n): "sit \(n)"
         }
     }
 }

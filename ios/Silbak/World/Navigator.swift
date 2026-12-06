@@ -1,0 +1,171 @@
+import SwiftUI
+import UserNotifications
+import os
+import SilbakGame
+
+/// The screens the clearing's places open (WORLD-PLAN W12, W14), pushed
+/// full screen over it with a "Clearing" back button.
+enum Route: Hashable {
+    case today, archive, stats
+    case archivePuzzle(Int)
+    /// Debug sheets, behind the gear.
+    case apes, figures
+
+    /// The place a route is opened from: where your ape stands on the way back.
+    var place: Place? {
+        switch self {
+        case .today: .troop
+        case .archive, .archivePuzzle: .tent
+        case .stats: .tallyTree
+        case .apes, .figures: nil
+        }
+    }
+}
+
+/// The app's one navigation stack, rooted at the clearing. Places, the
+/// result sheet, the gear and notification taps all go through here.
+@MainActor
+@Observable
+final class Navigator {
+    var path: [Route] = [] {
+        didSet {
+            if let place = path.first?.place { lastPlace = place }
+            if path.isEmpty, !oldValue.isEmpty { returned &+= 1 }
+        }
+    }
+    /// The place your ape last opened, so it stands there when you come back.
+    private(set) var lastPlace: Place?
+    /// Bumped each time the stack empties: the clearing's cue to put your ape
+    /// at `lastPlace`.
+    private(set) var returned = 0
+    /// A new player's board has no way back to the clearing until today's
+    /// daily ends; the result sheet's "Back to the clearing" is the way in
+    /// (W15).
+    var firstVisit = false
+    /// Sheets over the clearing (the gear) close when something else opens.
+    var settingsOpen = false
+
+    @ObservationIgnored private var openedAt: ContinuousClock.Instant?
+    static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
+
+    /// Opens a place's screen from the clearing.
+    func open(_ route: Route) {
+        openedAt = .now
+        settingsOpen = false
+        path = [route]
+    }
+
+    /// Straight to today's board, from anywhere: a notification tap, or the
+    /// first launch.
+    func showToday() {
+        settingsOpen = false
+        if path != [.today] { path = [.today] }
+    }
+
+    func backToClearing() {
+        path = []
+    }
+
+    /// Logged from the opened screen's first appearance: how long the push
+    /// itself took after the place opened.
+    func screenAppeared(_ route: Route) {
+        guard let start = openedAt else { return }
+        openedAt = nil
+        let ms = Int((ContinuousClock.now - start) / .milliseconds(1))
+        Self.log.info("Screen \(String(describing: route), privacy: .public) visible \(ms, privacy: .public)ms after its place opened")
+    }
+}
+
+/// Routes a tapped reminder to today's board (W15), whether it launched the
+/// app or found it running. Set as the notification centre's delegate at
+/// launch, before the app finishes launching, so a cold-launch tap arrives.
+final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    static let shared = NotificationRouter()
+    /// The key a reminder's `userInfo` names its destination under.
+    static let routeKey = "route"
+    private static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
+
+    @MainActor weak var navigator: Navigator?
+    /// A tap that arrived before the navigator was attached.
+    @MainActor private var waiting = false
+
+    @MainActor
+    func attach(_ navigator: Navigator) {
+        self.navigator = navigator
+        if waiting {
+            waiting = false
+            navigator.showToday()
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let route = response.notification.request.content.userInfo[Self.routeKey] as? String
+        Self.log.info("Notification tapped, route \(route ?? "none", privacy: .public)")
+        guard route == "today" else { return }
+        await MainActor.run {
+            if let navigator { navigator.showToday() } else { waiting = true }
+        }
+    }
+
+    /// A reminder that fires while the app is open still shows as a banner.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        Self.log.info("Notification arrived while open")
+        return [.banner, .sound]
+    }
+}
+
+/// The "Clearing" back button on a place's screen (W14). The system's own
+/// back button is a bare chevron on iOS 26, so the screen hides it and draws
+/// a labelled one; the edge swipe still pops (see the extension below).
+/// `hidden` keeps a new player on today's board until it ends (W15).
+struct ClearingBackButton: ViewModifier {
+    var hidden = false
+    @Environment(Navigator.self) private var navigator
+
+    func body(content: Content) -> some View {
+        content
+            .navigationBarBackButtonHidden(true)
+            .toolbar {
+                if !hidden {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { navigator.backToClearing() } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold))
+                                Text("Clearing").font(.silbak(.bodyMedium, 16))
+                            }
+                            .foregroundStyle(Theme.forest)
+                            .padding(.horizontal, 4)
+                        }
+                        .accessibilityLabel("Back to the clearing")
+                    }
+                }
+            }
+            .onChange(of: hidden, initial: true) { _, h in Navigator.backLocked = h }
+            .onDisappear { Navigator.backLocked = false }
+    }
+}
+
+extension View {
+    func clearingBackButton(hidden: Bool = false) -> some View {
+        modifier(ClearingBackButton(hidden: hidden))
+    }
+}
+
+extension Navigator {
+    /// While set, the edge swipe can't pop: a new player's first board.
+    static var backLocked = false
+}
+
+/// Hiding the system back button also turns off the edge swipe that pops a
+/// screen. This puts it back for every stack with something to pop, unless
+/// `Navigator.backLocked`.
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+    }
+
+    public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        viewControllers.count > 1 && !Navigator.backLocked
+    }
+}

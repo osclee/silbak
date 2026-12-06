@@ -54,9 +54,13 @@ final class FigureAtlas {
                         _ = image(FigureKey(ape, view: view, pose: pose), scale: scale)
                     }
                 }
+                // Seated is front-only: the troop on its log once the day is over.
+                for pose in FigurePose.sitFrames {
+                    _ = image(FigureKey(ape, view: .front, pose: pose), scale: scale)
+                }
             }
         }
-        let frames = apes.count * FigureView.allCases.count * FigurePose.all.count
+        let frames = apes.count * (FigureView.allCases.count * FigurePose.all.count + FigurePose.sitFrames.count)
         Self.log.debug("Prewarmed \(frames) figure frames at \(Double(scale))x in \(String(describing: elapsed), privacy: .public)")
         return elapsed
     }

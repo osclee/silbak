@@ -2,51 +2,45 @@ import SwiftUI
 import SilbakEngine
 import SilbakGame
 
-/// Every puzzle from #1 to yesterday, newest first (plan D13). Today lives on
-/// the Today tab; archive play never touches the streak or the record.
+/// Every puzzle from #1 to yesterday, newest first (plan D13): the research
+/// tent's screen. Today is the troop's; archive play never touches the
+/// streak or the record.
 struct ArchiveView: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.space2, pinnedViews: .sectionHeaders) {
-                    ForEach(months, id: \.key) { month in
-                        Section {
-                            ForEach(month.numbers, id: \.self) { n in
-                                NavigationLink(value: n) {
-                                    ArchiveRow(number: n, result: app.player.played[n])
-                                }
-                                .buttonStyle(.plain)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Theme.space2, pinnedViews: .sectionHeaders) {
+                ForEach(months, id: \.key) { month in
+                    Section {
+                        ForEach(month.numbers, id: \.self) { n in
+                            NavigationLink(value: Route.archivePuzzle(n)) {
+                                ArchiveRow(number: n, result: app.player.played[n])
                             }
-                        } header: {
-                            Text(month.title)
-                                .font(.silbak(.display, 18, relativeTo: .headline))
-                                .foregroundStyle(Theme.forest)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, Theme.space2)
-                                .background(Theme.paper)
-                                .accessibilityAddTraits(.isHeader)
+                            .buttonStyle(.plain)
                         }
+                    } header: {
+                        Text(month.title)
+                            .font(.silbak(.display, 18, relativeTo: .headline))
+                            .foregroundStyle(Theme.forest)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, Theme.space2)
+                            .background(Theme.paper)
+                            .accessibilityAddTraits(.isHeader)
                     }
-                    Text("Past troops are practice: they never touch your streak.")
-                        .font(.silbak(.body, 13))
-                        .foregroundStyle(Theme.moss)
-                        .padding(.top, Theme.space3)
                 }
-                .padding(.horizontal, Theme.space4)
-                .padding(.bottom, Theme.space4)
+                Text("Past troops are practice: they never touch your streak.")
+                    .font(.silbak(.body, 13))
+                    .foregroundStyle(Theme.moss)
+                    .padding(.top, Theme.space3)
             }
-            .scrollIndicators(.hidden)
-            .background(Theme.paper)
-            .navigationTitle("Archive")
-            .toolbarBackground(Theme.paper, for: .navigationBar)
-            .navigationDestination(for: Int.self) { n in
-                if let game = app.archiveGame(n) {
-                    ArchivePuzzleView(game: game)
-                }
-            }
+            .padding(.horizontal, Theme.space4)
+            .padding(.bottom, Theme.space4)
         }
+        .scrollIndicators(.hidden)
+        .background(Theme.paper)
+        .navigationTitle("Archive")
+        .toolbarBackground(Theme.paper, for: .navigationBar)
     }
 
     private struct Month {
@@ -110,7 +104,7 @@ private struct ArchiveRow: View {
 }
 
 /// A fresh archive game, held for as long as the screen is on the stack.
-private struct ArchivePuzzleView: View {
+struct ArchivePuzzleView: View {
     @State private var game: GameModel
 
     init(game: GameModel) {
@@ -120,6 +114,5 @@ private struct ArchivePuzzleView: View {
     var body: some View {
         BoardView(game: game, stats: nil)
             .navigationTitle("Troop #\(game.puzzle.number)")
-            .toolbar(.hidden, for: .tabBar)
     }
 }
