@@ -45,6 +45,16 @@ enum WorldTone {
     /// of it, never the token itself, and never anything near `--banana`.
     static let flowerRed = mix(Hex.blood, Hex.moss, 0.15)
     static let flowerOrange = mix(Hex.blood, Hex.rock, 0.4)
+    /// Fired clay: pots at the stall and in the hut.
+    static let clay = mix(Hex.rock, Hex.blood, 0.32)
+    static let clayDark = mix(Hex.path, Hex.moss, 0.3)
+    /// Ripe figs in the hut's basket: red-brown, `--blood` toward `--moss`,
+    /// so nothing in the bowl reads as yellow.
+    static let fig = mix(Hex.blood, Hex.moss, 0.48)
+    static let figDark = mix(Hex.blood, Hex.moss, 0.72)
+    static let figLit = mix(Hex.blood, Hex.rock, 0.55)
+    /// Shade inside the hut, under its roof.
+    static let hutShade = mix(Hex.moss, Hex.forest, 0.35)
 
     // Leaves: lit toward `--mist`, shaded toward `--forest` and the canopy.
     static let leafDark = mix(Hex.foliage, Hex.forest, 0.5)
@@ -559,12 +569,12 @@ enum WorldPainter {
         ctx.stroke(p.offsetBy(dx: -w * 0.18, dy: -w * 0.12), with: .color(WorldTone.barkPaleLit), style: StrokeStyle(lineWidth: w * 0.35, lineCap: .round))
     }
 
-    // MARK: The hut (phase 4: shut)
+    // MARK: The hut
 
     /// Your hut: a leaf-thatched shelter on low stilts. Woven walls stand on
     /// a deck, a short ladder climbs from the path to the door, and the roof
-    /// is rows of broad leaves overlapping like shingles. The door is a
-    /// woven panel lashed shut until phase 4; it stays on the path.
+    /// is rows of broad leaves overlapping like shingles. The woven door is
+    /// rolled up and tied over the open doorway (phase 4: it opens).
     static func hut(_ ctx: inout GraphicsContext) {
         // Stilts under the deck.
         for x: CGFloat in [34, 60, 116, 142] {
@@ -581,17 +591,23 @@ enum WorldPainter {
         }
         for x: CGFloat in [30, 140] { pole(&ctx, from: P(x + 3, 118), to: P(x + 3, 76), width: 6) }
 
-        // The door: a woven panel, lashed shut with two vine ties.
+        // The doorway, open: the dark inside, with the woven door rolled up
+        // and tied above it.
         let door = Path(roundedRect: CGRect(x: 76, y: 86, width: 24, height: 30), cornerRadius: 3)
         inked(&ctx, door, WorldTone.thatchDark, ink: 1.8)
         inside(ctx, door) { c in
-            weave(c, CGRect(x: 76, y: 86, width: 24, height: 30), cell: 4, ink: Theme.moss)
-            c.fill(Path(CGRect(x: 76, y: 86, width: 24, height: 5)), with: .color(Theme.furDeep.opacity(0.3)))
+            c.fill(Path(CGRect(x: 76, y: 86, width: 24, height: 30)), with: .color(Theme.furDeep.opacity(0.72)))
+            // A sliver of the floor inside catches the light.
+            c.fill(Path(CGRect(x: 76, y: 111, width: 24, height: 5)), with: .color(WorldTone.wood.opacity(0.55)))
         }
-        for y: CGFloat in [96, 108] {
-            let bar = Path(roundedRect: CGRect(x: 72, y: y - 2, width: 32, height: 4), cornerRadius: 2)
-            inked(&ctx, bar, WorldTone.vine, ink: 1.4)
-            detail(ctx, line(P(88, y - 3), P(88, y + 3)), 0.7, width: 1.2)
+        let roll = Path(roundedRect: CGRect(x: 72, y: 81, width: 32, height: 7), cornerRadius: 3.5)
+        inked(&ctx, roll, WorldTone.thatch, ink: 1.6)
+        inside(ctx, roll) { c in
+            c.fill(Path(CGRect(x: 72, y: 85, width: 32, height: 3)), with: .color(Theme.furDeep.opacity(0.22)))
+            for x: CGFloat in [77, 82, 87, 92, 97] { detail(c, line(P(x, 82), P(x - 1.5, 87)), 0.3) }
+        }
+        for x: CGFloat in [79, 97] {
+            ctx.stroke(line(P(x, 80.5), P(x, 88.5)), with: .color(WorldTone.vine), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
         }
 
         // The deck's front beam, then the ladder down to the path.
@@ -683,21 +699,41 @@ enum WorldPainter {
         }
     }
 
-    // MARK: The trader's stall (phase 4: shuttered)
+    // MARK: The trader's stall
 
-    /// A bamboo-framed stall, its front closed with woven leaf panels and a
-    /// barred batten until phase 4, under a roof of overlapping leaves. A
-    /// hanging sign carved with a coin.
+    /// A bamboo-framed stall under a roof of overlapping leaves, open for
+    /// trade (phase 4): a shaded back with a shelf of gourds and pots, and
+    /// goods on the counter. A hanging sign carved with a coin. Nothing is
+    /// banana.
     static func stall(_ ctx: inout GraphicsContext) {
-        // Back panel: woven leaves, shut.
-        let shutters = Path(CGRect(x: 30, y: 44, width: 96, height: 42))
-        inked(&ctx, shutters, WorldTone.broadleaf)
-        inside(ctx, shutters) { c in
-            leafWeave(c, CGRect(x: 30, y: 44, width: 96, height: 42))
-            c.fill(Path(CGRect(x: 30, y: 44, width: 96, height: 9)), with: .color(Theme.furDeep.opacity(0.3)))
-            detail(c, line(P(78, 50), P(78, 86)), 0.6)
+        // The back, in the shade of the awning.
+        let back = Path(CGRect(x: 30, y: 44, width: 96, height: 42))
+        inked(&ctx, back, WorldTone.thatchDark)
+        inside(ctx, back) { c in
+            weave(c, CGRect(x: 30, y: 44, width: 96, height: 42), cell: 6, ink: Theme.moss)
+            c.fill(Path(CGRect(x: 30, y: 44, width: 96, height: 42)), with: .color(Theme.furDeep.opacity(0.38)))
         }
-        pole(&ctx, from: P(32, 68), to: P(124, 68), width: 5)
+        // A shelf pole with its wares.
+        pole(&ctx, from: P(32, 70), to: P(124, 70), width: 5)
+        for (i, x) in [CGFloat(41), 54, 104, 117].enumerated() {
+            if i % 2 == 0 {
+                // A gourd: a small bulb on a big one.
+                let g = ellipse(x, 62, 6, 6.5).union(ellipse(x + 0.5, 54.5, 3.6, 3.8))
+                inked(&ctx, g, WorldTone.thatch, ink: 1.6)
+                inside(ctx, g) { c in
+                    c.fill(ellipse(x + 3, 63, 4, 6), with: .color(Theme.furDeep.opacity(0.2)))
+                    c.fill(ellipse(x - 2.5, 59, 2, 2.6), with: .color(WorldTone.thatchLight.opacity(0.8)))
+                }
+            } else {
+                // A clay pot.
+                let p = polygon([P(x - 6, 57), P(x + 6, 57), P(x + 7, 63), P(x + 4, 68), P(x - 4, 68), P(x - 7, 63)])
+                inked(&ctx, p, WorldTone.clay, ink: 1.6)
+                inside(ctx, p) { c in
+                    c.fill(Path(CGRect(x: x + 1.5, y: 57, width: 7, height: 12)), with: .color(Theme.furDeep.opacity(0.22)))
+                    detail(c, line(P(x - 6, 59.5), P(x + 6, 59.5)), 0.4)
+                }
+            }
+        }
 
         // The frame: bamboo posts.
         for x: CGFloat in [23, 135] { pole(&ctx, from: P(x, 130), to: P(x, 34), width: 7) }
@@ -714,6 +750,23 @@ enum WorldPainter {
         inked(&ctx, top, WorldTone.bambooLit)
         inside(ctx, top) { c in
             for y: CGFloat in [89, 92.5] { detail(c, line(P(18, y), P(138, y)), 0.35) }
+        }
+        // Goods on the counter: a rolled mat, a pot of seedlings, a bundle
+        // of shoots.
+        let mat = Path(roundedRect: CGRect(x: 30, y: 80, width: 26, height: 9), cornerRadius: 4.5)
+        inked(&ctx, mat, WorldTone.thatch, ink: 1.6)
+        inside(ctx, mat) { c in
+            c.fill(Path(CGRect(x: 30, y: 85, width: 26, height: 4)), with: .color(Theme.furDeep.opacity(0.2)))
+            c.stroke(ellipse(53, 84.5, 2.6, 3.6), with: .color(WorldTone.thatchDark), lineWidth: 1)
+        }
+        let pot = polygon([P(94, 79), P(108, 79), P(106, 90), P(96, 90)])
+        inked(&ctx, pot, WorldTone.clay, ink: 1.6)
+        inside(ctx, pot) { c in c.fill(Path(CGRect(x: 102, y: 79, width: 7, height: 12)), with: .color(Theme.furDeep.opacity(0.22))) }
+        for (dx, a) in [(-3.0, -0.5), (0.0, 0.0), (3.0, 0.45)] as [(CGFloat, Double)] {
+            blade(&ctx, from: P(101 + dx, 79), angle: -Double.pi / 2 + a, length: 9, width: 3.2, color: Theme.foliage, lit: WorldTone.leafLit, ink: 1.2)
+        }
+        for (i, x) in [CGFloat(68), 72, 76].enumerated() {
+            pole(&ctx, from: P(x, 90), to: P(x + CGFloat(i - 1) * 2, 74), width: 3.4)
         }
 
         // The roof: rows of broad leaves, eave hanging ragged over the front.

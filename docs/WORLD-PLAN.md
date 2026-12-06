@@ -1,6 +1,6 @@
 # Silbak's Clearing — Plan
 
-Status: phases 0 (decisions), 1 (coins), 2 (the figure) and 3 (the clearing) done 2026-12-06 · Owner: Oz · Written: 2026-12-06
+Status: phases 0 (decisions), 1 (coins), 2 (the figure), 3 (the clearing) and 4 (hut and trader) done 2026-12-06 · Owner: Oz · Written: 2026-12-06
 
 This plan covers the home base around the daily puzzle: a small clearing, seen from
 above in a three-quarter top-down view on an upright iPhone, where the player's ape
@@ -102,15 +102,41 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
 - **The balance can go negative after a merge** (two devices spend the same coins
   offline). When it does, the trader blocks purchases until the balance is positive
   again, and nothing already bought is taken away (W13).
-- **Hut layout is cosmetic,** so it merges last-writer-wins by timestamp. It's the
-  only field that does.
+- **Each item is sold once.** If two devices offline both buy the same item, the
+  union keeps both spends. `CoinLedger.refundingDuplicates()` then refunds every
+  spend of an item after the earliest by `(at, id)`, with `r:<spend id>` for what it
+  cost, dated as that spend was. The refunds depend only on the spends, so every
+  device makes the same ones and the union pays each once. `PlayerRecord.mergeCoins`
+  applies it after the union. The item stays owned (W13).
+- **The hut layout merges per item, last writer wins** (decided 2026-12-06, replacing
+  "last-writer-wins for the whole layout"). `HutLayout` keeps one entry per item id:
+  a slot code (`"f:<col>,<row>"` or `"w:<col>"`) or nil for put away, plus the time
+  in milliseconds. `merged(with:)` keeps the newer entry for each id. On a tie it
+  keeps the smaller slot code, with put away counting as smallest. The merge is
+  commutative, associative and idempotent (`HutLayoutTests` checks all three).
+  - **Put away is recorded, not deleted.** So an older placement on another device
+    can't bring an item back.
+  - **Collisions are never resolved by deleting.** Two devices can each put a
+    different item on the same tile. `arranged(catalog:owned:)` takes the entries
+    newest first, and an item whose slot is already taken moves to the nearest free
+    slot that fits: fewest tiles away, then the back row, then the left. It falls
+    back to the tray only when the hut has no room for it.
+  - **What W13 means here.** Nothing bought is lost, since inventory comes from the
+    ledger. A placement survives a merge unless the other device moved or put away
+    that same item more recently.
+  - **Entries the hut can't show are kept.** That covers unowned and unknown items,
+    and slots of the wrong kind, so an older build never strips what a newer one
+    wrote.
 - **Size:** about 3–8 events a day at about 30 bytes each comes to about 60–90 KB a
   year, well within the iCloud key-value store's 1 MB. Revisit after two years and
   only if that fails, because compacting the ledger would break union merging.
 - **Persistence:** the ledger is `PersistedState.coins`, a bare JSON array sorted by
   `(at, id)`. Envelope v3 added it, and a v2 envelope (including the web's) loads with
-  an empty ledger. Inventory has no field, since it's derived from spends. The hut
-  layout gets its own field in phase 4. The ledger decodes on its own terms:
+  an empty ledger. Inventory has no field, since it's derived from spends
+  (`Inventory`, in `SilbakGame/Inventory.swift`). The hut layout is
+  `PersistedState.hut`, added in envelope v5. A missing or garbage `hut` field
+  starts the hut bare and keeps the rest of the record, and a malformed entry is
+  dropped on its own. The ledger decodes on its own terms:
   - A `coins` field that is missing or isn't an array starts the ledger empty and
     keeps the streak and `played`.
   - A malformed event (empty id, zero amount, a bad date, a spend with no item or a
@@ -161,7 +187,7 @@ single place.
 | **The research tent** | Archive | A field-station tent with a crate of old notebooks, matching DESIGN.md §6's field-station framing. This is the old Archive tab. |
 | **The tally tree** | Stats | A trunk carved with tally marks. The number of marks grows with your daily solves and its height with your best streak, so it says something before you open it. It holds the stats and the guess distribution; the reminder and How to play moved behind the gear (§8 #5). This is the old Stats tab. |
 | **Your hut** | The hut scene | Decorating (§5.5). |
-| **The trader** | The shop sheet | A primate behind a stall (a mandrill?), not a counter. |
+| **The trader** | The shop sheet | A stall with its shutters propped open and goods on the counter. No primate behind it yet: the mandrill comes with phase 6's species figures. |
 | **The foraging trail** | Forage | §4. |
 | **Visiting primates** | A challenge sheet | §5.6. |
 
@@ -239,14 +265,33 @@ and OR-ing `lastBanana`; `build` takes the most recent choice.
 
 ### 5.5 The hut
 
-One screen, seen the same way as the clearing:
+One screen, seen the same way as the clearing (built in phase 4):
 
-- **The back wall** across the top holds wall items: shelf, window, lantern, pictures.
-- **The floor** is a square grid of about 6 × 7 tiles. Placing is tap a tile, then
-  pick from a tray of things you own. Long-press a placed item to move it or put it
-  away.
-- **The mirror** by the door changes your ape's build.
-- **The layout** is stored in `HutLayout`, which maps each slot to an item id.
+- **The back wall** is woven, between bamboo posts, with 6 wall slots under the leaf
+  eave. It holds jungle things plus a few from the field station: orchids, a woven
+  hanging, a lantern, a gourd shelf, a canopy window, a waterfall view.
+- **The floor** is split bamboo, 6 columns × 7 rows of tiles. Placement snaps to whole
+  tiles and slots, and items never overlap.
+- **Placing.** Tap a free tile or wall slot, and the tray offers your stored items.
+  Those too big for that spot are dimmed ("Too big here").
+- **Moving.** Long-press (0.45s) a placed item to lift it. Then drag it, and a ghost
+  outline snaps to the spot: `paper` where the item fits, mist and dashed where it
+  doesn't. Or tap a free spot. Letting go anywhere else springs it back. While an
+  item is lifted, the tray offers Put away and Done.
+- **Your ape** stands in the doorway below the grid, so every tile can be placed on.
+- **The mirror** is a field-station mirror in a bamboo frame, left of the door. It
+  opens the build picker, which here can be dismissed.
+- **The layout** is `HutLayout`: one entry per item (§3.2), not a map from slots.
+  `arranged` turns it into the placements shown.
+- **The catalog** is `SilbakGame/Resources/items.json`: 15 items, one of each. The
+  ids, prices and sizes are in phase 4 below.
+- **Accessibility.** The scene is hidden from VoiceOver. Under VoiceOver or Switch
+  Control, plain controls replace the tray:
+  - "Place an item", which picks an item and then a spot from the list of spots
+    where it fits;
+  - each placed item, with "Move" and "Put away";
+  - the mirror.
+  Each change is announced. Reduce Motion drops the lift's swell and the idle bob.
 
 ### 5.6 Primates and challenges
 
@@ -458,13 +503,78 @@ What the plan called for:
 
 ### Phase 4: Hut and trader
 
-- An item catalog (`items.json`: id, name, price, wall or floor, size in tiles, the
-  drawing to use) and `Inventory`.
-- `HutScene`: the back wall, the floor grid, tray placement, moving and storing
-  items, and the mirror.
-- The trader's stall opens a shop sheet with the catalog, prices, a buy button and a
-  confirmation step.
-- Item drawings, built the same way as the figure.
+**Done 2026-12-06.**
+
+- **The catalog.** `SilbakGame/Resources/items.json` (`ItemCatalog.standard`, read
+  through `Bundle.module`) holds 15 items, one of each.
+
+  | Floor (tiles) | Price | | Wall (slots) | Price |
+  |---|---|---|---|---|
+  | Water gourd 1×1 | 25 | | Hanging orchids 1 | 30 |
+  | Woven mat 2×1 | 30 | | Woven hanging 1 | 50 |
+  | Potted fern 1×1 | 35 | | Lantern 1 | 80 |
+  | Sitting stone 1×1 | 40 | | Gourd shelf 2 | 140 |
+  | Fig basket 1×1 | 45 | | Canopy window 2 | 200 |
+  | Bamboo bench 2×1 | 110 | | Waterfall view 3 | 600 |
+  | Nest bed 2×2 | 180 | | | |
+  | Carved totem 1×1 | 350 | | | |
+  | Spring basin 2×2 | 500 | | | |
+
+- **`SilbakGame`:**
+  - `HutSlot`, `HutLayout` and `HutArrangement` (`Hut.swift`), and `Inventory`.
+  - `CoinLedger.refundingDuplicates()` (§3.2).
+  - `PersistedState` v5, which adds `hut`.
+  - `PlayerRecord`: `buy` (bought, owned, cannot afford, blocked, unknown),
+    `place`, `putAway`, `mergeHut`, and `inventory`. `mergeCoins` now refunds
+    duplicate purchases.
+  - In debug builds only, `grantTestCoins` (`t:<dateKey>:<n>`).
+  - Tests: `HutTests.swift` (the catalog, slots, placement, the merge laws,
+    nudging, the tray fallback, inventory, buying, the refund after a two-device
+    purchase, and the v5 envelope).
+- **The trader.** The stall opens like the other places, with a highlight and then a
+  second tap.
+  - `ShopSheet` shows the balance, then floor and wall sections of `relief` cards,
+    each with the drawing, size and price.
+  - Tapping a card opens a detail panel. "Buy for N" asks to confirm ("You'll have
+    M left"). After buying it offers "Place it in your hut".
+  - An owned item reads "Owned". An unaffordable price is dimmed. A negative
+    balance shows why buying is closed.
+  - Coins are never banana.
+- **The hut** is a pushed screen, `Route.hut`:
+  - `HutGeometry` and `HutPainter` draw the interior, baked once per size.
+  - `HutScene` is SpriteKit: items with contact shadows sorted by depth, your
+    `ApeNode` drawn larger than in the clearing, long-press lift, a snapping ghost,
+    and the mirror.
+  - `HutView` is the shell: the tray, the stand-in controls, the mirror sheet, and
+    pausing.
+- **Item drawings.** `ItemPainter` has one function per drawing key, in the
+  figure's rules: inked underlays, flat shading clipped with `inside`, `WorldTone`
+  mixes, no blur, no banana.
+  - An unknown key draws a crate.
+  - `WorldAtlas.item` bakes the drawings for the scene, and `ItemIcon` draws them
+    live for the shop and the tray.
+  - The debug Items sheet (`DevItemsView`, `-SilbakOpen items`) shows each item at
+    hut size and 3× on its footprint.
+- **The clearing.** The stall is redrawn open and the hut's door unlashed. The
+  closed-place note is gone.
+- **Debug flags:**
+  - `-SilbakCoins <n>` grants test coins, once per day and amount.
+  - `-SilbakOpen trader|hut|items` opens those screens.
+  - `-SilbakHutControls` shows the stand-in controls without VoiceOver.
+- **Verified in the Simulator:**
+  - bought two items with the confirmation;
+  - placed one on the floor and one on the wall;
+  - moved one by long-press drag and by the stand-ins;
+  - put one away and placed it again;
+  - changed the build at the mirror;
+  - relaunched without `-SilbakFreshState`, and the items, layout, balance and
+    build had all persisted;
+  - Reduce Motion: no swell on the lift;
+  - the scene logs `hut paused` under the `clearing` category when you leave.
+- **Not verified:**
+  - Real VoiceOver. The stand-ins were exercised through `-SilbakHutControls`.
+  - The duplicate-purchase refund across two real devices. That waits for phase 5's
+    iCloud mirror; the tests cover the merge.
 
 ### Phase 5: Forage
 
@@ -503,3 +613,12 @@ What the plan called for:
    highlights when your ape reaches it and opens on a second tap (W14).
 5. ~~**Which settings live behind the gear.**~~ Resolved 2026-12-06: the reminder
    and How to play. The tally tree is your record only.
+6. ~~**The catalog.**~~ Resolved 2026-12-06: the 15 items in phase 4's table, as
+   drafted. Prices stay first guesses (#1).
+7. ~~**What the back wall holds.**~~ Resolved 2026-12-06: jungle things plus a few
+   from the field station, in 6 slots.
+8. ~~**Free placement or a grid.**~~ Resolved 2026-12-06: placement snaps to whole
+   floor tiles and wall slots, and items never overlap.
+9. ~~**Duplicates.**~~ Resolved 2026-12-06: one of each item. Two devices buying the
+   same item offline get the later purchase refunded by a deterministic
+   `r:<spend id>` event (§3.2).

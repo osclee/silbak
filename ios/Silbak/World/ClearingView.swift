@@ -16,7 +16,6 @@ struct ClearingView: View {
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @Environment(\.scenePhase) private var scenePhase
     @State private var scene: ClearingScene?
-    @State private var closedNote: Place?
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -30,17 +29,8 @@ struct ClearingView: View {
         // The scene is pictures only (W13): VoiceOver gets the place buttons.
         .accessibilityHidden(true)
         .overlay(alignment: .top) {
-            VStack(spacing: Theme.space2) {
-                ClearingTopBar { navigator.settingsOpen = true }
-                if let closedNote {
-                    ClosedNote(place: closedNote)
-                        .task(id: closedNote) {
-                            try? await Task.sleep(for: .seconds(1.8))
-                            self.closedNote = nil
-                        }
-                }
-            }
-            .padding(.horizontal, Theme.space4)
+            ClearingTopBar { navigator.settingsOpen = true }
+                .padding(.horizontal, Theme.space4)
         }
         .overlay(alignment: .bottom) {
             if showsPlaceButtons {
@@ -67,22 +57,23 @@ struct ClearingView: View {
             if let place = navigator.lastPlace { scene?.arrive(at: place) }
         }
         .sheet(isPresented: $navigator.settingsOpen) { SettingsSheet() }
+        .sheet(isPresented: $navigator.shopOpen) { ShopSheet() }
         .sheet(isPresented: .constant(needsBuild)) {
             BuildPicker(ape: playerApe(build: .solid)) { app.player.chooseBuild($0) }
         }
     }
 
-    /// Opens a place's screen; the hut and the trader only say they're closed.
+    /// Opens a place: a screen pushed over the clearing, or for the trader
+    /// the shop sheet.
     private func open(_ place: Place, walk: Bool) {
         switch place {
         case .troop: navigator.open(.today)
         case .tent: navigator.open(.archive)
         case .tallyTree: navigator.open(.stats)
-        case .hut, .trader:
-            closedNote = place
-            if !walk {
-                UIAccessibility.post(notification: .announcement, argument: ClosedNote.text(place))
-            }
+        case .hut: navigator.open(.hut)
+        case .trader:
+            navigator.settingsOpen = false
+            navigator.shopOpen = true
         }
     }
 
@@ -138,8 +129,11 @@ struct ClearingView: View {
         app.player.ape ?? PlayerApe(build: build, lifetime: app.player.lifetime)
     }
 
-    private var playerTraits: FigureTraits {
-        var ape = playerApe(build: .solid)
+    private var playerTraits: FigureTraits { Self.playerTraits(app) }
+
+    /// Your ape's figure, for the clearing and the hut.
+    static func playerTraits(_ app: AppState) -> FigureTraits {
+        var ape = app.player.ape ?? PlayerApe(build: .solid, lifetime: app.player.lifetime)
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-SilbakApe"), i + 1 < args.count, let a = Age(rawValue: args[i + 1]) {
@@ -147,7 +141,7 @@ struct ClearingView: View {
             ape.silver = PlayerApe.silver(atOrUnderPar: 1000, age: a)
         }
         #endif
-        return FigureTraits(id: Self.playerID, age: ape.age, build: ape.build, silver: ape.silver, scar: ape.scar)
+        return FigureTraits(id: playerID, age: ape.age, build: ape.build, silver: ape.silver, scar: ape.scar)
     }
 }
 
@@ -217,26 +211,6 @@ struct CoinGlyph: View {
     }
 }
 
-/// The hut and the trader are drawn but closed until phase 4.
-private struct ClosedNote: View {
-    let place: Place
-
-    static func text(_ place: Place) -> String {
-        place == .hut ? "Your hut opens in a later update" : "The trader opens in a later update"
-    }
-
-    var body: some View {
-        Text(Self.text(place))
-            .font(.silbak(.mono, 13, relativeTo: .footnote))
-            .foregroundStyle(Theme.forest)
-            .padding(.horizontal, Theme.space3)
-            .padding(.vertical, Theme.space2)
-            .background(Theme.paper, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.furDeep.opacity(0.6), lineWidth: 1))
-            .accessibilityHidden(true)
-    }
-}
-
 /// The places as plain buttons, in §5.2's order, for VoiceOver and Switch
 /// Control (W13). They open at once: there is no walk to wait for.
 private struct PlaceButtons: View {
@@ -249,12 +223,12 @@ private struct PlaceButtons: View {
             button(.troop, "Today's troop", value: over ? "Over. Seated in order: \(seated.joined(separator: ", "))" : "Playing")
             button(.tent, "Research tent", value: "Archive")
             button(.tallyTree, "Tally tree", value: "Stats")
-            button(.hut, "Your hut", value: "Opens in a later update", enabled: false)
-            button(.trader, "Trader", value: "Opens in a later update", enabled: false)
+            button(.hut, "Your hut", value: "Furnish it")
+            button(.trader, "Trader", value: "Buy things for your hut")
         }
     }
 
-    private func button(_ place: Place, _ title: String, value: String, enabled: Bool = true) -> some View {
+    private func button(_ place: Place, _ title: String, value: String) -> some View {
         Button { open(place) } label: {
             HStack {
                 Text(title).font(.silbak(.bodyMedium, 16, relativeTo: .body))
@@ -263,15 +237,13 @@ private struct PlaceButtons: View {
                     .font(.silbak(.mono, 12, relativeTo: .caption))
                     .lineLimit(1)
             }
-            .foregroundStyle(enabled ? Theme.paper : Theme.mist)
+            .foregroundStyle(Theme.paper)
             .padding(.horizontal, Theme.space4)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .relief(enabled ? Theme.card : Theme.bark, edge: enabled ? Theme.reliefEdgeCard : Theme.reliefEdgeBark,
-                lift: Theme.reliefLiftSmall)
-        .disabled(!enabled)
+        .relief(Theme.card, edge: Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
         .accessibilityValue(value)
         .accessibilityLabel(title)
     }

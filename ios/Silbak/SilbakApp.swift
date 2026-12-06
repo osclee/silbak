@@ -11,7 +11,9 @@ struct SilbakApp: App {
     init() {
         Fonts.register()
         GameTips.configure()
-        _app = State(initialValue: AppState(store: Self.store()))
+        let app = AppState(store: Self.store())
+        Self.grantDebugCoins(app)
+        _app = State(initialValue: app)
         // Before launch finishes, so a reminder tap that launches the app
         // still reaches the router.
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
@@ -47,6 +49,18 @@ struct SilbakApp: App {
         if ProcessInfo.processInfo.arguments.contains("-SilbakFreshState") { return InMemoryStore() }
         #endif
         return FileStore.standard()
+    }
+
+    /// Debug builds launched with `-SilbakCoins <n>` get `n` test coins, so
+    /// the trader can be tried without playing dailies. Once per day and
+    /// amount: relaunching with the same flag adds nothing.
+    private static func grantDebugCoins(_ app: AppState) {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-SilbakCoins"), i + 1 < args.count, let n = Int(args[i + 1]) {
+            app.player.grantTestCoins(n, today: app.todayKey)
+        }
+        #endif
     }
 }
 
@@ -90,11 +104,13 @@ struct RootView: View {
         case .archivePuzzle(let n):
             if let game = app.archiveGame(n) { ArchivePuzzleView(game: game) }
         case .stats: StatsView().clearingBackButton()
+        case .hut: HutView().clearingBackButton()
         #if DEBUG
         case .apes: DevApesView().clearingBackButton()
         case .figures: DevFiguresView().clearingBackButton()
+        case .items: DevItemsView().clearingBackButton()
         #else
-        case .apes, .figures: EmptyView()
+        case .apes, .figures, .items: EmptyView()
         #endif
         }
     }
@@ -102,7 +118,9 @@ struct RootView: View {
     private func launch() {
         guard !launched else { return }
         launched = true
-        if let route = Self.debugRoute() {
+        if Self.debugShop() {
+            navigator.shopOpen = true
+        } else if let route = Self.debugRoute() {
             if let route { navigator.path = [route] }
         } else if app.player.isNewPlayer {
             navigator.firstVisit = true
@@ -112,7 +130,18 @@ struct RootView: View {
         NotificationRouter.shared.attach(navigator)
     }
 
-    /// Debug builds launched with `-SilbakOpen <clearing|today|archive|stats|apes|figures>`
+    /// `-SilbakOpen trader`: the shop sheet over the clearing.
+    private static func debugShop() -> Bool {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-SilbakOpen"), i + 1 < args.count else { return false }
+        return args[i + 1] == "trader"
+        #else
+        return false
+        #endif
+    }
+
+    /// Debug builds launched with `-SilbakOpen <clearing|today|archive|stats|hut|apes|figures|items>`
     /// open there, whatever the launch rules say. nil: no override; .some(nil): the clearing.
     private static func debugRoute() -> Route?? {
         #if DEBUG
@@ -123,8 +152,10 @@ struct RootView: View {
         case "today": return .today
         case "archive": return .archive
         case "stats": return .stats
+        case "hut": return .hut
         case "apes": return .apes
         case "figures": return .figures
+        case "items": return .items
         default: return nil
         }
         #else

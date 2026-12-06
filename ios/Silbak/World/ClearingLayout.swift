@@ -6,14 +6,6 @@ enum Place: String, CaseIterable, Identifiable, Sendable {
     case troop, tent, tallyTree, hut, trader
 
     var id: String { rawValue }
-
-    /// The hut and the trader are drawn but stay shut until phase 4.
-    var isOpen: Bool {
-        switch self {
-        case .troop, .tent, .tallyTree: true
-        case .hut, .trader: false
-        }
-    }
 }
 
 /// One tree in the ring around the clearing.

@@ -108,6 +108,28 @@ public struct CoinLedger: Codable, Equatable, Sendable {
         }
     }
 
+    /// Refunds for items bought twice (WORLD-PLAN §3.2, decided 2026-12-06).
+    /// The trader sells each item once, but two devices offline can each buy
+    /// it, and the union keeps both spends. Each later spend of an item —
+    /// after the earliest by `(at, id)` — gets a refund `r:<its id>` for what
+    /// it cost, dated as it was. The events depend only on the spends, so
+    /// every device makes the same ones and the union pays each once. The
+    /// item stays owned (W13).
+    public func refundingDuplicates() -> CoinLedger {
+        var byItem: [String: [CoinEvent]] = [:]
+        for event in events where event.isSpend {
+            if let item = event.item { byItem[item, default: []].append(event) }
+        }
+        let refunds = byItem.values.flatMap { spends in
+            spends.sorted { ($0.at, $0.id) < ($1.at, $1.id) }.dropFirst().map {
+                CoinEvent(id: Self.refundPrefix + $0.id, amount: -$0.amount, at: $0.at)
+            }
+        }
+        return adding(refunds).ledger
+    }
+
+    static let refundPrefix = "r:"
+
     // MARK: Codable
 
     /// Malformed events are dropped one by one; a payload that isn't an

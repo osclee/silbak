@@ -45,6 +45,8 @@ There is no dev server managed outside the Browser-pane tooling — `.claude/lau
 
 **Checking the ape portraits:** `/dev/apes` (mounted only under `import.meta.env.DEV`, route in `App.tsx`, page in `src/routes/DevApes.tsx`) renders every valid trait combination at 56px and 46px on the rung's `--rock` disc. It is the only test `ApeGlyph.tsx` has — eyeball the whole matrix after touching its trait tables or geometry. The iOS port (`ios/Silbak/ApeGlyph.swift`) has the same matrix as a debug-only Apes sheet (behind the clearing's gear, or `-SilbakOpen apes`); a geometry change belongs in both. The iOS clearing's full-body figure (`ios/Silbak/Figure/`) reads the portrait's tables and side-view paths, so also check its debug-only Figures sheet (`-SilbakOpen figures`) after a portrait geometry change.
 
+**Checking the hut's items (iOS only):** the debug-only Items sheet (`ios/Silbak/DevItemsView.swift`, behind the clearing's gear or `-SilbakOpen items`) draws every catalog item at hut size and 3× on its footprint, with its id, price and size. A drawing key the painter doesn't know shows as a crate marked NO DRAWING. It is the only test `ios/Silbak/World/ItemPainter.swift` has, so look through it after touching the painter or `items.json`. The other new `-SilbakOpen` values are `hut` and `trader`. `-SilbakCoins <n>` grants test coins for trying the trader, and `-SilbakHutControls` shows the hut's VoiceOver stand-ins (`ios/CLAUDE.md`).
+
 ## Architecture
 
 ### Monorepo shape

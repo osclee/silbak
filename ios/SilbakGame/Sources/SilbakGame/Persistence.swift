@@ -11,8 +11,8 @@ public protocol PersistenceStore: Sendable {
 
 extension PersistedState {
     /// Decodes an envelope, or returns `.empty` for anything unreadable:
-    /// bad JSON, an unknown version, a malformed field. Never throws. A v2 or
-    /// v3 envelope comes back as v4, its missing parts filled in as
+    /// bad JSON, an unknown version, a malformed field. Never throws. A v2,
+    /// v3 or v4 envelope comes back as v5, its missing parts filled in as
     /// `init(from:)` describes.
     public static func decode(_ data: Data) -> PersistedState {
         guard var state = try? JSONDecoder().decode(PersistedState.self, from: data),

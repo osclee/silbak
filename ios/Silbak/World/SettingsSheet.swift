@@ -43,6 +43,7 @@ struct SettingsSheet: View {
                 section("Debug") {
                     row("Portrait matrix", systemImage: "square.grid.3x3") { openDebug(.apes) }
                     row("Figures", systemImage: "figure.walk") { openDebug(.figures) }
+                    row("Items", systemImage: "shippingbox") { openDebug(.items) }
                 }
                 #endif
             }

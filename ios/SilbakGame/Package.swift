@@ -15,7 +15,7 @@ let package = Package(
         .package(path: "../SilbakEngine"),
     ],
     targets: [
-        .target(name: "SilbakGame", dependencies: ["SilbakEngine"]),
+        .target(name: "SilbakGame", dependencies: ["SilbakEngine"], resources: [.copy("Resources/items.json")]),
         .testTarget(name: "SilbakGameTests", dependencies: ["SilbakGame"]),
     ]
 )
