@@ -8,7 +8,7 @@ This folder is outside the pnpm workspace: `pnpm build/test` and Turborepo ignor
 
 - `SilbakEngine/` — Swift package, the puzzle engine (phase 1, done). Library `SilbakEngine` (no Foundation, no UI), executable `silbak-playtest`, tests in Swift Testing.
 - `SilbakGame/` — Swift package, the game layer (phase 2, done). Depends on `../SilbakEngine` by path. Foundation + Observation only, no UI, so it also builds on Linux.
-- `Silbak.xcodeproj` — phase 3, not started.
+- `Silbak.xcodeproj` + `Silbak/` — the SwiftUI app (phase 3, done). One target; `Silbak/` is a synchronized folder, so new files there join the target with no project edit. Depends on both packages by local path.
 
 ## Commands
 
@@ -25,7 +25,15 @@ swift build -c release --product silbak-playtest
 
 From `ios/SilbakGame/`: `swift test` (~5s debug, ~1s release).
 
-CI: `.github/workflows/ios.yml` runs these on pull requests and master pushes that touch `ios/` — release-mode tests of both packages on macOS and on Linux (`swift:6.0` container), a playtest CLI smoke test, and iOS Simulator builds of both libraries.
+From `ios/` (the app, Mac only):
+
+```bash
+xcodebuild build -project Silbak.xcodeproj -scheme Silbak -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath /tmp/SilbakDD
+```
+
+Then launch `/tmp/SilbakDD/Build/Products/Debug-iphonesimulator/Silbak.app` in the Simulator. In debug builds the launch argument `-SilbakFreshState` swaps in an in-memory store, so a run starts from a clean player without wiping the app's data.
+
+CI: `.github/workflows/ios.yml` runs these on pull requests and master pushes that touch `ios/` — release-mode tests of both packages on macOS and on Linux (`swift:6.0` container), a playtest CLI smoke test, iOS Simulator builds of both libraries, and an unsigned Simulator build of the app.
 
 The tests use only the public API (no `@testable import`), which is why release-mode testing works. Keep it that way.
 
@@ -59,3 +67,13 @@ Semantics follow DESIGN.md v0.10 exactly: opening a day writes nothing; `submit(
 `PersistedState` is the web's `silbak:v2` envelope, same JSON shape (string puzzle-number keys, `"ape:rung"` mark keys), stored as `Application Support/Silbak/state.json` by `FileStore`. An unreadable payload (bad JSON, another version, a field of the wrong type) loads as empty instead of throwing; a `current` that parses but describes an impossible board is dropped on its own, keeping the streak and played record. The phase 5 iCloud mirror should wrap a `PersistenceStore`.
 
 Tests inject `InMemoryStore` and a movable clock (`Tests/SilbakGameTests/Support.swift`) and read the answer from `generate(_:).solution` directly — tests may know it, views may not.
+
+## The app
+
+`Silbak/` ports `apps/web/src` screen for screen: `BoardView` (header, field notes, verdict, controls, ledger, history — `Board.tsx`), `LadderView` (`Ladder.tsx` + `Rung.tsx`), `LedgerView` (`DeductionGrid.tsx`), `ResultCardView`, `ArchiveView`, `AboutView`, and a debug-only `DevApesView` tab. Root is a `TabView` (Today, Archive, Rules, + Apes in debug). `SilbakApp` owns the `AppState`, calls `refreshDay()` when the scene becomes active and `observeDayChanges()` at launch.
+
+- **Theme** (`Theme.swift`) is `tokens.css`: colours, relief (`.relief()` — a solid unblurred drop plus a 1pt forest outline, never banana, never a blur), the relief split on display text, spacing. The reserved-token rules of DESIGN.md §6 apply unchanged. Two places iOS is stricter than web: the field-notes bullet is mist (banana on web — it's decoration), and the verdict mutes a 0 count the way the history badge does (web golds every count).
+- **Type**: IBM Plex woff2 files from the web's `@fontsource` packages are bundled in `Silbak/Fonts` (OFL, `OFL.txt`) and registered at launch by `Fonts.register()`, which reads each file's PostScript name. `Font.silbak(_:_:)` maps the three DESIGN.md roles and scales with Dynamic Type; if a face fails to register it falls back to the matching system face.
+- **Portraits** (`ApeGlyph.swift`) are `ApeGlyph.tsx` in a `Canvas`, same 100×100 space, same SVG path strings (parsed by a small `M L H V C Q Z` parser), same transforms and clip/shade order. Keep it in step with the TS file and `favicon.svg`. `DevApesView` is the only test — eyeball all 78 after touching it.
+- **Input** (plan D11): long-press-and-drag a rung onto another (system `draggable`/`dropDestination`, payload the ape id), or tap two. Both call `GameModel.swap`. Rungs are keyed by ape, so a swap animates as a trade; Reduce Motion makes it instant. VoiceOver gets the web's aria labels, `.isSelected`, and an announcement per graded guess.
+- **Not yet**: the canopy backdrop, haptics, the full swap choreography (lean/lift), notifications and the app icon are phase 4; the `AppIcon` set is empty. Navigation titles still use the system face.

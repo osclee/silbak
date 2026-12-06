@@ -68,6 +68,19 @@ jobs:
           -derivedDataPath "$RUNNER_TEMP/DerivedDataGame"
           -quiet
 
+      # The SwiftUI app (phase 3). Unsigned: a Simulator build needs no team.
+      - name: Build the app for iOS Simulator
+        working-directory: ios
+        run: >
+          xcodebuild build
+          -project Silbak.xcodeproj
+          -scheme Silbak
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/DerivedDataApp"
+          CODE_SIGNING_ALLOWED=NO
+          -quiet
+
   # The plan (docs/IOS-PLAN.md D9) relies on the engine building on Linux so
   # cloud sessions can run playtests there; this keeps that true.
   engine-linux:

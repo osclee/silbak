@@ -297,7 +297,7 @@ The five `--fur*`/`--skin`/`--silver` tokens are the portrait's and nothing else
 
 `--sky` (`#7FA8C9`, formerly "ranks higher") was removed in v0.2 — it has no remaining use now that feedback is binary.
 
-`--banana` is reserved. It marks correctness and nothing else — not buttons that aren't the primary action, not decoration, not hover states, not selection. (The focus ring used to borrow it; that stopped in v0.4 — see below. The selected rung's border was still borrowing it up to v0.8 — see next.)
+`--banana` is reserved. It marks correctness and nothing else — not buttons that aren't the primary action, not decoration, not hover states, not selection. (The focus ring used to borrow it; that stopped in v0.4 — see below. The selected rung's border was still borrowing it up to v0.8 — see next.) The iOS app (`ios/Silbak/Theme.swift`) applies this more strictly than web in two places: the field-notes `▸` bullet is `--mist` there (it is decoration), and the verdict line mutes a count of 0 as the history badge already does.
 
 ### Relief: the wordmark's cut, applied to the board (v0.13)
 

@@ -1,6 +1,6 @@
 # Silbak for iPhone — Plan
 
-Status: phases 1 (engine port) and 2 (game layer) done 2026-12-06 — see §3 · Owner: Oz · Written: 2026-12-06
+Status: phases 1 (engine port), 2 (game layer) and 3 (SwiftUI screens) done 2026-12-06 — see §3 · Owner: Oz · Written: 2026-12-06
 
 This records the decisions made while planning the iOS port, with the reasoning
 behind each, so a fresh session (local or cloud) can pick up the work without
@@ -67,6 +67,9 @@ Housekeeping when `ios/` is created:
 - Share text and stats ported from `lib/share.ts` and `lib/stats.ts`.
 
 ### Phase 3: SwiftUI screens (Mac)
+
+**Done 2026-12-06.** `ios/Silbak.xcodeproj` + `ios/Silbak/`: every web screen ported, the portrait redrawn in a `Canvas` from the TS geometry, a debug Apes tab, tokens as `Theme.swift`, IBM Plex bundled. Drag and tap-to-swap both verified in the Simulator, as are submit, auto-marks on a 0, the ledger, persistence across relaunch, the loss card with stats, and archive play. `ShareLink` landed here rather than in phase 4. Details and the two places iOS is stricter than web about banana are in `ios/CLAUDE.md`, "The app".
+
 - Ladder and rungs, field notes, deduction ledger (`DeductionGrid`), attempts history, result card, archive, about.
 - Ape portraits: redraw `ApeGlyph.tsx` as SwiftUI `Shape`/`Canvas` using the same 100×100 geometry and the five-token fur/skin/silver palette (DESIGN.md §6, Portraits).
 - A debug-only screen replacing `/dev/apes` that renders every valid trait combination. It is the portraits' only test, as on web.
@@ -74,7 +77,7 @@ Housekeeping when `ios/` is created:
 
 ### Phase 4: iOS polish
 - Haptics on submit and on the count reveal. Swap animation. Honor Reduce Motion.
-- Native share sheet (`ShareLink`).
+- ~~Native share sheet (`ShareLink`).~~ Done in phase 3.
 - Local daily-puzzle notification at a player-chosen time. A local notification needs no paid account.
 - App icon taken from `apps/web/public/favicon.svg` (the portrait cropped to its `--rock` disc).
 
