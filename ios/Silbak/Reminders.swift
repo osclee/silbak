@@ -54,14 +54,16 @@ enum Reminders {
             content.title = ReminderSchedule.title(slot)
             content.body = ReminderSchedule.body
             content.sound = .default
+            // A tap opens today's board, not the clearing (W15).
+            content.userInfo = [NotificationRouter.routeKey: "today"]
             let trigger = UNCalendarNotificationTrigger(dateMatching: slot.fireDate, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: slot.identifier, content: content, trigger: trigger))
         }
     }
 }
 
-/// The reminder setting on the Stats tab: a toggle and, when on, a time.
-/// It sits inside the tab's own panel, so it draws no panel of its own.
+/// The reminder setting in the gear sheet: a toggle and, when on, a time.
+/// It sits inside the sheet's own panel, so it draws no panel of its own.
 struct ReminderSettingsView: View {
     @Environment(AppState.self) private var app
     @AppStorage(Reminders.enabledKey) private var enabled = false

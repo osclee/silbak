@@ -2,84 +2,43 @@ import SwiftUI
 import SilbakEngine
 import SilbakGame
 
-/// The Stats tab: the player's daily record, the guess distribution, the
-/// reminder setting, and the way back into How to play. Archive play never
-/// counts here (plan D13).
+/// The tally tree's screen: the player's daily record and the guess
+/// distribution. Archive play never counts here (plan D13). The coin count
+/// is the clearing's top bar now, and the reminder and How to play are
+/// behind its gear (WORLD-PLAN §8 #5).
 struct StatsView: View {
     @Environment(AppState.self) private var app
-    @State private var showHelp = false
 
     var body: some View {
         let stats = app.stats
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.space5) {
-                    HStack(spacing: Theme.space2) {
-                        tile("\(stats.played)", "played")
-                        tile("\(stats.winPercent)%", "won")
-                        tile("\(stats.streak)", "streak")
-                        tile("\(stats.bestStreak)", "best")
-                    }
-
-                    section("Guesses") {
-                        Distribution(stats: stats, today: todayResult)
-                        HStack {
-                            Text("vs par this \(stats.monthLabel)").monoLabel(Theme.mist, size: 11)
-                            Spacer()
-                            Text(formatVsPar(stats.vsParMonth))
-                                .font(.silbak(.display, 18, relativeTo: .headline))
-                                .foregroundStyle(Theme.paper)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-
-                    // Until the clearing's coin count replaces it (WORLD-PLAN phase 3).
-                    section("Coins") {
-                        HStack {
-                            Text("In your purse").monoLabel(Theme.mist, size: 11)
-                            Spacer()
-                            Text("\(app.balance)")
-                                .font(.silbak(.display, 18, relativeTo: .headline))
-                                .foregroundStyle(Theme.paper)
-                        }
-                        .accessibilityElement(children: .combine)
-                        Text("Every daily you finish pays, and solving pays more. Each archive solve pays once.")
-                            .font(.silbak(.body, 14))
-                            .foregroundStyle(Theme.mist)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    section("Reminder") {
-                        ReminderSettingsView()
-                    }
-
-                    section("About") {
-                        Button { showHelp = true } label: {
-                            HStack {
-                                Label("How to play", systemImage: "questionmark.circle")
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                            }
-                            .font(.silbak(.bodyMedium, 16))
-                            .foregroundStyle(Theme.paper)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        Text("Each weekday has a par — the guesses a careful player needs. Results share as rows of 🍌 and 🪨: no names, nothing that spoils the day.")
-                            .font(.silbak(.body, 14))
-                            .foregroundStyle(Theme.mist)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.space5) {
+                HStack(spacing: Theme.space2) {
+                    tile("\(stats.played)", "played")
+                    tile("\(stats.winPercent)%", "won")
+                    tile("\(stats.streak)", "streak")
+                    tile("\(stats.bestStreak)", "best")
                 }
-                .padding(Theme.space4)
+
+                section("Guesses") {
+                    Distribution(stats: stats, today: todayResult)
+                    HStack {
+                        Text("vs par this \(stats.monthLabel)").monoLabel(Theme.mist, size: 11)
+                        Spacer()
+                        Text(formatVsPar(stats.vsParMonth))
+                            .font(.silbak(.display, 18, relativeTo: .headline))
+                            .foregroundStyle(Theme.paper)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+
             }
-            .scrollIndicators(.hidden)
-            .background(Theme.paper)
-            .navigationTitle("Stats")
-            .toolbarBackground(Theme.paper, for: .navigationBar)
-            .sheet(isPresented: $showHelp) { HowToPlayView() }
+            .padding(Theme.space4)
         }
+        .scrollIndicators(.hidden)
+        .background(Theme.paper)
+        .navigationTitle("Stats")
+        .toolbarBackground(Theme.paper, for: .navigationBar)
     }
 
     /// Today's daily, once it's over: highlighted in the distribution.

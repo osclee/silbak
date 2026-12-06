@@ -1,0 +1,95 @@
+import SwiftUI
+import SpriteKit
+import os
+
+/// The clearing's textures (WORLD-PLAN W12): every prop, ground tile and
+/// contact shadow drawn once into a bitmap through `ImageRenderer`, as
+/// `FigureAtlas` does for the apes, and handed to SpriteKit. Nothing in the
+/// scene is a live shape node.
+@MainActor
+final class WorldAtlas {
+    static let shared = WorldAtlas()
+    static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
+
+    private var props: [PropKey: SKTexture] = [:]
+    private var shadows: [ShadowKey: SKTexture] = [:]
+
+    private struct PropKey: Hashable { let prop: Prop; let size: CGFloat; let scale: CGFloat }
+    private struct ShadowKey: Hashable { let key: FigureKey; let scale: CGFloat }
+
+    /// A prop drawn at `size` × its natural size.
+    func texture(_ prop: Prop, size: CGFloat = 1, scale: CGFloat) -> SKTexture {
+        let key = PropKey(prop: prop, size: size, scale: scale)
+        if let hit = props[key] { return hit }
+        let box = CGSize(width: prop.size.width * size, height: prop.size.height * size)
+        let texture = bake(box, scale: scale) { ctx in
+            ctx.scaleBy(x: size, y: size)
+            prop.draw(&ctx)
+        }
+        props[key] = texture
+        return texture
+    }
+
+    /// The ground, in horizontal tiles about half a screen tall, bottom
+    /// first. No outlines and no fine detail, so 2× is enough on any screen
+    /// and keeps the 1.5-screen ground under ~13 MB.
+    func ground(_ layout: ClearingLayout, scale: CGFloat) -> [(rect: CGRect, texture: SKTexture)] {
+        let clock = ContinuousClock()
+        var tiles: [(CGRect, SKTexture)] = []
+        let elapsed = clock.measure {
+            let count = 3
+            let h = (layout.world.height / CGFloat(count)).rounded(.up)
+            for i in 0..<count {
+                let rect = CGRect(x: 0, y: CGFloat(i) * h, width: layout.world.width, height: min(h, layout.world.height - CGFloat(i) * h))
+                let texture = bake(rect.size, scale: min(scale, 2)) { ctx in
+                    GroundPainter(layout: layout, tile: rect).draw(&ctx)
+                }
+                tiles.append((rect, texture))
+            }
+        }
+        Self.log.debug("Baked the ground in \(String(describing: elapsed), privacy: .public)")
+        return tiles
+    }
+
+    /// A prop's flat contact shadow: an unblurred ellipse of `furDeep` at 25%.
+    func shadow(size: CGSize, scale: CGFloat) -> SKTexture {
+        bake(size, scale: scale) { ctx in
+            ctx.fill(Path(ellipseIn: CGRect(origin: .zero, size: size)), with: .color(Theme.furDeep.opacity(0.25)))
+        }
+    }
+
+    /// The ring on the ground that marks your ape among the troop: flat,
+    /// unblurred, in `paper`.
+    func marker(size: CGSize, scale: CGFloat) -> SKTexture {
+        bake(size, scale: scale) { ctx in
+            let r = CGRect(origin: .zero, size: size).insetBy(dx: 1.5, dy: 1.5)
+            ctx.stroke(Path(ellipseIn: r), with: .color(Theme.paper.opacity(0.85)), lineWidth: 2.2)
+        }
+    }
+
+    /// A figure's contact shadow (`FigureShadow`), in the same 48pt box as
+    /// its frames, so it sits under the feet with the same anchor.
+    func figureShadow(_ key: FigureKey, scale: CGFloat) -> SKTexture {
+        let k = ShadowKey(key: key, scale: scale)
+        if let hit = shadows[k] { return hit }
+        let renderer = ImageRenderer(content: FigureShadow(key: key))
+        renderer.scale = scale
+        renderer.isOpaque = false
+        let texture = renderer.cgImage.map { SKTexture(cgImage: $0) } ?? SKTexture()
+        shadows[k] = texture
+        return texture
+    }
+
+    private func bake(_ size: CGSize, scale: CGFloat, _ draw: @escaping (inout GraphicsContext) -> Void) -> SKTexture {
+        let view = Canvas { ctx, _ in
+            var ctx = ctx
+            draw(&ctx)
+        }
+        .frame(width: size.width, height: size.height)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = scale
+        renderer.isOpaque = false
+        guard let image = renderer.cgImage else { return SKTexture() }
+        return SKTexture(cgImage: image)
+    }
+}

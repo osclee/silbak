@@ -1,21 +1,27 @@
 import SwiftUI
+import UserNotifications
 import SilbakGame
 
 @main
 struct SilbakApp: App {
     @State private var app: AppState
+    @State private var navigator = Navigator()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         Fonts.register()
         GameTips.configure()
         _app = State(initialValue: AppState(store: Self.store()))
+        // Before launch finishes, so a reminder tap that launches the app
+        // still reaches the router.
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(app)
+                .environment(navigator)
                 .task { app.observeDayChanges() }
                 // Replaces the web's visibilitychange/focus listeners: coming
                 // back to the app after midnight moves to the new daily.
@@ -44,55 +50,86 @@ struct SilbakApp: App {
     }
 }
 
+/// The app's one navigation stack, rooted at the clearing (WORLD-PLAN W12,
+/// W14): its places push their screens full screen with a "Clearing" back
+/// button. Launch rules (W15): the clearing by default; today's board for a
+/// new player and from a reminder tap.
 struct RootView: View {
-    enum Tab: String, Hashable { case today, archive, stats, apes, figures }
-    @State private var tab = Self.initialTab()
     @Environment(AppState.self) private var app
+    @Environment(Navigator.self) private var navigator
     @Environment(\.displayScale) private var displayScale
-
-    /// Debug builds launched with `-SilbakTab <name>` open on that tab, so a
-    /// Simulator run can land straight on the Apes or Figures sheet.
-    private static func initialTab() -> Tab {
-        #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-SilbakTab"), i + 1 < args.count, let tab = Tab(rawValue: args[i + 1]) {
-            return tab
-        }
-        #endif
-        return .today
-    }
+    @State private var launched = false
 
     var body: some View {
-        TabView(selection: $tab) {
-            TodayView()
-                .tabItem { Label("Today", systemImage: "sun.max") }
-                .tag(Tab.today)
-            ArchiveView()
-                .tabItem { Label("Archive", systemImage: "books.vertical") }
-                .tag(Tab.archive)
-            StatsView()
-                .tabItem { Label("Stats", systemImage: "chart.bar") }
-                .tag(Tab.stats)
-            #if DEBUG
-            // The portraits' only test, as /dev/apes is on web.
-            DevApesView()
-                .tabItem { Label("Apes", systemImage: "square.grid.3x3") }
-                .tag(Tab.apes)
-            // The world figure's only test (WORLD-PLAN §6).
-            DevFiguresView()
-                .tabItem { Label("Figures", systemImage: "figure.walk") }
-                .tag(Tab.figures)
-            #endif
+        @Bindable var navigator = navigator
+        NavigationStack(path: $navigator.path) {
+            ClearingView()
+                .navigationTitle("Clearing")
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: Route.self) { route in
+                    destination(route)
+                        .onAppear { navigator.screenAppeared(route) }
+                }
         }
-        // Forest, never banana: the tab bar's selection is not "correct".
         .tint(Theme.forest)
-        .environment(\.openStats) { tab = .stats }
-        // Draw today's troop into textures once the first frame is up
-        // (WORLD-PLAN W12), and again when the day rolls over.
+        .onAppear(perform: launch)
+        // Draw today's troop (seated too) and your ape into textures once
+        // the first frame is up (WORLD-PLAN W12), and again when the day
+        // rolls over.
         .task(id: app.daily.dateKey) {
             await Task.yield()
             FigureAtlas.shared.prewarm(app.daily.puzzle.troop, scale: displayScale)
         }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: Route) -> some View {
+        switch route {
+        case .today: TodayView()
+        case .archive: ArchiveView().clearingBackButton()
+        case .archivePuzzle(let n):
+            if let game = app.archiveGame(n) { ArchivePuzzleView(game: game) }
+        case .stats: StatsView().clearingBackButton()
+        #if DEBUG
+        case .apes: DevApesView().clearingBackButton()
+        case .figures: DevFiguresView().clearingBackButton()
+        #else
+        case .apes, .figures: EmptyView()
+        #endif
+        }
+    }
+
+    private func launch() {
+        guard !launched else { return }
+        launched = true
+        if let route = Self.debugRoute() {
+            if let route { navigator.path = [route] }
+        } else if app.player.isNewPlayer {
+            navigator.firstVisit = true
+            navigator.path = [.today]
+        }
+        // After the launch rule, so a reminder tap that launched the app wins.
+        NotificationRouter.shared.attach(navigator)
+    }
+
+    /// Debug builds launched with `-SilbakOpen <clearing|today|archive|stats|apes|figures>`
+    /// open there, whatever the launch rules say. nil: no override; .some(nil): the clearing.
+    private static func debugRoute() -> Route?? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-SilbakOpen"), i + 1 < args.count else { return nil }
+        switch args[i + 1] {
+        case "clearing": return .some(nil)
+        case "today": return .today
+        case "archive": return .archive
+        case "stats": return .stats
+        case "apes": return .apes
+        case "figures": return .figures
+        default: return nil
+        }
+        #else
+        return nil
+        #endif
     }
 }
 
@@ -100,11 +137,12 @@ struct RootView: View {
 /// gives the board a new identity and a fresh scroll position.
 struct TodayView: View {
     @Environment(AppState.self) private var app
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        NavigationStack {
-            BoardView(game: app.daily, stats: app.stats)
-                .id(app.daily.dateKey)
-        }
+        BoardView(game: app.daily, stats: app.stats)
+            .id(app.daily.dateKey)
+            // A new player meets the clearing from the result sheet (W15).
+            .clearingBackButton(hidden: navigator.firstVisit && !app.daily.isOver)
     }
 }

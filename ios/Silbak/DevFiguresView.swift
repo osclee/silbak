@@ -32,10 +32,10 @@ struct DevFiguresView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.space4) {
-                    Text("Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped.")
+                    Text("Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped; last is seated, front only.")
                         .font(.silbak(.body, 15))
                         .foregroundStyle(Theme.moss)
                     controls
@@ -105,7 +105,7 @@ struct DevFiguresView: View {
     }
 
     /// The portrait, then side, front, back and right, walking or idling in
-    /// step with every other cell.
+    /// step with every other cell, then seated (always breathing).
     private func animated(_ cell: DevApeCell) -> some View {
         TimelineView(.periodic(from: .distantPast, by: 1 / FigureMetrics.walkFPS)) { context in
             let pose = pose(at: context.date)
@@ -115,11 +115,13 @@ struct DevFiguresView: View {
                 tile(key(cell, .front, pose), size: size)
                 tile(key(cell, .back, pose), size: size)
                 tile(key(cell, .side, pose), size: size, mirrored: true)
+                tile(key(cell, .front, sitPose(at: context.date)), size: size)
             }
         }
     }
 
-    /// Every frame of every view, still: idle 0–1 then walk 0–3, one row a view.
+    /// Every frame of every view, still: idle 0–1 then walk 0–3, one row a
+    /// view, then the two seated frames.
     private func filmstrip(_ cell: DevApeCell) -> some View {
         VStack(alignment: .leading, spacing: Theme.space1) {
             portrait(cell)
@@ -129,6 +131,11 @@ struct DevFiguresView: View {
                         ForEach(FigurePose.all, id: \.self) { pose in
                             tile(key(cell, view, pose), size: FigureMetrics.size)
                         }
+                    }
+                }
+                HStack(spacing: 2) {
+                    ForEach(FigurePose.sitFrames, id: \.self) { pose in
+                        tile(key(cell, .front, pose), size: FigureMetrics.size)
                     }
                 }
             }
@@ -150,6 +157,11 @@ struct DevFiguresView: View {
         if paused { return walking ? .walk(stepFrame % 4) : .idle(stepFrame % 2) }
         let t = date.timeIntervalSinceReferenceDate
         return walking ? .walk(Int(t * FigureMetrics.walkFPS) % 4) : .idle(Int(t * FigureMetrics.idleFPS) % 2)
+    }
+
+    private func sitPose(at date: Date) -> FigurePose {
+        if paused { return .sit(stepFrame % 2) }
+        return .sit(Int(date.timeIntervalSinceReferenceDate * FigureMetrics.idleFPS) % 2)
     }
 
     /// One baked frame on grass, over its contact shadow.

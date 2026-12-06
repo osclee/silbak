@@ -2,7 +2,18 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.17 · Owner: Oz · Last updated: 2026-12-06
+Status: draft v0.18 · Owner: Oz · Last updated: 2026-12-06
+
+> **v0.18 changelog:** on iOS the clearing replaces the tab bar (`WORLD-PLAN.md` phase 3).
+>
+> - **The places.** The app opens in a SpriteKit clearing with your ape beside today's troop. The troop opens the board, the research tent opens Archive and the tally tree opens Stats, each pushed full-screen with a "Clearing" back button.
+> - **Launch.** A first launch and a reminder tap open the board directly.
+> - **Your ape.** You pick its build once. Its age, silver and scar follow your lifetime record and never go back.
+> - **Chrome.** A thin top bar holds the coin count and a gear (the reminder and How to play).
+> - **Accessibility.** VoiceOver and Switch Control get plain place buttons.
+> - **The art.** The world gained its objects, a seated pose and the coin glyph.
+>
+> See §6, "The clearing's objects", and §7, "iOS".
 
 > **v0.17 changelog:** the clearing's ape figure exists (iOS, `WORLD-PLAN.md` phase 2): a full-body gorilla in front, back and side views, idle and walk poses, drawn from the same four traits and by the same rules as the rung portrait, and baked to textures at launch. It walks at 48pt. Four world tokens joined §6 (`--grass`, `--foliage`, `--path`, `--water`, iOS only), and the `--fur*` palette now belongs to the portrait and the figure both. See §6, "The clearing's figures".
 >
@@ -432,9 +443,28 @@ The iOS clearing (`docs/WORLD-PLAN.md`) needs apes that walk, seen from above in
 
 **Textures.** `FigureAtlas` draws each figure, view and frame once into a bitmap at the screen's scale and caches it (W12). At launch it renders today's troop, 108 frames in about 15ms on the Simulator. The right-facing side is flipped, not stored.
 
-**The debug Figures tab** (`DevFiguresView`) shows all 78 trait combinations × 3 views × 6 frames from the atlas, beside each ape's portrait, animated or as a filmstrip, at 48pt or 3×. It is the figure's only test, so look at the whole matrix after any change to `Figure/`, and at the Apes tab too if a shared tell moved.
+**The debug Figures sheet** (`DevFiguresView`, behind the gear in debug builds) shows all 78 trait combinations × 3 views × 6 frames from the atlas, beside each ape's portrait, animated or as a filmstrip, at 48pt or 3×. It is the figure's only test, so look at the whole matrix after any change to `Figure/`, and at the Apes sheet too if a shared tell moved.
 
 Other primates and every object in the clearing (trees, the hut, furniture) will be drawn the same way, at the same camera angle. The clearing is vector by decision, not pixel art. The web's canopy scene (below) was pixel art behind a vector board, and that split is not repeated: the world and the board share one style. `--banana` keeps its reservation in the world too. A banana drawn as fruit takes its own colour, never the token, and the figure uses no banana at all.
+
+### The clearing's objects (v0.18)
+
+Everything standing in the clearing is drawn like the figure (`ios/Silbak/World/WorldPainter.swift`). Each piece has the `--fur-deep` underlay outline and one base fill per part. Flat shade and highlight masses are clipped inside each part, lit from the upper left, and nothing is blurred. Each object is baked to a texture at launch (`WorldAtlas`). They are seen from the same three-quarter angle as the apes:
+
+- **Trees:** broadleaf, in three variants, with a `--foliage` canopy, leaf clusters and short seam arcs. The trunks are `--rock` and `--moss`. The trees around the edge are cropped by the screen.
+- **The research tent:** a `--paper`/`--mist` canvas with guy ropes, and a crate of notebooks.
+- **The tally tree:** a broad tree with a bare blaze on its trunk. Your daily solves are carved into the blaze as gates of five, showing up to 50. The trunk stands taller at each best-streak step (3, 7, 14, 30, 60, 100). The tree says something before you open it.
+- **The hut:** plank walls, thatch and a closed door.
+- **The trader's stall:** shuttered, under an awning.
+- **The fallen log:** the troop sits on it once the daily is over.
+
+**The ground** has no outlines (WORLD-PLAN §5.4): flat `--grass` with darker tufts, a soft-edged `--path`, and the pond in `--water` with a darker bank, ripple lines and lily pads. It is baked in three horizontal tiles at 2× at most. Contact shadows are their own sprites, in `--fur-deep` at 25%.
+
+**The seated pose** (`FigurePose.sit`, two breathing frames, front view only) is how the troop shows a finished daily. The six sit facing the camera on the log in their true order, silverback on the left. No banana marks the order: being seated in order is the signal. The seated figure carries the front view's tells: scale, crest, temple greying, the silver band and the right-cheek scar.
+
+**Your ape** is marked among the troop by a flat `--paper` ring on the ground under it.
+
+**The coin glyph:** a `--rock` disc with an inner `--moss` ring and a `--fur-deep` edge. Coins are never banana, because a coin isn't "correct".
 
 ### The mark: favicon and app icon
 
@@ -602,23 +632,35 @@ Each attempts row shows the full submitted arrangement and its count: one cell p
 
 Result state replaces the submit block with headline, the par line ("Two over par · par 3", or 🥇 for a clean read), the banana/rock grid, a stats strip (played, win %, streak, best, vs par this month — daily only), and the copy button. The archive (`/archive/:number`) reuses the identical board with a date header, no streak effect, and no stats.
 
-### iOS (v0.15)
+### iOS (v0.15; the clearing, v0.18)
 
 The app doesn't port the page above; it keeps the same pieces and arranges them for a phone game:
 
 - **One screen.** On an iPhone 18 Pro a fresh board shows the field notes, all six rungs and Submit without scrolling. The wordmark and "Troop #82 · Sun 6 Dec" sit in the navigation bar, with a ? button. There's no rules paragraph and no eyebrow. The field notes have no nameplate, since they open the board. Each rung's number rides on its portrait's corner. Only rungs 1 and 6 carry a word ("silverback", "omega"), set on the name's line so the traits keep a full line.
-- **The action bar** is pinned above the tab bar. While playing it shows the last guess's count, big (banana when it's above 0, mist when it's 0 or the board has changed since). It counts up one tap at a time with a bump on each, over a pip per guess (banana when that guess scored, mist on a 0), par, and Submit. When the game ends it becomes "Solved 3/6 · par 3", a share button, and Results. Its type stops growing at xxxLarge, because it is pinned and would otherwise cover the ladder.
+- **The action bar** is pinned at the bottom of the screen. While playing it shows the last guess's count, big (banana when it's above 0, mist when it's 0 or the board has changed since). It counts up one tap at a time with a bump on each, over a pip per guess (banana when that guess scored, mist on a 0), par, and Submit. When the game ends it becomes "Solved 3/6 · par 3", a share button, and Results. Its type stops growing at xxxLarge, because it is pinned and would otherwise cover the ladder.
 - **The notebook.** The guesses and the ledger share one panel under the ladder, as two tabs. The ledger shows first, until the first guess has counted out. Neither carries a legend: what ✗/✓ mean is a tip and a How to play card.
-- **Endings.** On a solve, the rung badges light banana from top to bottom, since every rung is correct, which is the token's one meaning. On a loss, the ladder trades itself into the true order one swap at a time, with the player's own swap flight, instead of listing the order as text. Then a result sheet opens with the headline, par line, grid, and the coins the game paid line by line (never in banana; `docs/WORLD-PLAN.md` §3.1). Then come the streak and win %, Share, and for the daily a countdown to local midnight. The full stats live on the Stats tab. Reduce Motion skips straight to the end state.
+- **Endings.** On a solve, the rung badges light banana from top to bottom, since every rung is correct, which is the token's one meaning. On a loss, the ladder trades itself into the true order one swap at a time, with the player's own swap flight, instead of listing the order as text. Then a result sheet opens with the headline, par line, grid, and the coins the game paid line by line (never in banana; `docs/WORLD-PLAN.md` §3.1). Then come the streak and win %, Share, and for the daily a countdown to local midnight. The daily's sheet ends with "Back to the clearing" and a link to the full stats at the tally tree. Reduce Motion skips straight to the end state.
 - **Teaching.** Four TipKit popovers, each shown once and each waiting on the step before it: swap, then submit, then what the count means, then the ledger (on the second guess). The ? sheet is four cards, each a picture and at most two lines: the ladder, the count, field notes (with a phrasebook of every clue form), and the traits from low rank to high.
-- **Tabs.** Today, Archive (grouped by month, with each row reading "#81 · Sat 5 Dec"), and Stats (tiles, guess distribution with today's result highlighted, vs par this month, the reminder, How to play).
+- **The clearing** (v0.18, `docs/WORLD-PLAN.md` phase 3, W1, W14, W15) replaces the tab bar. It is a SpriteKit scene about one and a half screens tall, seen from above in three-quarter top-down.
+  - **What's in it.** Your ape stands beside **today's troop**. The **research tent** is on the left and the **tally tree** on the right. **Your hut** sits at the top of the path and the pond below. The trader's stall and the trail into the trees are up a scroll.
+  - **Getting around.** The camera follows your ape vertically and never scrolls sideways. Tapping open ground walks your ape there, and dragging steers it. Lower on screen draws in front.
+  - **Today's troop.** Before you play, the troop mills about the gathering spot. Once the daily is over, the six sit on a fallen log in their true order until midnight.
+- **The places.** Tapping one walks your ape toward it. The place opens on arrival or after 0.6s, whichever is sooner, and under Reduce Motion it opens at once.
+  - The troop opens the board.
+  - The tent opens Archive, grouped by month, each row reading "#81 · Sat 5 Dec".
+  - The tally tree opens Stats: tiles, the guess distribution with today's result highlighted, and vs par this month.
+  - Each screen is pushed full-screen with a "Clearing" back button, and the edge swipe works too. Back in the clearing, your ape stands at the place it went to.
+  - The hut and the stall are drawn but closed until the next phase. Tapping one shows a short note.
+- **Launch.** The app opens in the clearing. A first launch opens straight onto the board, with no way back until the daily ends, so the first minute is still the puzzle and its four tips. The clearing is introduced from the first result sheet, where you pick your ape's build. Reminder taps open the board too.
+- **Your ape** (`WORLD-PLAN.md` §5.3). You choose its build. Its age follows the dailies you've played, its silver your solves at or under par, and a sixth-guess solve leaves a scar. Nothing you lose takes any of that away.
+- **The top bar** is the clearing's only chrome, a thin `--paper` relief bar. It holds the coin count (tap it for how coins are earned) and a gear. The gear opens a sheet with the reminder and How to play.
+- **Accessibility.** The scene is hidden from VoiceOver. While VoiceOver or Switch Control runs, a column of plain buttons stands in for it, in this order:
+  - **Today's troop**, whose value says whether today is playing or over, and once it's over, the seated order by name.
+  - Research tent.
+  - Tally tree.
+  - Your hut and Trader, both disabled.
 
-**Planned: the clearing replaces the tabs** (`docs/WORLD-PLAN.md` phase 3, W1, W14, W15). Until it lands, the tabs above are current. Afterwards:
-
-- The app opens in the clearing, with the player's ape beside **today's troop**. Tapping the troop opens the board described above. Archive is the **research tent** and Stats is the **tally tree**, and each opens the same screen the tab did, pushed over the clearing with a "Clearing" back button.
-- With no tab bar, the board's action bar sits at the bottom of the screen. The one-screen fit, the action bar's contents, the notebook, the endings and the tips are otherwise unchanged.
-- A first launch opens straight onto the board, so the first minute is still the puzzle and its four tips. The clearing is introduced from the first result sheet. Notification taps open the board too.
-- Navigating through the clearing must never cost more than a moment. A tapped place opens within 0.6s, and every place is also a plain button for VoiceOver and Switch Control.
+  The buttons open at once. Reduce Motion also stills the idle animation and the milling. The scene pauses whenever a screen covers it or the app is in the background.
 
 ---
 

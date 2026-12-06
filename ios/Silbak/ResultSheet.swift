@@ -6,14 +6,15 @@ import SilbakGame
 /// headline, par line, the banana/rock grid, the streak, sharing, and — for
 /// the daily — how long until the next troop. On a loss the ladder behind it
 /// has already traded itself into the true order, so there's no list here.
-/// The full stats live on the Stats tab.
+/// The full stats live on the tally tree's screen. The daily's sheet is
+/// also how a new player first reaches the clearing (W15).
 struct ResultSheet: View {
     let game: GameModel
     /// The player's daily record; nil for archive play, which has none.
     var stats: Stats?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var app
-    @Environment(\.openStats) private var openStats
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         let solved = game.status == .won
@@ -76,9 +77,27 @@ struct ResultSheet: View {
                     }
                     .accessibilityElement(children: .combine)
 
+                    Button {
+                        dismiss()
+                        navigator.backToClearing()
+                    } label: {
+                        Text("Back to the clearing")
+                            .font(.silbak(.display, 17, relativeTo: .headline))
+                            .tracking(0.5)
+                            .textCase(.uppercase)
+                            .foregroundStyle(Theme.paper)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .padding(.vertical, Theme.space1)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    // Not banana: Share is the sheet's one primary action.
+                    .relief(Theme.bark, edge: Theme.reliefEdgeBark)
+                    .padding(.horizontal, Theme.space5)
+
                     Button("See all stats") {
                         dismiss()
-                        openStats()
+                        navigator.open(.stats)
                     }
                     .font(.silbak(.bodyMedium, 15))
                     .foregroundStyle(Theme.paper)
@@ -164,9 +183,4 @@ private struct CoinAwardView: View {
         }
         .frame(maxWidth: 260)
     }
-}
-
-extension EnvironmentValues {
-    /// Switches the root tab bar to Stats.
-    @Entry var openStats: () -> Void = {}
 }

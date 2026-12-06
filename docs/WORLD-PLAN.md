@@ -1,6 +1,6 @@
 # Silbak's Clearing — Plan
 
-Status: phases 0 (decisions), 1 (coins) and 2 (the figure) done 2026-12-06 · Owner: Oz · Written: 2026-12-06
+Status: phases 0 (decisions), 1 (coins), 2 (the figure) and 3 (the clearing) done 2026-12-06 · Owner: Oz · Written: 2026-12-06
 
 This plan covers the home base around the daily puzzle: a small clearing, seen from
 above in a three-quarter top-down view on an upright iPhone, where the player's ape
@@ -45,7 +45,7 @@ ios/SilbakGame     + CoinLedger, EarnRules, Inventory, HutLayout, Challenge, For
 ios/Silbak         + Figure/   ApeFigure and friends: trait-driven vector drawings, three views,
                                walk poses, texture baking (§6)
                    + World/    ClearingScene, HutScene (SpriteKit), the places, camera, input
-                   + a debug Figures tab (every species × trait combination × view × pose)
+                   + a debug Figures sheet (every species × trait combination × view × pose)
                    − the tab bar (phase 3); Today/Archive/Stats become screens pushed from places
 docs/              this file; DESIGN.md §6 and §7 updated as each phase lands
 ```
@@ -159,15 +159,15 @@ single place.
 |---|---|---|
 | **Today's troop** | Today's board | The six apes of today's puzzle, drawn from their traits with the world figure (W10). Before you play, they mill about the gathering spot. Once the daily is over they sit in their true order, silverback first, until midnight. This is the old Today tab. |
 | **The research tent** | Archive | A field-station tent with a crate of old notebooks, matching DESIGN.md §6's field-station framing. This is the old Archive tab. |
-| **The tally tree** | Stats | A trunk carved with tally marks. The number of marks grows with your daily solves and its height with your best streak, so it says something before you open it. It holds the stats, the guess distribution, the reminder setting and How to play. This is the old Stats tab. |
+| **The tally tree** | Stats | A trunk carved with tally marks. The number of marks grows with your daily solves and its height with your best streak, so it says something before you open it. It holds the stats and the guess distribution; the reminder and How to play moved behind the gear (§8 #5). This is the old Stats tab. |
 | **Your hut** | The hut scene | Decorating (§5.5). |
 | **The trader** | The shop sheet | A primate behind a stall (a mandrill?), not a counter. |
 | **The foraging trail** | Forage | §4. |
 | **Visiting primates** | A challenge sheet | §5.6. |
 
 - **Tap a place:** your ape walks toward it, and the place opens when the ape arrives
-  or after 0.6s, whichever is sooner (W14). Coming back, your ape stands where you
-  left it.
+  or after 0.6s, whichever is sooner (W14). Coming back, your ape stands at the place
+  it went to.
 - **Tap open ground:** your ape walks there. Holding and dragging steers it.
 - **Accessibility:** the scene is hidden from VoiceOver, and an overlay of plain
   buttons in the order the table lists stands in for it. Reduce Motion opens places
@@ -185,13 +185,21 @@ Built from the same four traits as the troop, so the theme still carries meaning
 - **Build:** the player picks this the first time they enter the clearing, and can
   change it later at the hut's mirror. It's the only trait that's chosen.
 - **Age:** goes up with the total number of daily puzzles played, and never goes
-  down. Draft thresholds: juvenile at 0, subadult at 30, prime at 100, elder at 365.
-- **Silvering:** goes up with solves at or under par, within the age's silver cap
-  (`SILVER_CAP` in the engine).
+  down: juvenile at 0, subadult at 14, prime at 60, elder at 200 (§8 #2).
+- **Silvering:** goes up with daily solves at or under par: flecked at 3, part-silver
+  at 12, full at 40, within the age's silver cap (`Age.silverCap` in the engine), so
+  it rises again as the ape ages.
 - **Scar:** earned once, from finishing a sixth-guess solve ("Last Banana").
 
 A broken streak takes nothing away. The ape is a record of time spent, not a
 punishment, which keeps W13.
+
+The counts behind it are persisted, not derived: `played` keeps only the last 60
+days, so `PersistedState` (v4) carries `lifetime` (`played`, `solved`,
+`atOrUnderPar`, `lastBanana`) and the chosen `build`. Each day's result is counted
+once, in the same write as `played` and the streak. Counters only grow, so the
+iCloud mirror (IOS-PLAN phase 5) merges them by taking the larger of each counter
+and OR-ing `lastBanana`; `build` takes the most recent choice.
 
 ### 5.4 Look
 
@@ -270,8 +278,8 @@ struct Challenge: Codable { let id: String; let giver: String; let text: String
 - **Objects** (trees, hut, stall, tent, tally tree, furniture) are drawings built the
   same way. They use the same outline rule and are drawn from the same
   three-quarter top-down angle.
-- **Checking.** A debug Figures tab renders every species × trait combination ×
-  view × frame, the same way the Apes tab checks the portraits. It's the art's only
+- **Checking.** A debug Figures sheet renders every species × trait combination ×
+  view × frame, the same way the Apes sheet checks the portraits. It's the art's only
   test, so look at the whole matrix after any change to the figure code, and
   re-check the portraits' `/dev/apes` matrix if a shared tell moves.
 
@@ -357,7 +365,56 @@ What the plan called for:
 
 ### Phase 3: The clearing becomes home
 
-This is the phase that changes the main game screen.
+**Done 2026-12-06.**
+
+- **`ios/Silbak/World/`:**
+  - `ClearingLayout` places everything in fractions of the launch view, so the
+    clearing fits every iPhone.
+  - `GroundPainter` draws the grass, path and pond, with no outlines.
+  - `WorldPainter` draws the trees, tent, tally tree, hut, stall and log in the
+    figure's rules.
+  - `WorldAtlas` bakes all of these to textures, the ground in three horizontal tiles.
+  - `ApeNode` is a figure sprite plus its own contact-shadow sprite.
+  - `ClearingScene` holds the camera, depth sort, input, milling and seating.
+  - `ClearingView` is the SwiftUI shell: top bar, place buttons, sheets.
+  - `Navigator` holds the route stack, the notification router and the "Clearing"
+    back button.
+  - `SettingsSheet` and `BuildPicker`.
+- **The seated pose.** `FigurePose.sit` has two breathing frames, front view only.
+  The solved troop sits on a fallen log in true order, silverback on the left.
+- **`SilbakGame`:**
+  - `PlayerApe` (§5.3) and its tests.
+  - `PersistedState` v4: `lifetime` and `build`, read leniently. A v3 record seeds
+    `lifetime` from `played`.
+- **Navigation.**
+  - A `NavigationStack` rooted at the clearing replaces the `TabView`.
+  - On iOS 26 the system back button collapses to a bare chevron, so pushed screens
+    draw their own "Clearing" button and keep the edge swipe.
+  - Reminders carry a `route` and open today's board when tapped.
+  - The result sheet gains "Back to the clearing".
+- **Your ape on a new player's first day.** A new player (no build, nothing
+  played) starts on the board with no back button until the daily ends. A returning
+  player with no build yet gets the clearing and the build picker.
+- **The top bar.** The coin count, with a popover giving the earning rules, and the
+  gear. The gear opens the reminder, How to play and, in debug builds, the Apes and
+  Figures sheets. Those replace the debug tabs, and `-SilbakTab` became
+  `-SilbakOpen`.
+- **Measured** in the Simulator (iPhone 18 Pro), from the start spot by the troop:
+  - The troop opens on arrival at ~0.27s.
+  - The tent and the tally tree open at the 0.6s cap.
+  - Each screen is visible 30–90ms after it opens, then the system's push slide
+    runs.
+- **The phase 2 soft spots, watched in motion.** Both were left as they are:
+  - The back view's arms read fine while walking, carried by the arm swing.
+    Standing, the back view is the least characterful view, a dark mound with a
+    crest.
+  - The passing frames are subtle, but the stride visibly changes.
+- **Not verified:** a notification tap on a cold launch. The Simulator
+  wouldn't deliver the banner tap while the app was closed. The tap with the app
+  open does route to the board, and a cold tap takes the same path: the delegate is
+  set in `App.init` and the route waits until the navigator attaches.
+
+What the plan called for:
 
 - `ClearingScene`: ground, path, trees, pond, vertical camera follow, depth sorting,
   tap-to-walk and drag-to-steer.
@@ -413,12 +470,13 @@ This is the phase that changes the main game screen.
 1. **Coin numbers and prices** in §3.1. The earn amounts were confirmed as drafted
    for phase 1 (2026-12-06). Prices are still first guesses. Revisit both after a
    month of real play.
-2. **The ages your ape reaches** (30 / 100 / 365 dailies played). Is a year to elder
-   right, or too slow?
+2. ~~**The ages your ape reaches.**~~ Resolved 2026-12-06: faster than drafted, as
+   §5.3 gives. Subadult at 14 dailies played, prime at 60 and elder at 200. Silver
+   comes at 3, 12 and 40 solves at or under par.
 3. ~~**Is a loss worth 5 coins?**~~ Resolved 2026-12-06: yes. Finishing a game you're
    losing is worth encouraging. A day abandoned unfinished still pays nothing.
-4. **Is 0.6s the right cap** for walking to a place (W14)? Measure it in the
-   Simulator in phase 3: long enough to feel like the ape went there, short enough
-   that the daily still feels one tap away.
-5. **Which settings live behind the gear** and which live at a place (the reminder
-   currently goes with the tally tree).
+4. ~~**Is 0.6s the right cap**~~ Resolved 2026-12-06: keep it. In the Simulator,
+   the troop opens on arrival at ~0.27s, and the tent and the tally tree hit the
+   cap. Each screen is up within 0.1s of opening.
+5. ~~**Which settings live behind the gear.**~~ Resolved 2026-12-06: the reminder
+   and How to play. The tally tree is your record only.

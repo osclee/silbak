@@ -20,6 +20,25 @@ public final class PlayerRecord {
     public var played: [Int: PlayedEntry] { state.played }
     public var coins: CoinLedger { state.coins }
     public var balance: Int { state.coins.balance }
+    public var lifetime: Lifetime { state.lifetime }
+    public var build: Build? { state.build }
+
+    /// Your ape, once its build is picked.
+    public var ape: PlayerApe? {
+        build.map { PlayerApe(build: $0, lifetime: state.lifetime) }
+    }
+
+    /// Someone who has never finished a daily nor met the clearing: the app
+    /// opens on the board for them (WORLD-PLAN W15).
+    public var isNewPlayer: Bool { state.build == nil && state.lifetime.played == 0 }
+
+    /// Picks (or, later, changes at the hut) your ape's build.
+    public func chooseBuild(_ build: Build) {
+        guard state.build != build else { return }
+        var next = state
+        next.build = build
+        commit(next)
+    }
 
     /// Settles a `current` left over from another day. Idempotent.
     func rollOver(to today: String) {

@@ -22,7 +22,7 @@ private enum Chunk {
 /// Whole-animal scale by age. The portrait's 0.9 for a juvenile reads on a
 /// rung, where each ape has its own disc; in the clearing a juvenile stands
 /// beside adults and needs to look clearly small.
-private func figureScale(_ a: Age) -> CGFloat {
+func figureScale(_ a: Age) -> CGFloat {
     switch a {
     case .juvenile: 0.72
     case .subadult: 0.86
@@ -129,6 +129,7 @@ struct FigurePainter {
         var ctx = root
         let s = figureScale(key.age)
         ctx.concatenate(scaled(about: FigureMetrics.anchor.x, FigureMetrics.anchor.y, s, s))
+        if key.pose.isSitting { return drawSit(&ctx) }
         switch key.view {
         case .side: drawSide(&ctx)
         case .front: drawFront(&ctx)
@@ -139,7 +140,7 @@ struct FigurePainter {
     /// The contact shadow's footprint, in the figure box.
     static func shadow(_ key: FigureKey) -> Path {
         let s = figureScale(key.age)
-        let rx: CGFloat = key.view == .side ? 40 : 27
+        let rx: CGFloat = key.pose.isSitting ? 34 : key.view == .side ? 40 : 27
         let w = rx * buildScale(key.build).sx
         return ellipse(50, 90, w, 4.8).applying(scaled(about: 50, 92, s, s))
     }
@@ -432,9 +433,14 @@ struct FigurePainter {
         shadeColumn(ctx, foreL, pad: .knuckles)
         shadeColumn(ctx, foreR, pad: .knuckles)
 
-        // Head: ears behind it, then its own edge where it stands in front of
-        // the back (the one buried contour the front view needs: without it
-        // the crest vanishes into the shoulders), then the face.
+        drawFrontHead(ctx, headT: headT, headShape: headShape, headScale: headScale)
+    }
+
+    /// The front-facing head: ears behind it, then its own edge where it
+    /// stands in front of the back (the one buried contour the front view
+    /// needs: without it the crest vanishes into the shoulders), then the
+    /// face. Shared by the front view and the seated pose.
+    private func drawFrontHead(_ ctx: GraphicsContext, headT: CGAffineTransform, headShape: Path, headScale: CGFloat) {
         var head = ctx
         head.concatenate(headT)
         for x: CGFloat in [37, 63] {
@@ -482,6 +488,104 @@ struct FigurePainter {
     private static let frontBrow = svgPath("M40 53.6 C43.5 51 47.5 51.5 50 53.2 C52.5 51.5 56.5 51 60 53.6")
     private static let frontMouth = svgPath("M45.5 67.2 C48.5 68.4 51.5 68.4 54.5 67.2")
     private static let frontScar = svgPath("M59 57.6 L56.4 64.6")
+
+    // MARK: Sitting
+
+    /// Seated facing the camera, as today's troop waits on its log once the
+    /// daily is over: haunches down and wide, the back upright so the head
+    /// rides on top of the shoulders instead of low in front, the arms hanging
+    /// to the ground at the sides on their knuckles, and the soles of the
+    /// folded legs showing in front. The head is the front view's, and every
+    /// front tell carries over; silver shows along the shoulders and, at full,
+    /// down the outer haunches, where the saddle reaches the thighs.
+    private func drawSit(_ root: inout GraphicsContext) {
+        var ctx = root
+        let torsoT = scaled(about: 50, 90, b.sx, b.sy * (1 + 0.025 * m.breathe))
+            .concatenating(translate(0, m.bob))
+        let headScale = a.head / 0.8 * Chunk.head / 1.2
+        // The front view's head, lifted onto the shoulders: chin over the chest.
+        let headT = scaled(about: 50, 66, headScale, headScale)
+            .concatenating(translate(0, -26 + (1 - b.sy) * 14 + m.bob - 0.8 * m.breathe))
+
+        let humpRy = 4.5 * b.hump
+        let hump = ellipse(50, 37, 15, humpRy)
+        let torso = Self.sitTorso.union(hump)
+        var headShape = ellipse(50, 56, 13, 12).union(ellipse(50, 64.5, 10.5, 6.5 * a.muzzle))
+        if let c = crestFacing(crest, cx: 50, base: 50, peakBase: 44.5) { headShape = headShape.union(c) }
+
+        // Arms hang just outside the haunches, so they move with the build.
+        let k = b.limb * Chunk.limb
+        // Each arm splays a little from the shoulder, so the pair stands as
+        // an A-frame around the body instead of two posts beside it.
+        func arm(_ cx: CGFloat, splay: CGFloat) -> Limb {
+            let w: (CGFloat, CGFloat, CGFloat) = (15 * k, 12 * k, 15.5 * k)
+            let path = column(cx, top: 44, bottom: 91, wTop: w.0, wMid: w.1, wFoot: w.2)
+            let t = rotated(about: cx, 44, splay).concatenating(translate(0, m.bob * 0.4))
+            return Limb(path: path, transform: t, cx: cx, top: 44, bottom: 91, width: w.0, lift: 0)
+        }
+        let armL = arm(50 - 27 * b.sx, splay: 0.08)
+        let armR = arm(50 + 27 * b.sx, splay: -0.08)
+        let feet = [ellipse(39, 87.5, 8.5 * k, 5.2), ellipse(61, 87.5, 8.5 * k, 5.2)]
+
+        let torsoPlaced = torso.applying(torsoT)
+        let parts = [torsoPlaced, armL.placed, armR.placed] + feet + [headShape.applying(headT)]
+        underlay(&ctx, parts)
+        for p in parts.dropLast() { ctx.fill(p, with: .color(Theme.fur)) }
+
+        do {
+            var t = ctx
+            t.concatenate(torsoT)
+            t.clip(to: torso)
+            // Lit left shoulder, shadowed right flank, the belly's shadow
+            // over the lap, and the bare chest under the chin.
+            t.fill(ellipse(33, 43, 10, 5 + humpRy * 0.2), with: .color(Theme.furLight.opacity(0.8)))
+            t.fill(ellipse(77, 68, 7, 17), with: .color(Theme.furDeep.opacity(0.35)))
+            t.fill(ellipse(50, 82, 23, 8), with: .color(Theme.furDeep.opacity(0.45)))
+            for x: CGFloat in [44, 56] {
+                t.fill(ellipse(x, 56, 6.2, 4.6), with: .color(Theme.skin.opacity(0.32)))
+            }
+            let top = min(34, 37 - humpRy)
+            if let sad {
+                let bandBottom = top + 3 + sad.extent * 6
+                var band = Path()
+                band.move(to: CGPoint(x: 82, y: top - 6))
+                band.addLine(to: CGPoint(x: 18, y: top - 6))
+                band.addLine(to: CGPoint(x: 18, y: bandBottom + 4))
+                scallop(&band, [CGPoint(x: 18, y: bandBottom + 4), CGPoint(x: 50, y: bandBottom),
+                                CGPoint(x: 82, y: bandBottom + 4)], step: 4.5, amp: 1.5)
+                band.closeSubpath()
+                t.drawLayer { layer in
+                    layer.opacity = sad.patch
+                    layer.fill(band, with: silverFill)
+                    if sad.thigh {
+                        layer.fill(ellipse(21, 76, 6, 10), with: silverFill)
+                        layer.fill(ellipse(79, 76, 6, 10), with: silverFill)
+                    }
+                }
+                flecks(t, x: 24...76, y: (bandBottom - 4)...(bandBottom + 6), count: sad.flecks)
+            } else {
+                flecks(t, x: 28...72, y: (top + 3)...(top + 13), count: 6)
+            }
+            // Inner rim all round: at full the silver runs down the sides too.
+            t.stroke(torso, with: .color(Theme.furDeep), lineWidth: 3)
+        }
+
+        shadeColumn(ctx, armL, pad: .knuckles, clearFrom: 0.2)
+        shadeColumn(ctx, armR, pad: .knuckles, clearFrom: 0.2)
+
+        // The soles of the folded legs, toward the camera.
+        for (i, f) in feet.enumerated() {
+            var c = ctx
+            c.clip(to: f)
+            let cx: CGFloat = i == 0 ? 39 : 61
+            c.fill(ellipse(cx + 0.8, 88.4, 6 * k, 3.6), with: .color(Theme.skin))
+            c.fill(ellipse(cx - 5, 85.5, 3.5, 2), with: .color(Theme.furLight.opacity(0.5)))
+        }
+
+        drawFrontHead(ctx, headT: headT, headShape: headShape, headScale: headScale)
+    }
+
+    private static let sitTorso = svgPath("M23 46 C21 38 34 33.5 50 33.5 C66 33.5 79 38 77 46 C79 57 80 70 78.5 80 C77 88.5 64.5 91 50 91 C35.5 91 23 88.5 21.5 80 C20 70 21 57 23 46 Z")
 
     // MARK: Back
 
