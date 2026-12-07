@@ -478,10 +478,13 @@ What the plan called for:
     Standing, the back view is the least characterful view, a dark mound with a
     crest.
   - The passing frames are subtle, but the stride visibly changes.
-- **Not verified:** a notification tap on a cold launch. The Simulator
-  wouldn't deliver the banner tap while the app was closed. The tap with the app
-  open does route to the board, and a cold tap takes the same path: the delegate is
-  set in `App.init` and the route waits until the navigator attaches.
+- **A notification tap on a cold launch** was left unverified here, because the
+  Simulator wouldn't deliver the banner tap while the app was closed. It did
+  deliver it later, and that tap crashed. The `async` delegate method had
+  Swift's `@objc` thunk call UIKit's completion handler off the main thread, and
+  UIKit asserts on that while it updates the launch snapshot. The router is now
+  `@MainActor` and uses the synchronous completion-handler methods. Cold, warm and
+  backgrounded taps all route to the board (`ios/CLAUDE.md`).
 
 What the plan called for:
 
