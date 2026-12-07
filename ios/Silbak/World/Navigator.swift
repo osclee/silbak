@@ -84,17 +84,24 @@ final class Navigator {
 /// Routes a tapped reminder to today's board (W15), whether it launched the
 /// app or found it running. Set as the notification centre's delegate at
 /// launch, before the app finishes launching, so a cold-launch tap arrives.
-final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+///
+/// Main-actor isolated, and its delegate methods are the synchronous
+/// completion-handler forms: UIKit calls them on the main thread and its
+/// `didReceive` handler must be called there too (it updates the launch
+/// snapshot and asserts "Call must be made on main thread"). An `async`
+/// method would have Swift's `@objc` thunk call the handler from a task,
+/// which for a nonisolated method is off the main thread.
+@MainActor
+final class NotificationRouter: NSObject {
     static let shared = NotificationRouter()
     /// The key a reminder's `userInfo` names its destination under.
-    static let routeKey = "route"
-    private static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
+    nonisolated static let routeKey = "route"
+    private nonisolated static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
 
-    @MainActor weak var navigator: Navigator?
+    weak var navigator: Navigator?
     /// A tap that arrived before the navigator was attached.
-    @MainActor private var waiting = false
+    private var waiting = false
 
-    @MainActor
     func attach(_ navigator: Navigator) {
         self.navigator = navigator
         if waiting {
@@ -102,20 +109,22 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, @unc
             navigator.showToday()
         }
     }
+}
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+extension NotificationRouter: @MainActor UNUserNotificationCenterDelegate {
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let route = response.notification.request.content.userInfo[Self.routeKey] as? String
         Self.log.info("Notification tapped, route \(route ?? "none", privacy: .public)")
-        guard route == "today" else { return }
-        await MainActor.run {
+        if route == "today" {
             if let navigator { navigator.showToday() } else { waiting = true }
         }
+        completionHandler()
     }
 
     /// A reminder that fires while the app is open still shows as a banner.
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         Self.log.info("Notification arrived while open")
-        return [.banner, .sound]
+        completionHandler([.banner, .sound])
     }
 }
 
