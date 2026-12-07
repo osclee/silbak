@@ -1,0 +1,17 @@
+[
+  { "id": "gourd",     "name": "Water gourd",     "price": 25,  "placement": "floor", "size": { "w": 1, "d": 1 }, "drawing": "gourd" },
+  { "id": "mat",       "name": "Woven mat",       "price": 30,  "placement": "floor", "size": { "w": 2, "d": 1 }, "drawing": "mat" },
+  { "id": "fern",      "name": "Potted fern",     "price": 35,  "placement": "floor", "size": { "w": 1, "d": 1 }, "drawing": "fern" },
+  { "id": "stone",     "name": "Sitting stone",   "price": 40,  "placement": "floor", "size": { "w": 1, "d": 1 }, "drawing": "stone" },
+  { "id": "figs",      "name": "Fig basket",      "price": 45,  "placement": "floor", "size": { "w": 1, "d": 1 }, "drawing": "figs" },
+  { "id": "bench",     "name": "Bamboo bench",    "price": 110, "placement": "floor", "size": { "w": 2, "d": 1 }, "drawing": "bench" },
+  { "id": "nest",      "name": "Nest bed",        "price": 180, "placement": "floor", "size": { "w": 2, "d": 2 }, "drawing": "nest" },
+  { "id": "totem",     "name": "Carved totem",    "price": 350, "placement": "floor", "size": { "w": 1, "d": 1 }, "drawing": "totem" },
+  { "id": "basin",     "name": "Spring basin",    "price": 500, "placement": "floor", "size": { "w": 2, "d": 2 }, "drawing": "basin" },
+  { "id": "orchids",   "name": "Hanging orchids", "price": 30,  "placement": "wall",  "size": { "w": 1, "d": 1 }, "drawing": "orchids" },
+  { "id": "hanging",   "name": "Woven hanging",   "price": 50,  "placement": "wall",  "size": { "w": 1, "d": 1 }, "drawing": "hanging" },
+  { "id": "lantern",   "name": "Lantern",         "price": 80,  "placement": "wall",  "size": { "w": 1, "d": 1 }, "drawing": "lantern" },
+  { "id": "shelf",     "name": "Gourd shelf",     "price": 140, "placement": "wall",  "size": { "w": 2, "d": 1 }, "drawing": "shelf" },
+  { "id": "window",    "name": "Canopy window",   "price": 200, "placement": "wall",  "size": { "w": 2, "d": 1 }, "drawing": "window" },
+  { "id": "waterfall", "name": "Waterfall view",  "price": 600, "placement": "wall",  "size": { "w": 3, "d": 1 }, "drawing": "waterfall" }
+]

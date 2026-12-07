@@ -2,7 +2,15 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.19 · Owner: Oz · Last updated: 2026-12-06
+Status: draft v0.20 · Owner: Oz · Last updated: 2026-12-06
+
+> **v0.20 changelog:** on iOS the hut and the trader open (`WORLD-PLAN.md` phase 4).
+>
+> - **The trader.** The stall is drawn open, with its shutters propped up and goods on the counter. It opens a shop sheet of 15 items, each sold once. Buying asks to confirm, and coins are never banana.
+> - **The hut.** It is one screen inside the hut: a woven back wall with 6 slots, a 6 × 7 bamboo floor, your ape in the doorway, and a mirror that changes your build. You tap a spot and pick from the tray. To move or store an item, you long-press it. The door on the clearing's hut is now rolled up.
+> - **The items** are drawn like the figure, and nothing in them is banana.
+>
+> See §6, "The hut and its items", and §7, "iOS".
 
 > **v0.19 changelog:** the iOS clearing is now a gorilla's rainforest instead of a park. The apes are unchanged.
 >
@@ -468,8 +476,8 @@ The clearing is a gorilla's rainforest: a light, trodden place cut out of thick 
 - **Habitat**, all decorative and none tappable: two day-nests of bent, flattened stems by the gathering spot; a mossy boulder, the silverback's lookout; wild celery and bamboo shoots.
 - **The research tent:** the `--paper`/`--mist` canvas field station, under a green tarp thrown over the ridge. Vines climb its guy ropes, a mosquito net hangs in the doorway, and a crate of notebooks stands beside it.
 - **The tally tree:** a strangler fig. Pale aerial roots lattice the old host trunk and hang from its bough. Your daily solves are carved as gates of five into a bare blaze cut through the lattice, showing up to 50. The trunk stands taller at each best-streak step (3, 7, 14, 30, 60, 100). The tree says something before you open it.
-- **The hut:** a leaf-thatched shelter on low bamboo stilts. It has woven walls, rows of broad leaves overlapping as a roof, and a short ladder from the path up to a woven door lashed shut.
-- **The trader's stall:** a bamboo frame, its front closed with woven leaf panels and a batten, under a leaf roof, with a sign carved with a coin.
+- **The hut:** a leaf-thatched shelter on low bamboo stilts. It has woven walls, rows of broad leaves overlapping as a roof, and a short ladder from the path up to the doorway, its woven door rolled up and tied (v0.20; it was lashed shut until the hut opened).
+- **The trader's stall:** a bamboo frame under a leaf roof, open for trade (v0.20). The back is shaded, with a shelf of gourds and pots, and goods sit on the counter. A hanging sign is carved with a coin. Nobody stands behind it yet: the trader's species comes with the visiting primates.
 - **The fallen log:** the troop sits on it once the daily is over. Moss grows along its top and bracket fungus shelves out of its side.
 - **Fruit and flowers** take their own colours: the forest flowers are mixes of `--blood` toward `--moss` or `--rock`, never the token itself, and nothing is banana-yellow.
 
@@ -482,6 +490,29 @@ The clearing is a gorilla's rainforest: a light, trodden place cut out of thick 
 **Your ape** is marked among the troop by a flat `--paper` ring on the ground under it.
 
 **The coin glyph:** a `--rock` disc with an inner `--moss` ring and a `--fur-deep` edge. Coins are never banana, because a coin isn't "correct".
+
+### The hut and its items (v0.20)
+
+The hut's inside is seen from the clearing's three-quarter angle, on one screen (`ios/Silbak/World/HutPainter.swift`). It is drawn by the same rules as the clearing's objects, baked once per size:
+
+- **The room.** A leaf eave hangs across the top. Under it is a woven back wall between bamboo posts, then a split-bamboo floor of three slats to a tile, in deeper shade at the back and the right. A deck, a threshold beam and two posts frame the open doorway at the bottom, with a light wooden step in the gap.
+- **The grid.** Tile seams show only while you're placing something. Each line is a `--paper` rule over a dark underline, so the rows read against the slat seams. The selected spot gets a `--paper` outline. A spot an item doesn't fit gets a dashed mist outline. Neither is ever banana.
+- **Your ape** stands in the doorway below the floor, drawn larger than in the clearing to match the closer view.
+- **The mirror** stands left of the door, a field-station mirror in a bamboo frame.
+
+**The items** (`ItemPainter.swift`) follow the figure's rules:
+- the `--fur-deep` underlay outline;
+- one base fill per part;
+- flat shade and highlight clipped inside each part, lit from the upper left;
+- tones mixed from §6 tokens;
+- no blur, and nothing banana.
+
+Each stands in a box sized from its footprint: a floor tile is 54 × 40 design units, and tall items rise above their tiles. Wall items hang in an 84-unit strip. Some colour choices:
+- the figs are red-brown, `--blood` toward `--moss`;
+- the lantern's glow is `--paper`;
+- the orchids are `--paper` with a throat in the forest flowers' red.
+
+A drawing key the painter doesn't know draws a plain inked crate, so a catalog mismatch shows instead of crashing. Floor items have their own contact shadows; wall items have none.
 
 ### The mark: favicon and app icon
 
@@ -649,7 +680,7 @@ Each attempts row shows the full submitted arrangement and its count: one cell p
 
 Result state replaces the submit block with headline, the par line ("Two over par · par 3", or 🥇 for a clean read), the banana/rock grid, a stats strip (played, win %, streak, best, vs par this month — daily only), and the copy button. The archive (`/archive/:number`) reuses the identical board with a date header, no streak effect, and no stats.
 
-### iOS (v0.15; the clearing, v0.18)
+### iOS (v0.15; the clearing, v0.18; the hut and trader, v0.20)
 
 The app doesn't port the page above; it keeps the same pieces and arranges them for a phone game:
 
@@ -667,7 +698,17 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - The tent opens Archive, grouped by month, each row reading "#81 · Sat 5 Dec".
   - The tally tree opens Stats: tiles, the guess distribution with today's result highlighted, and vs par this month.
   - Each screen is pushed full-screen with a "Clearing" back button, and the edge swipe works too. Back in the clearing, your ape stands at the place it went to.
-  - The hut and the stall are drawn but closed until the next phase. Tapping one shows a short note.
+  - Your hut pushes the hut screen; the trader's stall opens the shop as a sheet over the clearing (v0.20).
+- **The trader** (v0.20). A sheet headed "Trader" with your balance:
+  - **The list.** Floor and wall sections of relief cards. Each card has the item's drawing, its name, "Floor · 2×1" or "Wall · 2 wide", and its price beside the coin glyph.
+  - **Buying.** Tapping a card opens a panel with "Buy for N". That asks to confirm ("Buy Nest bed for 180 coins? You'll have 32 left."). Once bought, a success haptic plays and the panel offers "Place it in your hut".
+  - **States.** Owned items read "Owned". Prices you can't afford are dimmed. A negative balance after a sync shows why buying is closed.
+  - **Colour.** Nothing is banana, the coins included.
+- **The hut** (v0.20, §6 "The hut and its items"). The tray is a relief card under the scene:
+  - **Placing.** Tap a free tile or wall slot, and the tray shows that spot's name ("Floor, row 4, column 3") and the items you own that fit there. Those too big are dimmed, reading "Too big here".
+  - **Moving.** Long-press an item to lift it: it swells 4% and its shadow lifts. Drag it, or tap a free spot. Letting go anywhere else springs it back. The tray offers Put away and Done.
+  - **The mirror** opens the build picker, which here can be closed.
+  - **Haptics.** A selection tick on each pick and a light tap when an item lands.
 - **Launch.** The app opens in the clearing. A first launch opens straight onto the board, with no way back until the daily ends, so the first minute is still the puzzle and its four tips. The clearing is introduced from the first result sheet, where you pick your ape's build. Reminder taps open the board too.
 - **Your ape** (`WORLD-PLAN.md` §5.3). You choose its build. Its age follows the dailies you've played, its silver your solves at or under par, and a sixth-guess solve leaves a scar. Nothing you lose takes any of that away.
 - **The top bar** is the clearing's only chrome, a thin `--paper` relief bar. It holds the coin count (tap it for how coins are earned) and a gear. The gear opens a sheet with the reminder and How to play.
@@ -675,9 +716,17 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - **Today's troop**, whose value says whether today is playing or over, and once it's over, the seated order by name.
   - Research tent.
   - Tally tree.
-  - Your hut and Trader, both disabled.
+  - Your hut.
+  - Trader.
 
   The buttons open at once. Reduce Motion also stills the idle animation and the milling. The scene pauses whenever a screen covers it or the app is in the background.
+
+  The hut's scene is hidden the same way. Under VoiceOver or Switch Control, plain controls replace its tray:
+  - "Place an item": pick an item, then one of the spots it fits;
+  - each placed item with its spot, and Move and Put away;
+  - "Mirror", with your build as its value.
+
+  Each change is announced. Reduce Motion drops the lift's swell, and the hut pauses whenever it's off screen.
 
 ---
 

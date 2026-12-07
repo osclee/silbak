@@ -19,10 +19,10 @@ public final class AppState {
     @ObservationIgnored private let clock: DayClock
     @ObservationIgnored private var dayObserver: (any NSObjectProtocol)?
 
-    public init(store: any PersistenceStore, clock: DayClock = .system) {
+    public init(store: any PersistenceStore, clock: DayClock = .system, catalog: ItemCatalog = .standard) {
         self.clock = clock
         let today = clock.todayKey()
-        let player = PlayerRecord(store: store)
+        let player = PlayerRecord(store: store, catalog: catalog)
         player.rollOver(to: today)
         self.player = player
         todayKey = today
@@ -42,6 +42,27 @@ public final class AppState {
     }
 
     public var balance: Int { player.balance }
+
+    // MARK: The trader and the hut
+
+    public var catalog: ItemCatalog { player.catalog }
+    public var inventory: Inventory { player.inventory }
+
+    /// Buys an item, dated today.
+    @discardableResult
+    public func buy(_ id: String) -> Purchase {
+        player.buy(id, today: clock.todayKey())
+    }
+
+    /// Places or moves an owned item in the hut, timestamped now.
+    @discardableResult
+    public func place(_ id: String, at slot: HutSlot) -> Bool {
+        player.place(id, at: slot, now: clock.now())
+    }
+
+    public func putAway(_ id: String) {
+        player.putAway(id, now: clock.now())
+    }
 
     public var stats: Stats {
         computeStats(player.played, streak: player.streak, todayKey: todayKey)

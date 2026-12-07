@@ -5,9 +5,9 @@ import SilbakEngine
 /// those (iOS only, WORLD-PLAN phases 1 and 3) the JSON shape matches the web's `silbak:v2` payload field for field, so a later
 /// import or iCloud mirror (plan phase 5) reads the same thing on both sides.
 public struct PersistedState: Codable, Equatable, Sendable {
-    /// Envelope version. 2 (the web's, no coins) and 3 (no lifetime, no
-    /// build) migrate to 4; anything else decodes as unreadable and starts
-    /// clean.
+    /// Envelope version. 2 (the web's, no coins), 3 (no lifetime, no
+    /// build) and 4 (no hut) migrate to 5; anything else decodes as
+    /// unreadable and starts clean.
     public var v: Int = PersistedState.version
     public var current: CurrentGame?
     public var streak: Streak
@@ -22,30 +22,34 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var lifetime: Lifetime
     /// Your ape's build, picked on first entry to the clearing. Nil until then.
     public var build: Build?
+    /// Where each item stands in your hut (WORLD-PLAN §5.5, v5). What you
+    /// own isn't here: that is the ledger's spends.
+    public var hut: HutLayout
 
-    public static let version = 4
-    static let readableVersions: Set<Int> = [2, 3, 4]
+    public static let version = 5
+    static let readableVersions: Set<Int> = [2, 3, 4, 5]
     public static let empty = PersistedState(current: nil, streak: Streak(), played: [:])
 
     /// A nil `lifetime` is counted from `played`, as a migrated record is.
-    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil) {
+    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, hut: HutLayout = .empty) {
         self.current = current
         self.streak = streak
         self.played = played
         self.coins = coins
         self.lifetime = lifetime ?? Lifetime(counting: played)
         self.build = build
+        self.hut = hut
     }
 
     enum CodingKeys: String, CodingKey {
-        case v, current, streak, played, coins, lifetime, build
+        case v, current, streak, played, coins, lifetime, build, hut
     }
 
-    /// The ledger, the lifetime counters and the build each decode on their
-    /// own terms: missing (an older or web payload) or unreadable, the ledger
-    /// starts empty, the counters are counted from `played` and the build is
-    /// unpicked, and the rest of the record is kept. Everything else fails
-    /// the whole envelope, as before.
+    /// The ledger, the lifetime counters, the build and the hut each decode
+    /// on their own terms: missing (an older or web payload) or unreadable,
+    /// the ledger starts empty, the counters are counted from `played`, the
+    /// build is unpicked and the hut is bare, and the rest of the record is
+    /// kept. Everything else fails the whole envelope, as before.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         v = try c.decode(Int.self, forKey: .v)
@@ -55,6 +59,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         coins = ((try? c.decodeIfPresent(CoinLedger.self, forKey: .coins)) ?? nil) ?? CoinLedger()
         lifetime = ((try? c.decodeIfPresent(Lifetime.self, forKey: .lifetime)) ?? nil) ?? Lifetime(counting: played)
         build = (try? c.decodeIfPresent(Build.self, forKey: .build)) ?? nil
+        hut = ((try? c.decodeIfPresent(HutLayout.self, forKey: .hut)) ?? nil) ?? .empty
     }
 }
 

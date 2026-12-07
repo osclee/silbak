@@ -2,25 +2,38 @@ import SwiftUI
 import SilbakEngine
 import SilbakGame
 
-/// The first time in the clearing (WORLD-PLAN §5.3, W15): pick your ape's
-/// build. It is the one trait you choose; age, silver and the scar come
-/// with play. Shown until a build is picked; it can't be swiped away.
+/// Your ape's build (WORLD-PLAN §5.3, W15). It is the one trait you
+/// choose; age, silver and the scar come with play.
+///
+/// The first time in the clearing it can't be swiped away until a build is
+/// picked. The hut's mirror (§5.5) opens it again as `mirror`, starting on
+/// your build, to change it whenever you like; that one can be dismissed.
 struct BuildPicker: View {
     /// Your ape as it stands now (its build aside), so the choices look like
     /// the ape you'll walk.
     let ape: PlayerApe
+    let mirror: Bool
     var choose: (Build) -> Void
-    @State private var picked: Build = .solid
+    @State private var picked: Build
+    @Environment(\.dismiss) private var dismiss
+
+    init(ape: PlayerApe, initial: Build = .solid, mirror: Bool = false, choose: @escaping (Build) -> Void) {
+        self.ape = ape
+        self.mirror = mirror
+        self.choose = choose
+        _picked = State(initialValue: initial)
+    }
 
     var body: some View {
         VStack(spacing: Theme.space4) {
             VStack(spacing: Theme.space2) {
-                Text("Your ape")
+                Text(mirror ? "The mirror" : "Your ape")
                     .font(.silbak(.display, 28, relativeTo: .title))
                     .foregroundStyle(Theme.paper)
                     .reliefSplit()
                     .accessibilityAddTraits(.isHeader)
-                Text("Pick a build. Age, silver and scars come with play, and nothing you lose takes them away.")
+                Text(mirror ? "Change your build whenever you like. Age, silver and scars stay as they are."
+                            : "Pick a build. Age, silver and scars come with play, and nothing you lose takes them away.")
                     .font(.silbak(.body, 15))
                     .foregroundStyle(Theme.mist)
                     .multilineTextAlignment(.center)
@@ -45,7 +58,7 @@ struct BuildPicker: View {
             Button {
                 choose(picked)
             } label: {
-                Text("This is my ape")
+                Text(mirror ? "Keep this build" : "This is my ape")
                     .font(.silbak(.display, 17, relativeTo: .headline))
                     .tracking(0.5)
                     .textCase(.uppercase)
@@ -65,7 +78,20 @@ struct BuildPicker: View {
         .background(Theme.card)
         .presentationDetents([.medium])
         .presentationBackground(Theme.card)
-        .interactiveDismissDisabled()
+        .presentationDragIndicator(mirror ? .visible : .hidden)
+        .interactiveDismissDisabled(!mirror)
+        .overlay(alignment: .topTrailing) {
+            if mirror {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.mist)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Close")
+                .padding(Theme.space2)
+            }
+        }
     }
 
     private func option(_ build: Build) -> some View {

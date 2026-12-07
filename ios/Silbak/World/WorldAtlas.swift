@@ -1,6 +1,7 @@
 import SwiftUI
 import SpriteKit
 import os
+import SilbakGame
 
 /// The clearing's textures (WORLD-PLAN W12): every prop, ground tile and
 /// contact shadow drawn once into a bitmap through `ImageRenderer`, as
@@ -13,9 +14,25 @@ final class WorldAtlas {
 
     private var props: [PropKey: SKTexture] = [:]
     private var shadows: [ShadowKey: SKTexture] = [:]
+    private var items: [ItemKey: SKTexture] = [:]
 
     private struct PropKey: Hashable { let prop: Prop; let size: CGFloat; let scale: CGFloat }
     private struct ShadowKey: Hashable { let key: FigureKey; let scale: CGFloat }
+    private struct ItemKey: Hashable { let item: CatalogItem; let k: CGFloat; let scale: CGFloat }
+
+    /// A hut item (WORLD-PLAN §5.5) in its `ItemArt` box, `k` points to the
+    /// design unit.
+    func item(_ item: CatalogItem, k: CGFloat, scale: CGFloat) -> SKTexture {
+        let key = ItemKey(item: item, k: k, scale: scale)
+        if let hit = items[key] { return hit }
+        let box = ItemArt.box(item)
+        let texture = bake(CGSize(width: box.width * k, height: box.height * k), scale: scale) { ctx in
+            ctx.scaleBy(x: k, y: k)
+            ItemArt.draw(item, &ctx)
+        }
+        items[key] = texture
+        return texture
+    }
 
     /// A prop drawn at `size` × its natural size.
     func texture(_ prop: Prop, size: CGFloat = 1, scale: CGFloat) -> SKTexture {
@@ -104,7 +121,7 @@ final class WorldAtlas {
         return texture
     }
 
-    private func bake(_ size: CGSize, scale: CGFloat, _ draw: @escaping (inout GraphicsContext) -> Void) -> SKTexture {
+    func bake(_ size: CGSize, scale: CGFloat, _ draw: @escaping (inout GraphicsContext) -> Void) -> SKTexture {
         let view = Canvas { ctx, _ in
             var ctx = ctx
             draw(&ctx)

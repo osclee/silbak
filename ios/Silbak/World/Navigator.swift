@@ -6,10 +6,10 @@ import SilbakGame
 /// The screens the clearing's places open (WORLD-PLAN W12, W14), pushed
 /// full screen over it with a "Clearing" back button.
 enum Route: Hashable {
-    case today, archive, stats
+    case today, archive, stats, hut
     case archivePuzzle(Int)
     /// Debug sheets, behind the gear.
-    case apes, figures
+    case apes, figures, items
 
     /// The place a route is opened from: where your ape stands on the way back.
     var place: Place? {
@@ -17,7 +17,8 @@ enum Route: Hashable {
         case .today: .troop
         case .archive, .archivePuzzle: .tent
         case .stats: .tallyTree
-        case .apes, .figures: nil
+        case .hut: .hut
+        case .apes, .figures, .items: nil
         }
     }
 }
@@ -42,8 +43,10 @@ final class Navigator {
     /// daily ends; the result sheet's "Back to the clearing" is the way in
     /// (W15).
     var firstVisit = false
-    /// Sheets over the clearing (the gear) close when something else opens.
+    /// Sheets over the clearing (the gear, the trader's shop) close when
+    /// something else opens.
     var settingsOpen = false
+    var shopOpen = false
 
     @ObservationIgnored private var openedAt: ContinuousClock.Instant?
     static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
@@ -52,6 +55,7 @@ final class Navigator {
     func open(_ route: Route) {
         openedAt = .now
         settingsOpen = false
+        shopOpen = false
         path = [route]
     }
 
@@ -59,6 +63,7 @@ final class Navigator {
     /// first launch.
     func showToday() {
         settingsOpen = false
+        shopOpen = false
         if path != [.today] { path = [.today] }
     }
 

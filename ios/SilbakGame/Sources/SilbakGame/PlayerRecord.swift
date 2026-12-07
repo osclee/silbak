@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import SilbakEngine
 
@@ -9,10 +10,13 @@ import SilbakEngine
 @Observable
 public final class PlayerRecord {
     public private(set) var state: PersistedState
+    /// What the trader sells and the hut can hold.
+    public let catalog: ItemCatalog
     @ObservationIgnored private let store: any PersistenceStore
 
-    public init(store: any PersistenceStore) {
+    public init(store: any PersistenceStore, catalog: ItemCatalog = .standard) {
         self.store = store
+        self.catalog = catalog
         self.state = store.load()
     }
 
@@ -22,6 +26,13 @@ public final class PlayerRecord {
     public var balance: Int { state.coins.balance }
     public var lifetime: Lifetime { state.lifetime }
     public var build: Build? { state.build }
+    public var hut: HutLayout { state.hut }
+
+    /// What you own and where it stands, derived from the ledger and the hut
+    /// layout (WORLD-PLAN §3.2).
+    public var inventory: Inventory {
+        Inventory(ledger: state.coins, catalog: catalog, layout: state.hut)
+    }
 
     /// Your ape, once its build is picked.
     public var ape: PlayerApe? {
@@ -79,15 +90,75 @@ public final class PlayerRecord {
         return added
     }
 
-    /// Folds another device's ledger into this one (union by event id). The
+    /// Folds another device's ledger into this one (union by event id), then
+    /// refunds any item the two bought twice (`refundingDuplicates`). The
     /// hook IOS-PLAN phase 5's iCloud mirror calls; idempotent.
     public func mergeCoins(_ remote: CoinLedger) {
-        let merged = state.coins.merged(with: remote)
+        let merged = state.coins.merged(with: remote).refundingDuplicates()
         guard merged != state.coins else { return }
         var next = state
         next.coins = merged
         commit(next)
     }
+
+    // MARK: The trader and the hut (WORLD-PLAN phase 4)
+
+    /// Buys an item from the trader: one spend in the ledger, dated `today`.
+    /// Each item is sold once. While a merge has left the balance below
+    /// zero, nothing can be bought (§3.2).
+    @discardableResult
+    public func buy(_ id: String, today: String) -> Purchase {
+        guard let item = catalog[id] else { return .unknown }
+        if (state.coins.items[id] ?? 0) > 0 { return .owned }
+        if state.coins.balance < 0 { return .blocked }
+        guard let ledger = state.coins.spend(item: item.id, price: item.price, at: today) else { return .cannotAfford }
+        var next = state
+        next.coins = ledger
+        commit(next)
+        return .bought
+    }
+
+    /// Places an owned item in the hut, or moves it there if it is already
+    /// placed. Returns false, changing nothing, if it doesn't fit.
+    @discardableResult
+    public func place(_ id: String, at slot: HutSlot, now: Date) -> Bool {
+        guard let item = catalog[id],
+              let layout = state.hut.placing(item, at: slot, now: now, catalog: catalog, owned: inventory.ownedIds)
+        else { return false }
+        var next = state
+        next.hut = layout
+        commit(next)
+        return true
+    }
+
+    /// Puts an item back in the tray. It stays owned.
+    public func putAway(_ id: String, now: Date) {
+        let layout = state.hut.puttingAway(id, now: now)
+        guard layout != state.hut else { return }
+        var next = state
+        next.hut = layout
+        commit(next)
+    }
+
+    /// Folds another device's hut layout into this one, per item, the newer
+    /// entry winning (`HutLayout.merged`). The phase 5 iCloud mirror's hook.
+    public func mergeHut(_ remote: HutLayout) {
+        let merged = state.hut.merged(with: remote)
+        guard merged != state.hut else { return }
+        var next = state
+        next.hut = merged
+        commit(next)
+    }
+
+    #if DEBUG
+    /// Test coins for debug builds (`-SilbakCoins <n>`), so the trader can be
+    /// tried without playing dailies. The id is fixed per day and amount, so
+    /// relaunching with the same flag adds nothing.
+    public func grantTestCoins(_ amount: Int, today: String) {
+        guard amount > 0 else { return }
+        earn([CoinEvent(id: "t:\(today):\(amount)", amount: amount, at: today)])
+    }
+    #endif
 
     /// An earn-only handle on this record's ledger, for archive games.
     func wallet(today: @escaping @MainActor () -> String) -> CoinWallet {
@@ -109,4 +180,16 @@ public final class PlayerRecord {
         state = next
         store.save(next)
     }
+}
+
+/// What happened at the trader.
+public enum Purchase: Equatable, Sendable {
+    case bought
+    /// Each item is sold once.
+    case owned
+    case cannotAfford
+    /// A merge left the balance below zero: no buying until it is back up.
+    case blocked
+    /// Not in this build's catalog.
+    case unknown
 }
