@@ -25,12 +25,17 @@ struct SilbakApp: App {
             RootView()
                 .environment(app)
                 .environment(navigator)
-                .task { app.observeDayChanges() }
+                .task {
+                    app.observeDayChanges()
+                    app.observeCloudChanges()
+                }
+                .task { await Self.pollFakeCloud(app) }
                 // Replaces the web's visibilitychange/focus listeners: coming
-                // back to the app after midnight moves to the new daily.
+                // back to the app after midnight moves to the new daily, and
+                // picks up what other devices did meanwhile (IOS-PLAN phase 5).
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active else { return }
-                    app.refreshDay()
+                    app.syncFromCloud()
                     // Keeps the reminder window rolling forward and picks up
                     // a time-zone change since the last launch.
                     Task { await Reminders.reschedule(todayDone: app.daily.isOver) }
@@ -44,12 +49,41 @@ struct SilbakApp: App {
 
     /// The device file, or — in debug builds launched with `-SilbakFreshState`
     /// — an in-memory store, so a Simulator run can start from a clean player
-    /// without wiping the app's data.
+    /// without wiping the app's data. Debug builds launched with
+    /// `-SilbakFakeCloud <dir>` also mirror it to a folder on the Mac, so two
+    /// Simulators can sync before the iCloud entitlement exists. Release
+    /// builds don't sync until phase 5 wires `UbiquitousCloud`.
     private static func store() -> any PersistenceStore {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-SilbakFreshState") { return InMemoryStore() }
-        #endif
+        let local: any PersistenceStore = ProcessInfo.processInfo.arguments.contains("-SilbakFreshState") ? InMemoryStore() : FileStore.standard()
+        if let dir = fakeCloudDirectory() {
+            return CloudMirror(local: local, cloud: DirectoryCloud(directory: dir))
+        }
+        return local
+        #else
         return FileStore.standard()
+        #endif
+    }
+
+    /// `-SilbakFakeCloud <dir>`, debug builds only.
+    private static func fakeCloudDirectory() -> URL? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-SilbakFakeCloud"), i + 1 < args.count else { return nil }
+        return URL(fileURLWithPath: args[i + 1], isDirectory: true)
+        #else
+        return nil
+        #endif
+    }
+
+    /// The fake cloud sends no change notifications, so a debug build using
+    /// it looks every 3 seconds instead. Without the flag, returns at once.
+    private static func pollFakeCloud(_ app: AppState) async {
+        guard fakeCloudDirectory() != nil else { return }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(3))
+            app.syncFromCloud()
+        }
     }
 
     /// The device clock, or — in debug builds launched with
@@ -198,15 +232,16 @@ struct RootView: View {
     }
 }
 
-/// Today's daily. `AppState` swaps in a new `GameModel` at rollover, which
-/// gives the board a new identity and a fresh scroll position.
+/// Today's daily. `AppState` swaps in a new `GameModel` at rollover, and
+/// when an iCloud merge brings another device's further or finished game;
+/// either gives the board a new identity and a fresh scroll position.
 struct TodayView: View {
     @Environment(AppState.self) private var app
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
         BoardView(game: app.daily, stats: app.stats)
-            .id(app.daily.dateKey)
+            .id(ObjectIdentifier(app.daily))
             // A new player meets the clearing from the result sheet (W15).
             .clearingBackButton(hidden: navigator.firstVisit && !app.daily.isOver)
     }

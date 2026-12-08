@@ -62,7 +62,7 @@ struct ClearingView: View {
         .sheet(isPresented: $navigator.forageOpen) { ForageSheet() }
         .sheet(item: $navigator.challengeOpen) { ChallengeSheet(giver: $0) }
         .sheet(isPresented: .constant(needsBuild)) {
-            BuildPicker(ape: playerApe(build: .solid)) { app.player.chooseBuild($0) }
+            BuildPicker(ape: playerApe(build: .solid)) { app.chooseBuild($0) }
         }
     }
 

@@ -45,11 +45,51 @@ public final class PlayerRecord {
     public var isNewPlayer: Bool { state.build == nil && state.lifetime.played == 0 }
 
     /// Picks (or, later, changes at the hut) your ape's build.
-    public func chooseBuild(_ build: Build) {
+    /// Stamped `now` (`buildAt`), so the iCloud merge keeps the newer
+    /// choice; a clock that went backwards still stamps after the last one.
+    public func chooseBuild(_ build: Build, now: Date = Date()) {
         guard state.build != build else { return }
+        var ms = Int((now.timeIntervalSince1970 * 1000).rounded(.down))
+        if let previous = state.buildAt, previous >= ms { ms = previous + 1 }
         var next = state
         next.build = build
+        next.buildAt = max(0, ms)
         commit(next)
+    }
+
+    // MARK: iCloud (IOS-PLAN phase 5)
+
+    /// Folds another device's record into this one (`PersistedState.merged`):
+    /// nothing either holds is lost, and this device's forage troop and
+    /// challenges stay as they are. Commits only if something changed.
+    public func merge(_ remote: PersistedState) {
+        let merged = state.merged(with: remote)
+        guard merged != state else { return }
+        commit(merged)
+    }
+
+    /// Reads the cloud, merges what it holds, and pushes the result if the
+    /// cloud doesn't already have it. Returns what was read; `.none` if the
+    /// store doesn't sync.
+    @discardableResult
+    public func sync() -> CloudRead {
+        guard let mirror = store as? any SyncingStore else { return .none }
+        let read = mirror.readRemote()
+        if case .state(let remote) = read { merge(remote) }
+        mirror.pushIfNeeded(state)
+        return read
+    }
+
+    /// Asks the cloud to sync soon; a change, if any, arrives through
+    /// `observeRemoteChanges`.
+    public func refreshRemote() {
+        (store as? any SyncingStore)?.refresh()
+    }
+
+    /// Calls `handler` when another device's write arrives. Nil if the store
+    /// doesn't sync. Keep the token: releasing it stops the calls.
+    public func observeRemoteChanges(_ handler: @escaping @Sendable () -> Void) -> AnyObject? {
+        (store as? any SyncingStore)?.observeRemoteChanges(handler)
     }
 
     /// Settles a `current` left over from another day, and closes the
@@ -95,8 +135,8 @@ public final class PlayerRecord {
     }
 
     /// Folds another device's ledger into this one (union by event id), then
-    /// refunds any item the two bought twice (`refundingDuplicates`). The
-    /// hook IOS-PLAN phase 5's iCloud mirror calls; idempotent.
+    /// refunds any item the two bought twice (`refundingDuplicates`): the
+    /// ledger's part of `merge`. Idempotent.
     public func mergeCoins(_ remote: CoinLedger) {
         let merged = state.coins.merged(with: remote).refundingDuplicates()
         guard merged != state.coins else { return }
