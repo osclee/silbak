@@ -106,7 +106,7 @@ Housekeeping when `ios/` is created:
 | Everything (source of truth) | On device (SwiftData or a small JSON file) | Works offline and signed out. |
 | Streak, played history, today's in-progress game | iCloud key-value store | Up to 1 MB, syncs iPhone ↔ iPad, no sign-in prompt. Merge per D7. |
 | Leaderboard stats (§4.1) | Game Center leaderboards | Friends + global. Daily puzzles only (D13). |
-| Milestones (§4.2) | Game Center achievements | Daily puzzles unless the entry says archive. |
+| Milestones (§4.2) | Game Center achievements | Daily puzzles unless the entry says archive or challenge. Challenge achievements count practice play (visitors' challenges are forage troops), which D13 allows because they never touch the streak or leaderboards. |
 
 ### 4.1 Leaderboards (draft, revise freely)
 
@@ -130,6 +130,18 @@ Housekeeping when `ios/` is created:
 | Saturday Solver | Solve a Saturday puzzle (the hardest band) at or under par |
 | Last Banana | Solve a daily puzzle on the sixth guess |
 | Field Historian / Archivist | Solve 10 / 50 archive puzzles (the only archive-earned achievements, per D13) |
+
+**Challenges** (`WORLD-PLAN.md` phase 6). Their ids and conditions are fixed already. `ChallengeAchievements.unlocked(ledger:completing:)` in `SilbakGame` computes them from the coin ledger, so they read the same on every device. Phase 5 only has to report them.
+
+| Achievement | Id | Condition |
+|---|---|---|
+| Good Company | `app.silbak.challenge.first` | Complete a visitor's challenge |
+| Regular Visitors | `app.silbak.challenge.ten` | Complete 10 (counted from `c:` ledger events) |
+| Old Friends | `app.silbak.challenge.fifty` | Complete 50 |
+| Full House | `app.silbak.challenge.both` | Complete both visitors' challenges on one day |
+| Clean Notebook | `app.silbak.challenge.noledger` | Complete a hard no-ledger challenge |
+
+The ids follow `app.silbak.<area>.<name>`. Phase 5 should give the daily and archive achievements above ids in the same scheme (for example `app.silbak.daily.first-rung`, `app.silbak.archive.historian`).
 
 Exact thresholds and names are decided in phase 5. Achievements cost nothing to add later, but an achievement that is removed stays visible to players who earned it.
 

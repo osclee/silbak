@@ -10,7 +10,8 @@ import SilbakGame
 /// also how a new player first reaches the clearing (W15). A practice
 /// troop's sheet (WORLD-PLAN §4) shows what it paid and how many of today's
 /// five have paid, with no share line, no streak and no countdown, and
-/// offers another troop.
+/// offers another troop. A visitor's challenge says whether it was met and
+/// what it paid, and offers only the way back.
 struct ResultSheet: View {
     let game: GameModel
     /// The player's daily record; nil for archive and practice play.
@@ -50,7 +51,10 @@ struct ResultSheet: View {
                         .foregroundStyle(Theme.mist)
                 }
 
-                if game.isPractice {
+                if let challenge = game.challenge {
+                    ChallengeCoinsView(challenge: challenge, award: game.award, outcome: game.challengeOutcome,
+                                       firstScore: game.history.first?.feedback.exact ?? 0, balance: app.balance)
+                } else if game.isPractice {
                     ForageCoinsView(award: game.award, solved: solved, paidToday: app.foragePaidToday,
                                     cap: app.forageCap, balance: app.balance)
                 } else if let award = game.award, !award.lines.isEmpty {
@@ -106,6 +110,11 @@ struct ResultSheet: View {
                     .padding(.horizontal, Theme.space5)
                     .accessibilityHint("Starts another \(difficulty.title.lowercased()) troop")
 
+                    backButton
+                }
+
+                if game.challenge != nil {
+                    // A challenge is one try: no "Another troop".
                     backButton
                 }
             }
@@ -245,6 +254,68 @@ private struct ForageCoinsView: View {
                 .padding(.top, 2)
         }
         .frame(maxWidth: 260)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.silbak(.mono, 13, relativeTo: .footnote))
+            .foregroundStyle(Theme.mist)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// How a visitor's challenge came out (WORLD-PLAN §5.6): its pay, or why it
+/// paid nothing, then the purse. Mist and paper only, never banana.
+private struct ChallengeCoinsView: View {
+    let challenge: Challenge
+    let award: CoinAward?
+    let outcome: ChallengeOutcome?
+    let firstScore: Int
+    let balance: Int
+
+    var body: some View {
+        VStack(spacing: Theme.space1) {
+            switch outcome {
+            case .completed(paid: true)?:
+                if let award {
+                    ForEach(award.lines, id: \.event.id) { line in
+                        HStack {
+                            Text(line.label)
+                            Spacer()
+                            Text("+\(line.event.amount)")
+                        }
+                        .font(.silbak(.monoMedium, 15, relativeTo: .subheadline))
+                        .foregroundStyle(Theme.paper)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(line.label), \(line.event.amount) coins")
+                    }
+                }
+            case .completed(paid: false)?:
+                note("Already paid on another device.")
+            case .missed?:
+                note(missedText)
+            case .closed?:
+                note("The \(challenge.giver.title.lowercased()) has gone for the day. This one was for practice.")
+            case nil:
+                EmptyView()
+            }
+            Text("\(balance) in your purse")
+                .monoLabel(Theme.mist, size: 11)
+                .padding(.top, 2)
+        }
+        .frame(maxWidth: 260)
+    }
+
+    private var missedText: String {
+        switch challenge.rule {
+        case .firstGuessScores(let k) where firstScore < k:
+            "Missed: first guess scored \(firstScore). Pays nothing."
+        case .solveWithin(let n):
+            "Missed: not solved in \(n). Pays nothing."
+        default:
+            "Missed. Pays nothing."
+        }
     }
 
     private func note(_ text: String) -> some View {

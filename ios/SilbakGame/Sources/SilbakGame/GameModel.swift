@@ -18,10 +18,18 @@ public final class GameModel {
     /// capped ledger ids, and never touches the streak, `played` or the
     /// lifetime counters. It has no number, no date and no share text.
     public let isPractice: Bool
-    /// The practice troop's difficulty and seed; nil for the daily and the
-    /// archive.
+    /// The practice troop's difficulty; nil for the daily, the archive and
+    /// a challenge (whose difficulty is `challenge.difficulty`), so the
+    /// forage screens' branches don't fire for a challenge.
     public let difficulty: ForageDifficulty?
+    /// A forage or challenge troop's seed; nil for the daily and the archive.
     public let seedKey: String?
+    /// A visitor's challenge (WORLD-PLAN §5.6): a practice troop with a
+    /// rule, paid through `c:<id>`. `isPractice` is true for it too.
+    public let challenge: Challenge?
+    /// How a finished challenge came out; nil while playing and for every
+    /// other kind of game.
+    public private(set) var challengeOutcome: ChallengeOutcome?
     /// `arrangement[rung]` is the ape standing on that rung; rung 0 is the silverback.
     public private(set) var arrangement: [ApeId]
     /// The rung picked for tap-to-swap, if any.
@@ -46,6 +54,10 @@ public final class GameModel {
     @ObservationIgnored private let forageSink: ForageSink?
     /// The practice troop as it was opened: seed, difficulty, band, par.
     @ObservationIgnored private let forageBase: ForageGame?
+    /// A challenge's writes: its progress, then its payout or miss.
+    @ObservationIgnored private let challengeSink: ChallengeSink?
+    /// The challenge game as it was opened.
+    @ObservationIgnored private let challengeBase: ChallengeGame?
 
     /// Today's (or any day's) daily, resuming saved progress for that day.
     public static func daily(_ dateKey: String, player: PlayerRecord) -> GameModel {
@@ -64,22 +76,31 @@ public final class GameModel {
         GameModel(game.generated(), player: nil, wallet: nil, forage: (game, sink))
     }
 
-    private init(_ generated: GeneratedPuzzle, player: PlayerRecord?, wallet: CoinWallet?, forage: (game: ForageGame, sink: ForageSink)?) {
+    /// A visitor's challenge, resuming whatever `game` holds. Its writes go
+    /// through `sink` only.
+    static func challenge(_ game: ChallengeGame, sink: ChallengeSink) -> GameModel {
+        GameModel(game.troop.generated(), player: nil, wallet: nil, forage: nil, challenge: (game, sink))
+    }
+
+    private init(_ generated: GeneratedPuzzle, player: PlayerRecord?, wallet: CoinWallet?, forage: (game: ForageGame, sink: ForageSink)?, challenge: (game: ChallengeGame, sink: ChallengeSink)? = nil) {
         puzzle = stripSolution(generated)
         solution = generated.solution
         self.player = player
         self.wallet = wallet
         forageSink = forage?.sink
         forageBase = forage?.game
-        isPractice = forage != nil
-        isArchive = player == nil && forage == nil
+        challengeSink = challenge?.sink
+        challengeBase = challenge?.game
+        self.challenge = challenge?.game.challenge
+        isPractice = forage != nil || challenge != nil
+        isArchive = player == nil && forage == nil && challenge == nil
         difficulty = forage?.game.difficulty
-        seedKey = forage?.game.seedKey
+        seedKey = forage?.game.seedKey ?? challenge?.game.troop.seedKey
         selected = nil
 
         // Opening a day deliberately writes nothing: only a submit creates
         // `current`, so an opened-but-unplayed day leaves no trace.
-        if let saved = forage?.game {
+        if let saved = forage?.game ?? challenge?.game.troop {
             arrangement = saved.arrangement
             history = saved.history
             status = saved.status
@@ -112,7 +133,22 @@ public final class GameModel {
 
     public var dateKey: String { puzzle.dateKey }
     public var isOver: Bool { status != .playing }
-    public var guessesLeft: Int { maxGuesses - history.count }
+    public var guessesLeft: Int { guessLimit - history.count }
+
+    /// How many guesses this board allows: a challenge's `solveWithin(n)`
+    /// ends it at n, everything else at `maxGuesses`.
+    public var guessLimit: Int { challenge?.rule.guessLimit ?? maxGuesses }
+
+    /// False under a `noLedger` challenge: the ledger is hidden and no marks
+    /// are kept, not even the automatic ones.
+    public var showsLedger: Bool { challenge?.rule.showsLedger ?? true }
+
+    /// True once a challenge can no longer be met while the board still
+    /// plays on (a first guess under its score).
+    public var challengeMissed: Bool {
+        guard let challenge else { return false }
+        return challenge.rule.isMissed(history: history)
+    }
 
     /// False when the game is over or the board matches the last graded
     /// guess — resubmitting it teaches nothing (DESIGN.md v0.9).
@@ -150,13 +186,26 @@ public final class GameModel {
         guard canSubmit else { return nil }
         let feedback = grade(arrangement, solution)
         history.append(GuessRecord(arrangement: arrangement, feedback: feedback))
-        status = feedback.isSolved ? .won : history.count >= maxGuesses ? .lost : .playing
+        status = feedback.isSolved ? .won : history.count >= guessLimit ? .lost : .playing
         selected = nil
-        marks = autoMarks(marks, arrangement: arrangement, feedback: feedback)
+        if showsLedger { marks = autoMarks(marks, arrangement: arrangement, feedback: feedback) }
         if status != .playing { revealOrder = solution.order }
 
         let current = CurrentGame(dateKey: dateKey, arrangement: arrangement, history: history, status: status, marks: marks)
-        if let forageSink, let progress = forageProgress {
+        if let challengeSink, let progress = challengeProgress {
+            let today = challengeSink.today()
+            if isOver {
+                let (added, outcome) = challengeSink.finish(progress, today)
+                challengeOutcome = outcome
+                if case .completed = outcome {
+                    award = CoinAward(lines: [EarnRules.challenge(progress.challenge, at: today)], paid: Set(added.map(\.id)))
+                } else {
+                    award = CoinAward(lines: [], paid: [])
+                }
+            } else {
+                challengeSink.save(progress, today)
+            }
+        } else if let forageSink, let progress = forageProgress {
             if isOver {
                 let added = forageSink.finish(progress.seedKey, status == .won, forageSink.today())
                 award = CoinAward(lines: added.map { CoinLine(event: $0, label: "Forage solve") }, paid: Set(added.map(\.id)))
@@ -177,7 +226,7 @@ public final class GameModel {
 
     /// Cycles one ledger cell: blank → ✗ → ✓ → blank.
     public func cycleMark(ape: ApeId, rung: Int) {
-        guard status == .playing else { return }
+        guard status == .playing, showsLedger else { return }
         let cell = LedgerCell(ape: ape, rung: rung)
         switch marks[cell] {
         case nil: marks[cell] = .no
@@ -186,6 +235,18 @@ public final class GameModel {
         }
         player?.saveMarks(marks, for: dateKey)
         if let forageSink, let progress = forageProgress { forageSink.save(progress) }
+        if let challengeSink, let progress = challengeProgress { challengeSink.save(progress, challengeSink.today()) }
+    }
+
+    /// The challenge game as it now stands, for saving; nil for every other
+    /// kind of game.
+    private var challengeProgress: ChallengeGame? {
+        guard var game = challengeBase else { return nil }
+        game.troop.arrangement = arrangement
+        game.troop.history = history
+        game.troop.status = status
+        game.troop.marks = marks
+        return game
     }
 
     /// The practice troop as it now stands, for saving; nil for the daily

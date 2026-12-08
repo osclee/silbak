@@ -9,6 +9,8 @@ enum Route: Hashable {
     case today, archive, stats, hut
     /// The practice troop on the board (WORLD-PLAN §4).
     case forage
+    /// A visitor's challenge on the board (WORLD-PLAN §5.6).
+    case challenge(Giver)
     case archivePuzzle(Int)
     /// Debug sheets, behind the gear.
     case apes, figures, items
@@ -21,6 +23,8 @@ enum Route: Hashable {
         case .stats: .tallyTree
         case .hut: .hut
         case .forage: .trail
+        case .challenge(.chimp): .chimp
+        case .challenge(.bonobo): .bonobo
         case .apes, .figures, .items: nil
         }
     }
@@ -52,6 +56,8 @@ final class Navigator {
     var shopOpen = false
     /// The foraging trail's difficulty picker.
     var forageOpen = false
+    /// The visitor whose challenge sheet is up.
+    var challengeOpen: Giver?
 
     @ObservationIgnored private var openedAt: ContinuousClock.Instant?
     static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
@@ -62,6 +68,7 @@ final class Navigator {
         settingsOpen = false
         shopOpen = false
         forageOpen = false
+        challengeOpen = nil
         path = [route]
     }
 
@@ -71,6 +78,7 @@ final class Navigator {
         settingsOpen = false
         shopOpen = false
         forageOpen = false
+        challengeOpen = nil
         if path != [.today] { path = [.today] }
     }
 

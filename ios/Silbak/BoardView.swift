@@ -33,6 +33,9 @@ struct BoardView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.space3) {
+                if let challenge = game.challenge {
+                    ChallengeRuleLine(challenge: challenge, history: game.history.prefix(revealed), missed: game.challengeMissed && revealed > 0)
+                }
                 FieldNotesView(clues: game.puzzle.clues)
                 LadderView(game: game, ending: ending) { showResult = true }
                 NotebookView(game: game, revealed: revealed)
@@ -55,7 +58,9 @@ struct BoardView: View {
         .toolbarBackground(Theme.paper, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                if let difficulty = game.difficulty {
+                if let challenge = game.challenge {
+                    ChallengeTitle(challenge: challenge)
+                } else if let difficulty = game.difficulty {
                     ForageTitle(difficulty: difficulty, par: game.puzzle.par)
                 } else {
                     BoardTitle(number: game.puzzle.number, dateKey: game.dateKey)
@@ -109,6 +114,45 @@ struct ForageTitle: View {
                 .monoLabel(Theme.moss, size: 10)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A visitor's challenge's title: the wordmark over "Chimp · Medium ·
+/// par 4", the forage title's shape. The guess limit is the action bar's
+/// and the rule line's to say: it doesn't fit here.
+struct ChallengeTitle: View {
+    let challenge: Challenge
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Wordmark(size: 22, cut: 1)
+            Text("\(challenge.giver.title) · \(challenge.difficulty.title) · par \(challenge.difficulty.par)")
+                .monoLabel(Theme.moss, size: 10)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The challenge's rule over the field notes, in mono. A first-guess
+/// challenge that has already missed says so once the count has landed,
+/// and the board plays on as practice.
+struct ChallengeRuleLine: View {
+    let challenge: Challenge
+    let history: ArraySlice<GuessRecord>
+    let missed: Bool
+
+    var body: some View {
+        Text(text)
+            .monoLabel(Theme.moss, size: 11)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var text: String {
+        if missed, case .firstGuessScores = challenge.rule, let first = history.first {
+            return "Missed: first guess scored \(first.feedback.exact). Playing on for practice."
+        }
+        return "\(challenge.giver.title)'s challenge · \(challenge.rule.summary)"
     }
 }
 
@@ -171,7 +215,7 @@ struct FieldNotesView: View {
 
 /// The guesses and the ledger, one panel with two pages. The ledger opens
 /// first until there's a guess to look at; the first counted guess turns
-/// the page to the history.
+/// the page to the history. A no-ledger challenge shows the guesses only.
 struct NotebookView: View {
     enum Page { case guesses, ledger }
 
@@ -182,15 +226,18 @@ struct NotebookView: View {
     init(game: GameModel, revealed: Int) {
         self.game = game
         self.revealed = revealed
-        _page = State(initialValue: revealed == 0 ? .ledger : .guesses)
+        _page = State(initialValue: revealed == 0 && game.showsLedger ? .ledger : .guesses)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space3) {
             HStack(spacing: Theme.space5) {
                 tab("Guesses", .guesses)
-                tab("Ledger", .ledger)
-                    .popoverTip(LedgerTip(), arrowEdge: .bottom)
+                // A no-ledger challenge has no second page, and no tip for it.
+                if game.showsLedger {
+                    tab("Ledger", .ledger)
+                        .popoverTip(LedgerTip(), arrowEdge: .bottom)
+                }
                 Spacer()
             }
             switch page {
@@ -203,7 +250,7 @@ struct NotebookView: View {
                     AttemptsHistoryView(history: Array(game.history.prefix(revealed)), troop: game.puzzle.troop)
                 }
             case .ledger:
-                LedgerView(game: game)
+                if game.showsLedger { LedgerView(game: game) }
             }
         }
         .padding(Theme.space4)

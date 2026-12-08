@@ -38,5 +38,21 @@ enum DevTraits {
             return (age, cells)
         }
     }()
+
+    /// The visitors' tuples (WORLD-PLAN §5.6): no juveniles and no silver,
+    /// so age × build × scar, 18 per species.
+    static let visitorRows: [(Age, [DevApeCell])] = {
+        var n = 0
+        return [Age.subadult, .prime, .elder].map { age in
+            var cells: [DevApeCell] = []
+            for build in Build.allCases {
+                for scar in [false, true] {
+                    cells.append(DevApeCell(id: n, age: age, build: build, silver: .none, scar: scar))
+                    n += 1
+                }
+            }
+            return (age, cells)
+        }
+    }()
 }
 #endif

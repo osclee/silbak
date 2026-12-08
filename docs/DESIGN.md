@@ -2,7 +2,16 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.21 · Owner: Oz · Last updated: 2026-12-07
+Status: draft v0.22 · Owner: Oz · Last updated: 2026-12-08
+
+> **v0.22 changelog:** on iOS two primates visit the clearing every day, each with a challenge (`WORLD-PLAN.md` phase 6, §5.6).
+>
+> - **The visitors.** A chimp stands on the left above the stall's roof, and a bonobo on the right by the path's bend. They are drawn on the figure's rules, about 0.86 of a gorilla prime. The chimp has a pale face and big ears. The bonobo has a dark face, pinkish lips and a parted crown. Each turns to watch your ape when it comes near.
+> - **A challenge** is a forage troop with a rule: solve it within n guesses, solve it without the ledger, or score 3 or more on your first guess. Everyone gets the same troop on the same day.
+> - **The terms.** Accept opens once today's daily is over. You get one try, and the challenge closes at local midnight. It pays 10–30 coins, once, and never touches the streak, `played`, lifetime or par stats.
+> - **The board** names the challenge in its title ("Chimp · Medium · par 4") and its rule in a mono line over the field notes. A guess limit shows as fewer pips. Under no-ledger, the notebook has only Guesses. A first guess that misses says so and plays on as practice.
+>
+> See §6, "The clearing's figures" and "The clearing's objects", and §7, "iOS".
 
 > **v0.21 changelog:** on iOS the foraging trail opens: practice troops (`WORLD-PLAN.md` phase 5, §4).
 >
@@ -474,7 +483,14 @@ The iOS clearing (`docs/WORLD-PLAN.md`) needs apes that walk, seen from above in
 
 **The debug Figures sheet** (`DevFiguresView`, behind the gear in debug builds) shows all 78 trait combinations × 3 views × 6 frames from the atlas, beside each ape's portrait, animated or as a filmstrip, at 48pt or 3×. It is the figure's only test, so look at the whole matrix after any change to `Figure/`, and at the Apes sheet too if a shared tell moved.
 
-Other primates and every object in the clearing (trees, the hut, furniture) will be drawn the same way, at the same camera angle. The clearing is vector by decision, not pixel art. The web's canopy scene (below) was pixel art behind a vector board, and that split is not repeated: the world and the board share one style. `--banana` keeps its reservation in the world too. A banana drawn as fruit takes its own colour, never the token, and the figure uses no banana at all.
+**Visitors** (v0.22): a chimp and a bonobo (`PanPainter.swift`), drawn on these same rules, poses and frames, with no seated pose. They stand about 0.86 of a gorilla prime and have no crest or hump.
+
+- **The chimp** has a pale `--skin` face with big ears and a lighter muzzle.
+- **The bonobo** has a `--fur-deep` face with lips mixed toward `--blood`, a centre-parted crown, and a slimmer body on longer legs.
+- **Their traits.** They take the gorilla's age, build and scar, so each trait reads the same. An elder greys at the chin and back. They carry no silver, and no juvenile visits.
+- **Checking them.** The Figures sheet has a Species picker that shows their 18 cells each.
+
+Every object in the clearing (trees, the hut, furniture) is drawn the same way, at the same camera angle. The clearing is vector by decision, not pixel art. The web's canopy scene (below) was pixel art behind a vector board, and that split is not repeated: the world and the board share one style. `--banana` keeps its reservation in the world too. A banana drawn as fruit takes its own colour, never the token, and the figure uses no banana at all.
 
 ### The clearing's objects (v0.18; the rainforest, v0.19)
 
@@ -486,8 +502,9 @@ The clearing is a gorilla's rainforest: a light, trodden place cut out of thick 
 - **The research tent:** the `--paper`/`--mist` canvas field station, under a green tarp thrown over the ridge. Vines climb its guy ropes, a mosquito net hangs in the doorway, and a crate of notebooks stands beside it.
 - **The tally tree:** a strangler fig. Pale aerial roots lattice the old host trunk and hang from its bough. Your daily solves are carved as gates of five into a bare blaze cut through the lattice, showing up to 50. The trunk stands taller at each best-streak step (3, 7, 14, 30, 60, 100). The tree says something before you open it.
 - **The hut:** a leaf-thatched shelter on low bamboo stilts. It has woven walls, rows of broad leaves overlapping as a roof, and a short ladder from the path up to the doorway, its woven door rolled up and tied (v0.20; it was lashed shut until the hut opened).
-- **The trader's stall:** a bamboo frame under a leaf roof, open for trade (v0.20). The back is shaded, with a shelf of gourds and pots, and goods sit on the counter. A hanging sign is carved with a coin. Nobody stands behind it yet: the trader's species comes with the visiting primates.
+- **The trader's stall:** a bamboo frame under a leaf roof, open for trade (v0.20). The back is shaded, with a shelf of gourds and pots, and goods sit on the counter. A hanging sign is carved with a coin. Nobody stands behind it: the mandrill meant for it needs a blue that isn't in the token set, so it waits (WORLD-PLAN, Later).
 - **The trailhead** (v0.21): where the path leaves the clearing at the top right. A woven basket on a mossy stump with its roots flaring and moss creeping up from them, its cut top ringed. Greens and a few figs show over the basket's rim, and a carrying strap loops over it. Beside it stands a bamboo marker post with a board lashed on in vine, carved with a knuckle print, the clearing's tracks pointing the way out. A withered leaf lies at the foot. The figs are mixes toward `--blood`, never banana.
+- **The visitors' spots** (v0.22). The chimp stands on open ground on the left, above the stall's roof. The bonobo stands on the right by the path's bend, in front of the trees. The food plant and the upper-right tree moved aside to make room. Each visitor idles where it stands. When your ape comes within 90pt, it turns its side view toward your ape (at once under Reduce Motion), and it faces front otherwise.
 - **The fallen log:** the troop sits on it once the daily is over. Moss grows along its top and bracket fungus shelves out of its side.
 - **Fruit and flowers** take their own colours: the forest flowers are mixes of `--blood` toward `--moss` or `--rock`, never the token itself, and nothing is banana-yellow.
 
@@ -690,7 +707,7 @@ Each attempts row shows the full submitted arrangement and its count: one cell p
 
 Result state replaces the submit block with headline, the par line ("Two over par · par 3", or 🥇 for a clean read), the banana/rock grid, a stats strip (played, win %, streak, best, vs par this month — daily only), and the copy button. The archive (`/archive/:number`) reuses the identical board with a date header, no streak effect, and no stats.
 
-### iOS (v0.15; the clearing, v0.18; the hut and trader, v0.20; forage, v0.21)
+### iOS (v0.15; the clearing, v0.18; the hut and trader, v0.20; forage, v0.21; challenges, v0.22)
 
 The app doesn't port the page above; it keeps the same pieces and arranges them for a phone game:
 
@@ -700,7 +717,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
 - **Endings.** On a solve, the rung badges light banana from top to bottom, since every rung is correct, which is the token's one meaning. On a loss, the ladder trades itself into the true order one swap at a time, with the player's own swap flight, instead of listing the order as text. Then a result sheet opens with the headline, par line, grid, and the coins the game paid line by line (never in banana; `docs/WORLD-PLAN.md` §3.1). Then come the streak and win %, Share, and for the daily a countdown to local midnight. The daily's sheet ends with "Back to the clearing" and a link to the full stats at the tally tree. Reduce Motion skips straight to the end state.
 - **Teaching.** Four TipKit popovers, each shown once and each waiting on the step before it: swap, then submit, then what the count means, then the ledger (on the second guess). The ? sheet is four cards, each a picture and at most two lines: the ladder, the count, field notes (with a phrasebook of every clue form), and the traits from low rank to high.
 - **The clearing** (v0.18, `docs/WORLD-PLAN.md` phase 3, W1, W14, W15) replaces the tab bar. It is a SpriteKit scene about one and a half screens tall, seen from above in three-quarter top-down.
-  - **What's in it.** A rainforest clearing (v0.19): thick forest at the edges, a mud path, a jungle pool. Your ape stands beside **today's troop**. The **research tent** is on the left and the **tally tree** on the right. **Your hut** sits at the top of the path and the pond below. The trader's stall and the trailhead, where the path leaves into the trees, are up a scroll.
+  - **What's in it.** A rainforest clearing (v0.19): thick forest at the edges, a mud path, a jungle pool. Your ape stands beside **today's troop**. The **research tent** is on the left and the **tally tree** on the right. **Your hut** sits at the top of the path and the pond below. The trader's stall, the trailhead where the path leaves into the trees, and the two visitors are up a scroll.
   - **Getting around.** The camera follows your ape vertically and never scrolls sideways. Tapping open ground walks your ape there, and dragging steers it. Lower on screen draws in front.
   - **Today's troop.** Before you play, the troop mills about the gathering spot. Once the daily is over, the six sit on a fallen log in their true order until midnight.
 - **The places.** Tapping one walks your ape to it (under Reduce Motion, your ape is there at once). When your ape stands in a place's zone, however it got there, the place is highlighted: a flat `--paper` ring on the ground around it and a slow swell (not under Reduce Motion), never in banana. A second tap on the place opens it; there is no separate button. Walking past never opens anything. Your ape starts beside today's troop, so the troop starts highlighted and the daily is one tap from launch.
@@ -708,7 +725,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - The tent opens Archive, grouped by month, each row reading "#81 · Sat 5 Dec".
   - The tally tree opens Stats: tiles, the guess distribution with today's result highlighted, and vs par this month.
   - Each screen is pushed full-screen with a "Clearing" back button, and the edge swipe works too. Back in the clearing, your ape stands at the place it went to.
-  - Your hut pushes the hut screen; the trader's stall opens the shop as a sheet over the clearing (v0.20); the trailhead opens the forage picker the same way (v0.21).
+  - Your hut pushes the hut screen; the trader's stall opens the shop as a sheet over the clearing (v0.20); the trailhead opens the forage picker the same way (v0.21), and a visitor opens its challenge sheet (v0.22).
 - **The trader** (v0.20). A sheet headed "Trader" with your balance:
   - **The list.** Floor and wall sections of relief cards. Each card has the item's drawing, its name, "Floor · 2×1" or "Wall · 2 wide", and its price beside the coin glyph.
   - **Buying.** Tapping a card opens a panel with "Buy for N". That asks to confirm ("Buy Nest bed for 180 coins? You'll have 32 left."). Once bought, a success haptic plays and the panel offers "Place it in your hut".
@@ -724,6 +741,24 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - **One troop at a time.** An unfinished troop gets a bark Resume card at the top ("1 guess in · par 4"). Choosing a difficulty over a troop you've guessed on asks "Leave this troop? It pays nothing."; an untouched troop is just replaced.
   - **The board** is the daily's, titled "Forage · Hard · par 5" under the wordmark.
   - **The result sheet** has the headline, par line and grid, then what it paid: "Forage solve +2" and "3 of 5 paid today"; or "Today's 5 are paid. This one was for practice."; or, on a loss, "Forage pays on a solve.". Then the purse. There's no share line, streak or countdown. Its one primary button is "Another troop", at the same difficulty, then "Back to the clearing".
+- **Challenges** (v0.22, `WORLD-PLAN.md` §5.6). Each visitor offers one a day.
+  - **The sheet** is over the clearing, at half height. It is headed "The chimp", with your balance. It shows the visitor's line in quotes, then the terms in a mono label ("Medium · par 4 · 3 guesses · pays 20"), then a status line, then one bark relief button:
+    - Accept, or Resume for one already started;
+    - disabled while today's daily is still playing ("Play today's troop first");
+    - disabled once it is settled ("Done · paid 15", "Missed · back tomorrow").
+
+    A disabled button keeps the bark relief, with faded `--mist` text. Never banana: accepting isn't "correct".
+  - **The board** is the daily's. Its title reads "Chimp · Medium · par 4", and a mono line over the field notes gives the rule ("Bonobo's challenge · Solve it without the ledger").
+    - **A guess limit** shows as that many pips and "Solved 2/3".
+    - **No ledger** leaves the notebook with only Guesses, and no ledger tip.
+    - **A first guess that misses** turns the line into "Missed: first guess scored 2. Playing on for practice."
+  - **The result sheet** has the headline, par line and grid, then what it paid, then the purse. What it paid is one of:
+    - "Chimp's challenge +20";
+    - "Missed: first guess scored 2. Pays nothing." (or "not solved in 3");
+    - "Already paid on another device.";
+    - "The chimp has gone for the day. This one was for practice." for a board finished after midnight.
+
+    It has no share line, streak, countdown or "Another troop". Its one button is "Back to the clearing".
 - **Launch.** The app opens in the clearing. A first launch opens straight onto the board, with no way back until the daily ends, so the first minute is still the puzzle and its four tips. The clearing is introduced from the first result sheet, where you pick your ape's build. Reminder taps open the board too.
 - **Your ape** (`WORLD-PLAN.md` §5.3). You choose its build. Its age follows the dailies you've played, its silver your solves at or under par, and a sixth-guess solve leaves a scar. Nothing you lose takes any of that away.
 - **The top bar** is the clearing's only chrome, a thin `--paper` relief bar. It holds the coin count (tap it for how coins are earned) and a gear. The gear opens a sheet with the reminder and How to play.
@@ -734,6 +769,12 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - Your hut.
   - Trader.
   - Foraging trail, whose value is today's pay ("2 of 5 paid today", "Today's 5 paid") or the troop to resume ("Resume medium").
+  - Chimp, then Bonobo, whose values are the challenge's state:
+    - "Opens after today's troop";
+    - "Open · pays 15";
+    - "1 guess in", or "Missed · practice" after a first guess that missed;
+    - "Done";
+    - "Missed".
 
   The buttons open at once. Reduce Motion also stills the idle animation and the milling. The scene pauses whenever a screen covers it or the app is in the background.
 

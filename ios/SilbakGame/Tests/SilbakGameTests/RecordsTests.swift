@@ -91,10 +91,11 @@ struct PersistenceTests {
 
     @Test func matchesTheWebEnvelopeShape() throws {
         let json = try #require(try JSONSerialization.jsonObject(with: sample.encoded()) as? [String: Any])
-        // v3 adds `coins`, v4 `lifetime` and `build`, v5 `hut`, v6 `forage`
-        // (iOS only); every web field keeps its shape.
-        #expect(json["v"] as? Int == 6)
+        // v3 adds `coins`, v4 `lifetime` and `build`, v5 `hut`, v6 `forage`,
+        // v7 `challenges` (iOS only); every web field keeps its shape.
+        #expect(json["v"] as? Int == 7)
         #expect(json["forage"] == nil)
+        #expect(json["challenges"] is [String: Any])
         #expect(json["hut"] is [String: Any])
         #expect(json["coins"] is [Any])
         #expect(json["lifetime"] is [String: Any])

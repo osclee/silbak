@@ -52,9 +52,12 @@ public final class PlayerRecord {
         commit(next)
     }
 
-    /// Settles a `current` left over from another day. Idempotent.
+    /// Settles a `current` left over from another day, and closes the
+    /// challenges of other days: their games and misses are dropped, and
+    /// pay nothing. Idempotent.
     func rollOver(to today: String) {
-        let next = applyRollover(state, today: today)
+        var next = applyRollover(state, today: today)
+        next.challenges = next.challenges.pruned(to: today)
         if next != state { commit(next) }
     }
 
@@ -208,6 +211,72 @@ public final class PlayerRecord {
             today: today,
             save: { [weak self] game in self?.saveForage(game) },
             finish: { [weak self] seedKey, solved, day in self?.finishForage(seedKey: seedKey, solved: solved, today: day) ?? [] }
+        )
+    }
+
+    // MARK: Challenges (WORLD-PLAN phase 6)
+
+    /// Today's accepted challenge games and misses.
+    public var challenges: ChallengeRecord { state.challenges }
+
+    /// Stores a freshly accepted challenge, unless one is already stored
+    /// for its id (that one resumes). Returns the stored game.
+    @discardableResult
+    func startChallenge(_ game: ChallengeGame) -> ChallengeGame {
+        if let stored = state.challenges.game(game.challenge.id) { return stored }
+        var next = state
+        next.challenges.games.append(game)
+        commit(next)
+        return game
+    }
+
+    /// Saves a challenge's progress, if it is still stored and its window
+    /// is still open: a board left open past midnight can't bring it back.
+    func saveChallenge(_ game: ChallengeGame, today: String) {
+        guard game.challenge.dateKey == today,
+              let i = state.challenges.games.firstIndex(where: { $0.challenge.id == game.challenge.id }),
+              state.challenges.games[i] != game
+        else { return }
+        var next = state
+        next.challenges.games[i] = game
+        commit(next)
+    }
+
+    /// Ends a challenge game in one write: removes it and, if the rule was
+    /// met, pays `c:<id>` (once, ever: the ledger keeps one copy), or else
+    /// records the miss. A game finished after its window closed, or no
+    /// longer stored, pays and records nothing.
+    func finishChallenge(_ game: ChallengeGame, today: String) -> (events: [CoinEvent], outcome: ChallengeOutcome) {
+        let id = game.challenge.id
+        guard game.challenge.dateKey == today, state.challenges.game(id) != nil else {
+            if let i = state.challenges.games.firstIndex(where: { $0.challenge.id == id }) {
+                var next = state
+                next.challenges.games.remove(at: i)
+                commit(next)
+            }
+            return ([], .closed)
+        }
+        var next = state
+        next.challenges.games.removeAll { $0.challenge.id == id }
+        var added: [CoinEvent] = []
+        let outcome: ChallengeOutcome
+        if game.challenge.rule.passes(history: game.troop.history, won: game.troop.status == .won) {
+            (next.coins, added) = next.coins.adding([EarnRules.challenge(game.challenge, at: today).event])
+            outcome = .completed(paid: !added.isEmpty)
+        } else {
+            if !next.challenges.missed.contains(id) { next.challenges.missed.append(id) }
+            outcome = .missed
+        }
+        commit(next)
+        return (added, outcome)
+    }
+
+    /// A challenge game's handle on this record.
+    func challengeSink(today: @escaping @MainActor () -> String) -> ChallengeSink {
+        ChallengeSink(
+            today: today,
+            save: { [weak self] game, day in self?.saveChallenge(game, today: day) },
+            finish: { [weak self] game, day in self?.finishChallenge(game, today: day) ?? ([], .closed) }
         )
     }
 

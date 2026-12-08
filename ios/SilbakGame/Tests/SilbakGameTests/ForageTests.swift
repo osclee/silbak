@@ -361,13 +361,13 @@ struct ForagePersistenceTests {
         state.forage = game
         let decoded = PersistedState.decode(state.encoded())
         #expect(decoded == state)
-        #expect(decoded.v == 6)
+        #expect(decoded.v == PersistedState.version)
     }
 
     @Test func aV5RecordLoadsWithNoTroop() {
         let raw = #"{"v":5,"streak":{"count":1,"max":1,"lastPlayedKey":"2026-09-24"},"played":{},"coins":[{"id":"d:9","amount":5,"at":"2026-09-24"}],"hut":{}}"#
         let state = PersistedState.decode(Data(raw.utf8))
-        #expect(state.v == 6)
+        #expect(state.v == PersistedState.version)
         #expect(state.forage == nil)
         #expect(state.streak.count == 1)
         #expect(state.coins.balance == 5)

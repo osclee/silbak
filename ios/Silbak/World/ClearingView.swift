@@ -34,7 +34,8 @@ struct ClearingView: View {
         }
         .overlay(alignment: .bottom) {
             if showsPlaceButtons {
-                PlaceButtons(over: app.daily.isOver, seated: seatedNames, forage: ForageSheet.summary(app)) { open($0, walk: false) }
+                PlaceButtons(over: app.daily.isOver, seated: seatedNames, forage: ForageSheet.summary(app),
+                             visitors: Giver.allCases.map { ($0, ChallengeSheet.summary(app, $0)) }) { open($0, walk: false) }
                     .padding(.horizontal, Theme.space4)
                     .padding(.bottom, Theme.space2)
             }
@@ -59,6 +60,7 @@ struct ClearingView: View {
         .sheet(isPresented: $navigator.settingsOpen) { SettingsSheet() }
         .sheet(isPresented: $navigator.shopOpen) { ShopSheet() }
         .sheet(isPresented: $navigator.forageOpen) { ForageSheet() }
+        .sheet(item: $navigator.challengeOpen) { ChallengeSheet(giver: $0) }
         .sheet(isPresented: .constant(needsBuild)) {
             BuildPicker(ape: playerApe(build: .solid)) { app.player.chooseBuild($0) }
         }
@@ -78,6 +80,9 @@ struct ClearingView: View {
         case .trail:
             navigator.settingsOpen = false
             navigator.forageOpen = true
+        case .chimp, .bonobo:
+            navigator.settingsOpen = false
+            navigator.challengeOpen = place == .chimp ? .chimp : .bonobo
         }
     }
 
@@ -112,6 +117,7 @@ struct ClearingView: View {
             player: playerTraits,
             tallyMarks: app.player.lifetime.solved,
             tallyTier: Self.tallyTier(bestStreak: stats.bestStreak),
+            visitors: Giver.allCases.map { Self.visitor(app, $0) },
             reduceMotion: reduceMotion
         )
     }
@@ -126,6 +132,15 @@ struct ClearingView: View {
     /// Your ape's figure seed: the troop's ids are 0–5, so its flecks never
     /// copy one of theirs.
     static let playerID = 7
+
+    /// Today's look for a visitor. Ids 8 and 9 seed their flecks, clear of
+    /// the troop's 0–5 and your ape's 7.
+    static func visitor(_ app: AppState, _ giver: Giver) -> ClearingScene.Visitor {
+        let look = app.visitor(giver)
+        let traits = FigureTraits(id: giver == .chimp ? 8 : 9, species: giver.species,
+                                  age: look.age, build: look.build, silver: .none, scar: look.scar)
+        return ClearingScene.Visitor(place: giver == .chimp ? .chimp : .bonobo, traits: traits)
+    }
 
     /// Your ape. Before a build is picked (the picker is up) it is drawn
     /// solid. Debug builds take `-SilbakApe <age>` to see an older ape.
@@ -174,7 +189,7 @@ private struct ClearingTopBar: View {
             .accessibilityLabel("\(app.balance) coins")
             .accessibilityHint("How coins are earned")
             .popover(isPresented: $showEarning) {
-                Text("Every daily you finish pays, and solving pays more. Each archive solve pays once. Forage pays for your first five solves each day.")
+                Text("Every daily you finish pays, and solving pays more. Each archive solve pays once. Forage pays for your first five solves each day. Visitors pay for their challenges once today's troop is done.")
                     .font(.silbak(.body, 15))
                     .foregroundStyle(Theme.forest)
                     .fixedSize(horizontal: false, vertical: true)
@@ -222,6 +237,8 @@ private struct PlaceButtons: View {
     let seated: [String]
     /// The trail's state: a troop to resume, or how much today has paid.
     let forage: String
+    /// Each visitor's challenge state.
+    let visitors: [(Giver, String)]
     var open: (Place) -> Void
 
     var body: some View {
@@ -232,6 +249,9 @@ private struct PlaceButtons: View {
             button(.hut, "Your hut", value: "Furnish it")
             button(.trader, "Trader", value: "Buy things for your hut")
             button(.trail, "Foraging trail", value: forage)
+            ForEach(visitors, id: \.0) { giver, value in
+                button(giver == .chimp ? .chimp : .bonobo, giver.title, value: value)
+            }
         }
     }
 
@@ -253,5 +273,17 @@ private struct PlaceButtons: View {
         .relief(Theme.card, edge: Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
         .accessibilityValue(value)
         .accessibilityLabel(title)
+    }
+}
+
+extension Giver: @retroactive Identifiable {
+    public var id: String { rawValue }
+
+    /// How the clearing draws this giver.
+    var species: Species {
+        switch self {
+        case .chimp: .chimp
+        case .bonobo: .bonobo
+        }
     }
 }

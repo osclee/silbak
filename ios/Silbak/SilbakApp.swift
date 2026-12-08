@@ -11,7 +11,7 @@ struct SilbakApp: App {
     init() {
         Fonts.register()
         GameTips.configure()
-        let app = AppState(store: Self.store())
+        let app = AppState(store: Self.store(), clock: Self.clock())
         Self.grantDebugCoins(app)
         Self.grantDebugForagePaid(app)
         _app = State(initialValue: app)
@@ -50,6 +50,19 @@ struct SilbakApp: App {
         if ProcessInfo.processInfo.arguments.contains("-SilbakFreshState") { return InMemoryStore() }
         #endif
         return FileStore.standard()
+    }
+
+    /// The device clock, or — in debug builds launched with
+    /// `-SilbakDayOffset <n>` — the device clock moved n days on, so a
+    /// relaunch can close today's challenge windows (WORLD-PLAN §5.6).
+    private static func clock() -> DayClock {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-SilbakDayOffset"), i + 1 < args.count, let n = Double(args[i + 1]) {
+            return DayClock(now: { Date().addingTimeInterval(n * 86_400) }, timeZone: { TimeZone.autoupdatingCurrent })
+        }
+        #endif
+        return .system
     }
 
     /// Debug builds launched with `-SilbakCoins <n>` get `n` test coins, so
@@ -105,6 +118,7 @@ struct RootView: View {
         .task(id: app.daily.dateKey) {
             await Task.yield()
             FigureAtlas.shared.prewarm(app.daily.puzzle.troop, scale: displayScale)
+            FigureAtlas.shared.prewarm(visitors: Giver.allCases.map { ClearingView.visitor(app, $0).traits }, scale: displayScale)
         }
     }
 
@@ -118,6 +132,7 @@ struct RootView: View {
         case .stats: StatsView().clearingBackButton()
         case .hut: HutView().clearingBackButton()
         case .forage: ForageView()
+        case .challenge(let giver): ChallengeView(giver: giver)
         #if DEBUG
         case .apes: DevApesView().clearingBackButton()
         case .figures: DevFiguresView().clearingBackButton()
@@ -132,7 +147,11 @@ struct RootView: View {
         guard !launched else { return }
         launched = true
         if let sheet = Self.debugSheet() {
-            if sheet == "trader" { navigator.shopOpen = true } else { navigator.forageOpen = true }
+            switch sheet {
+            case "trader": navigator.shopOpen = true
+            case "forage": navigator.forageOpen = true
+            default: navigator.challengeOpen = Giver(rawValue: sheet)
+            }
         } else if let route = Self.debugRoute() {
             if let route { navigator.path = [route] }
         } else if app.player.isNewPlayer {
@@ -143,13 +162,14 @@ struct RootView: View {
         NotificationRouter.shared.attach(navigator)
     }
 
-    /// `-SilbakOpen trader` or `-SilbakOpen forage`: that place's sheet over
-    /// the clearing (the shop, or the trail's difficulty picker).
+    /// `-SilbakOpen trader|forage|chimp|bonobo`: that place's sheet over the
+    /// clearing (the shop, the trail's difficulty picker, or a visitor's
+    /// challenge).
     private static func debugSheet() -> String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-SilbakOpen"), i + 1 < args.count else { return nil }
-        return ["trader", "forage"].contains(args[i + 1]) ? args[i + 1] : nil
+        return ["trader", "forage", "chimp", "bonobo"].contains(args[i + 1]) ? args[i + 1] : nil
         #else
         return nil
         #endif

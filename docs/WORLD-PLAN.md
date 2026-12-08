@@ -1,6 +1,6 @@
 # Silbak's Clearing — Plan
 
-Status: phases 0 (decisions), 1 (coins), 2 (the figure), 3 (the clearing) and 4 (hut and trader) done 2026-12-06; phase 5 (forage) done 2026-12-07 · Owner: Oz · Written: 2026-12-06
+Status: phases 0 (decisions), 1 (coins), 2 (the figure), 3 (the clearing) and 4 (hut and trader) done 2026-12-06; phase 5 (forage) done 2026-12-07; phase 6 (primates and challenges) done 2026-12-08 · Owner: Oz · Written: 2026-12-06
 
 This plan covers the home base around the daily puzzle: a small clearing, seen from
 above in a three-quarter top-down view on an upright iPhone, where the player's ape
@@ -65,10 +65,12 @@ decides what a result is worth, and the engine only generates and grades.
 | Daily, one-guess solve (🥇) | +10 | `d1:<n>` | |
 | Archive solve | 3 | `a:<n>` | Once per archive puzzle, ever |
 | Forage solve | 2 | `f:<dateKey>:<k>`, k = 1…5 | Pays for the first 5 solves of the day, then 0 |
-| Challenge complete | 10–40 | `c:<challengeId>` | Set per challenge |
+| Challenge complete | 10–30 | `c:<dateKey>:<giver>` | Set per template (easy 10, medium 15, hard 25, the chimp's stricter rules +5). Only once today's daily is over (§5.6) |
 
 A daily-only day pays 5–30 (5 for a loss), and practice tops out at 10 (forage) plus
 a few archive solves. That keeps W4 true without making practice feel worthless.
+Challenges add at most 55 a day (two visitors), and only for a player who has
+finished today's daily, so skipping the daily still earns nothing from them.
 
 - **Only a game played to its last submit pays.** A daily left unfinished and settled
   as a loss at midnight pays nothing, since it wasn't played to the end.
@@ -151,6 +153,16 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
   never carries it: a half-played practice troop isn't worth a merge rule, and its
   coins already travel in the ledger. A missing or malformed `forage` field (one
   that isn't `isWellFormed`) is dropped on its own and keeps the rest of the record.
+- **Challenges are device-local too** (decided 2026-12-07). `PersistedState.challenges`,
+  added in envelope v7, holds today's accepted challenge games and the ids missed
+  today. The iCloud mirror never carries it. Completion travels in the ledger: a
+  visitor reads "Done" when `c:<dateKey>:<giver>` is there, from either device, and
+  two devices completing the same challenge write the same id, which the union keeps
+  once. A malformed game is dropped on its own and keeps the rest of the record.
+  - **An accepted hole.** A miss is recorded only on the device that missed, so a
+    second device could try the same troop again, already knowing the answer. It is
+    open only until midnight and worth at most 30. Closing it would need a synced
+    set of missed ids, which isn't worth it before the mirror exists.
 
 ## 4. Forage (practice troops)
 
@@ -213,9 +225,9 @@ single place.
 | **The research tent** | Archive | A field-station tent with a crate of old notebooks, matching DESIGN.md §6's field-station framing. This is the old Archive tab. |
 | **The tally tree** | Stats | A trunk carved with tally marks. The number of marks grows with your daily solves and its height with your best streak, so it says something before you open it. It holds the stats and the guess distribution; the reminder and How to play moved behind the gear (§8 #5). This is the old Stats tab. |
 | **Your hut** | The hut scene | Decorating (§5.5). |
-| **The trader** | The shop sheet | A stall with its shutters propped open and goods on the counter. No primate behind it yet: the mandrill comes with phase 6's species figures. |
+| **The trader** | The shop sheet | A stall with its shutters propped open and goods on the counter. No primate behind it yet: the mandrill moved to Later, so the stall stays without a keeper. |
 | **The foraging trail** | Forage | A woven basket of greens and figs on a mossy stump, beside a bamboo marker post carved with a knuckle print, where the path leaves the clearing (top right). §4. |
-| **Visiting primates** | A challenge sheet | §5.6. |
+| **Visiting primates** | A challenge sheet | A chimp on the left, above the stall's roof, and a bonobo on the right by the path's bend, both every day. Each idles in place and turns its side view toward your ape when it comes within 90pt. §5.6. |
 
 - **Tap a place:** your ape walks to it. Whenever your ape stands in a place's zone
   (within 34pt of its stand point, however it got there), the place is highlighted:
@@ -321,26 +333,84 @@ One screen, seen the same way as the clearing (built in phase 4):
 
 ### 5.6 Primates and challenges
 
-A few visiting species (draft: a chimp, a bonobo, a mandrill, a langur). Each is its
-own figure drawing on the same rendering rules, with its own few traits for variety.
-One or two visit at a time, and each offers a challenge.
+Built in phase 6 (2026-12-08). Two visitors come every day: a chimp and a bonobo.
+Each offers one challenge, a variant of a forage troop (W6). The code is
+`SilbakGame/Challenge.swift`.
 
 ```swift
-struct Challenge: Codable { let id: String; let giver: String; let text: String
-                            let source: Source   // .forage(band) | .archive(n) | .daily
-                            let rule: Rule       // .solveWithin(n) | .atOrUnderPar | .noLedger | .firstGuessScores(k)
-                            let reward: Int; let window: Window }  // .day(dateKey) | .week(isoWeek)
+enum Giver { case chimp, bonobo }
+enum ChallengeRule { case solveWithin(Int), noLedger, firstGuessScores(Int) }
+struct Challenge { let id /* "<dateKey>:<giver>" */; let giver; let dateKey; let template
+                   let difficulty: ForageDifficulty; let rule; let reward: Int; let text }
 ```
 
-- **Schedule:** challenges rotate on a schedule computed from the date, like the
-  daily, so everyone sees the same visitors and challenges on the same day with no
-  server.
-- **Catalog:** the app ships a catalog of challenge templates, and the date picks
-  which ones are offered.
-- **Daily challenges** never change how the daily plays. They only check the result
-  afterwards ("solve today's troop at or under par").
-- **`noLedger`** hides the ledger for that game only. It's the one rule that changes
-  the board, and it's allowed only on forage and archive challenges.
+- **The visitors.** They are drawn by `PanPainter` on the figure's rules (DESIGN.md §6).
+  - **Traits.** They reuse the gorilla's age, build and scar, so each trait means
+    the same thing. They carry no silver, and juveniles never visit.
+  - **The look.** Each day's look comes from
+    `hashStr("silbak::visitor::v1::<giver>::<dateKey>")`.
+- **The troop** is `generate(seedKey: "c:<dateKey>:<giver>", band:, par:)` at the
+  template's difficulty.
+  - It is in the forage namespace, so the engine is unchanged.
+  - It can't meet a forage seed, which is always 16 hex digits.
+  - Everyone gets the same troop on the same day.
+- **The rules.** Every rule also requires solving the troop.
+  - **`solveWithin(n)` is a real guess limit.** The board ends at the nth guess, and
+    the pips and "Solved 2/3" read `GameModel.guessLimit`. "At or under par" is
+    `solveWithin(par)`, so it needs no rule of its own.
+  - **`noLedger`** is enforced in the model, not only the view:
+    - `showsLedger` is false;
+    - `cycleMark` does nothing;
+    - the automatic marks are skipped;
+    - `isWellFormed` rejects a stored game that has marks.
+
+    The board shows only the Guesses tab, and the ledger tip never appears.
+  - **`firstGuessScores(k)`.** A first guess under k can no longer pay. The board says
+    so in its rule line ("Missed: first guess scored 2. Playing on for practice.")
+    and plays on. k = 3, from `ChallengeTuningTests`: ranking the troop by its traits
+    alone scores 3 or more on 44% of troops, and reading the clues lifts that.
+- **The catalog.** `ChallengeCatalog.standard` is a typed Swift table of 10 templates.
+  - **The chimp's** are stricter and pay 5 more: within 2 (easy), within 3 (medium)
+    and within 4 (hard), plus first guess ≥ 3 at easy and at medium.
+  - **The bonobo's** are no ledger at easy, medium and hard, plus make par at medium
+    (within 4) and hard (within 5).
+- **The schedule** uses only the date.
+  - A giver with N templates runs in cycles of N days, shuffled per cycle from
+    `hashStr("silbak::challenges::v1::<giver>::<cycle>")`.
+  - A cycle that would open with the template the last one closed on swaps its first
+    two.
+  - So no template comes up two days running, and each one comes once a cycle.
+- **The gate (W4).** Accept opens only once today's daily is over, won or lost.
+  - The visitors stand there all day, and until then the sheet reads "Play today's
+    troop first".
+  - A player who skips the daily earns nothing from challenges.
+- **One try, one day.**
+  - **Leaving and coming back.** Accepting with no guesses made costs nothing: you
+    can leave and resume. Leaving the board, or relaunching the app, resumes it.
+  - **Spending the try.** The first submit spends it. A board that fails its rule is
+    "Missed · back tomorrow", and Accept stays closed until the next day's
+    challenge.
+  - **At local midnight**, through `DayClock` and `refreshDay()`, today's
+    challenges close.
+    - An unfinished game is dropped, with no event.
+    - A board left open across midnight can still be played to the end. Its finish
+      pays nothing and writes nothing, and the result sheet reads "The chimp has
+      gone for the day. This one was for practice."
+- **Pay.** A pass pays `c:<dateKey>:<giver>` once (§3.1).
+  - The id is per giver per day, not per template, so a catalog changed mid-day
+    can't pay a giver twice.
+  - A challenge already paid on another device reads "Already paid on another
+    device." and pays nothing.
+- **Isolation.** A challenge `GameModel` is practice (`isPractice`). It writes only
+  through a `ChallengeSink`, which can't reach the streak, `played`, lifetime or
+  `current`.
+- **Achievements.** `ChallengeAchievements.unlocked(ledger:completing:)` returns the
+  five ids in IOS-PLAN §4.2. It is ready for Game Center, which isn't wired yet.
+- **Not in phase 6** (Later):
+  - the mandrill and a keeper for the stall;
+  - challenges about the daily ("solve today's troop at or under par") or an
+    archive puzzle;
+  - week-long windows.
 
 ## 6. The art
 
@@ -361,6 +431,13 @@ struct Challenge: Codable { let id: String; let giver: String; let text: String
   - Silver: saddle area on the back. It shows most in the back and side views, and
     as a shoulder edge from the front.
   - Scar: a cheek mark in the front and side views.
+- **Visitors** (phase 6). `PanPainter` draws the chimp and the bonobo on the same
+  poses and frames (no seated frames), keyed by `FigureKey.species`.
+  - **Size.** Each stands about 0.86 of a gorilla prime, with no crest and no hump.
+  - **The chimp** has a pale `--skin` face, big ears and a lighter muzzle.
+  - **The bonobo** has a `--fur-deep` face with lips mixed toward `--blood`, a
+    centre-parted crown, and a slimmer body on longer legs.
+  - **Age and scar** read as on a gorilla. An elder greys at the chin and back.
 - **Rendering.** At launch, each needed figure, view and frame is drawn into a
   texture at the screen's scale and cached (`FigureAtlas`). A troop of six plus your
   ape plus a visitor is at most a few hundred small textures. Today's troop (108
@@ -657,16 +734,106 @@ What the plan called for:
 
 ### Phase 6: Primates and challenges
 
-- `Challenge` and its schedule in `SilbakGame`, with tests (same challenges
-  everywhere on the same day, no double payout, windows closing).
-- Two or three species from the figure system, visiting the upper clearing.
-- Tap a primate and a challenge sheet opens. Accepting starts the variant, and a
-  result pays through the ledger.
-- Game Center achievements for challenges, added to IOS-PLAN §4.2.
+**Done 2026-12-08.** §5.6 has the design. The questions settled on the way are §8
+#14–#21.
+
+- **`SilbakEngine`:** unchanged.
+- **`SilbakGame`:**
+  - `Challenge.swift`: `Giver`, `ChallengeRule`, `ChallengeTemplate`,
+    `ChallengeCatalog.standard`, `Challenge`, `ChallengeSchedule` (the templates and
+    `VisitorLook`), `ChallengeGame`, `ChallengeRecord`, `ChallengeStatus`,
+    `ChallengeOutcome`, `ChallengeSink` and `ChallengeAchievements`.
+  - `EarnRules.challenge(_:at:)` and `challengesCompleted(ledger:)`.
+  - `PersistedState` v7, which adds the device-local `challenges`.
+  - `PlayerRecord`: `startChallenge`, `saveChallenge` and `finishChallenge` (drops
+    the game and pays or records the miss in one write). `rollOver` prunes other
+    days.
+  - `GameModel`: `challenge`, `guessLimit`, `showsLedger`, `challengeMissed` and
+    `challengeOutcome`.
+  - `AppState`: `challenges`, `challenge(_:)`, `visitor(_:)`, `challengeStatus(_:)`,
+    `startChallenge(_:)`, `challengeGames` and `challengeAchievements`.
+  - Tests:
+    - `ChallengeTests.swift`: the schedule, the gate, each rule, no double payout,
+      windows closing, one try, isolation from the daily, persistence and the
+      achievements;
+    - `ChallengeTuningTests.swift`: a non-assertive table that set k.
+- **The app:**
+  - `Species` and `FigureKey.species`, `PanPainter`, and the atlas prewarming today's
+    two visitors.
+  - The Figures sheet gets a Species picker, with 18 visitor cells per species.
+  - `Place.chimp` and `Place.bonobo`, placed by screenshot:
+    - the chimp's foot is at (0.33, 1.27) and its stand point at (0.42, 1.24);
+    - the bonobo's foot is at (0.79, 1.12) and its stand point at (0.70, 1.09);
+    - the upper-right tree moved out to (1.06, 1.06) and the food plant to
+      (0.20, 1.31).
+  - `ChallengeSheet` has one button: Accept, Resume, or a disabled "Play today's
+    troop first", "Done · paid N" or "Missed · back tomorrow". A first guess that
+    missed while the board is still open reads "Missed on the first guess. Resume
+    to play on for practice".
+  - `ChallengeView` (`Route.challenge(Giver)`).
+  - On the board, the title reads "Chimp · Medium · par 4", and a mono rule line sits
+    over the field notes.
+  - The result sheet gets `ChallengeCoinsView`.
+  - The VoiceOver place buttons gain Chimp and Bonobo rows.
+  - The coin popover adds "Visitors pay for their challenges once today's troop is
+    done."
+- **Debug flags:**
+  - `-SilbakOpen chimp|bonobo` opens that visitor's sheet.
+  - `-SilbakDayOffset <n>` moves the `DayClock` n days ahead, to watch a window
+    close. It is one-way: once a launch has rolled `current` over to the later day,
+    going back shows that earlier daily as unplayed. That is a debug artifact, not a
+    bug.
+  - `-SilbakFigureSpecies <gorilla|chimp|bonobo>` presets the Figures sheet.
+- **Verified in the Simulator** (iPhone 18 Pro, on the real store carried over from
+  phase 5, so the v6→v7 load kept everything):
+  - **The visitors** stand clear of the stall, the trailhead and the coin bar. The
+    bonobo turns to watch your ape, and tapping the chimp walks there and rings it.
+  - **The gate.** The sheet read "Play today's troop first" until the daily ended,
+    then opened.
+  - **A window closing.** With the chimp's challenge accepted, a
+    `-SilbakDayOffset 1` launch dropped the game, with no `c:` event, and brought
+    new visitors.
+  - **A miss.** The chimp's "first guess ≥ 3" got a first guess scoring 2. The rule
+    line said so and the board played on to a solve. The result sheet said "Missed:
+    first guess scored 2. Pays nothing.", and the sheet then said "Missed · back
+    tomorrow".
+  - **A pass, with a relaunch in the middle.** The bonobo's no-ledger board had no
+    Ledger tab, and its stored marks stayed empty. After one guess the app was
+    killed and relaunched: it resumed with the guess and still no ledger. The solve
+    paid `c:2026-12-08:bonobo` +15, and the result sheet, the purse (430) and "Done ·
+    paid 15" all agreed.
+  - **The daily untouched.** `state.json` was diffed against a snapshot taken after
+    the daily. The streak, `played`, lifetime, `current`, the hut, the build and the
+    forage troop were unchanged through every challenge step, and the only new coin
+    event was the `c:` payout.
+  - **The place buttons** (`-SilbakPlaceButtons`): "Missed" and "Done" rows, and
+    tapping one opens its sheet.
+  - **Reduce Motion:** tapping a visitor teleports your ape to it.
+  - **The Figures sheet**, filmstrip mode (see below for what wasn't looked at).
+- **Not verified:**
+  - **Real VoiceOver.** The rows were exercised through `-SilbakPlaceButtons`.
+  - **Two devices.** Completing on one and seeing "Done" on the other waits for the
+    iCloud mirror; the tests cover the merge.
+  - **A live midnight crossing.** The tests cover it, and the Simulator only saw a
+    relaunch a day ahead.
+  - **The "missed on the first guess" sheet line** was added after the run, so it
+    was not seen in the Simulator.
+  - **Small screens.** Only the iPhone 18 Pro was run.
+  - **Every Figures sheet cell.** The chimp's subadult rows and the bonobo's
+    elder rows were checked as filmstrips: every view and frame, the greying and
+    the scar, and no banana. The other cells were not looked through one by one.
+    The sheet's age picker still offers "juvenile" for visitors, which shows
+    nothing.
 
 ### Later
 
 - Seasonal items and challenge sets, tied to dates.
+- The mandrill (and a keeper for the stall). It needs its own art spike: its face
+  needs a blue that isn't in the token set.
+- More challenge sources and windows (§5.6):
+  - a check on today's daily ("solve today's troop at or under par");
+  - an archive puzzle, which needs a persisted archive slot first;
+  - week-long windows.
 - Your ape on the result sheet and in the widget.
 - Weather and time of day in the clearing, following the local clock.
 
@@ -703,3 +870,22 @@ What the plan called for:
 13. ~~**Does the forage troop sync.**~~ Resolved 2026-12-07: no, it is
     device-local; only its coins travel, in the ledger. Two devices foraging
     offline on one day may under-pay, and never over-pay (§3.2).
+14. ~~**Which species.**~~ Resolved 2026-12-07: the chimp and the bonobo, both every
+    day. The mandrill moved to Later.
+15. ~~**Which rules first.**~~ Resolved 2026-12-07: `solveWithin(n)` as a real guess
+    limit (at or under par folds into it), `noLedger`, and `firstGuessScores(k)`
+    with k = 3.
+16. ~~**Which sources.**~~ Resolved 2026-12-07: forage troops only, seeded
+    `c:<dateKey>:<giver>`. Daily and archive challenges moved to Later.
+17. ~~**The payout id and amounts.**~~ Resolved 2026-12-07: `c:<dateKey>:<giver>`,
+    paying easy 10, medium 15 and hard 25, with 5 more for the chimp's stricter
+    rules.
+18. ~~**When challenges open.**~~ Resolved 2026-12-07: once today's daily is over,
+    won or lost (W4).
+19. ~~**Windows and tries.**~~ Resolved 2026-12-07: one day, closing at local
+    midnight, and one try. The try is spent at the first submit.
+20. ~~**Does the challenge record sync.**~~ Resolved 2026-12-07: no, it is
+    device-local, and completion travels in the ledger. Repeating a miss on a second
+    device is an accepted hole (§3.2).
+21. ~~**The achievements.**~~ Resolved 2026-12-07: five ids under
+    `app.silbak.challenge.*` (IOS-PLAN §4.2).

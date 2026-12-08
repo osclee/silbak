@@ -6,8 +6,8 @@ import SilbakEngine
 /// import or iCloud mirror (plan phase 5) reads the same thing on both sides.
 public struct PersistedState: Codable, Equatable, Sendable {
     /// Envelope version. 2 (the web's, no coins), 3 (no lifetime, no
-    /// build), 4 (no hut) and 5 (no forage) migrate to 6; anything else
-    /// decodes as unreadable and starts clean.
+    /// build), 4 (no hut), 5 (no forage) and 6 (no challenges) migrate to
+    /// 7; anything else decodes as unreadable and starts clean.
     public var v: Int = PersistedState.version
     public var current: CurrentGame?
     public var streak: Streak
@@ -29,13 +29,17 @@ public struct PersistedState: Codable, Equatable, Sendable {
     /// by the terminal submit in the same write that pays. Device-local: the
     /// iCloud mirror must not carry or merge it.
     public var forage: ForageGame?
+    /// Today's accepted challenges and misses (WORLD-PLAN §5.6, v7).
+    /// Device-local like `forage`: the iCloud mirror must not carry or merge
+    /// it. A completed challenge's coins travel in the ledger.
+    public var challenges: ChallengeRecord
 
-    public static let version = 6
-    static let readableVersions: Set<Int> = [2, 3, 4, 5, 6]
+    public static let version = 7
+    static let readableVersions: Set<Int> = [2, 3, 4, 5, 6, 7]
     public static let empty = PersistedState(current: nil, streak: Streak(), played: [:])
 
     /// A nil `lifetime` is counted from `played`, as a migrated record is.
-    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, hut: HutLayout = .empty, forage: ForageGame? = nil) {
+    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, hut: HutLayout = .empty, forage: ForageGame? = nil, challenges: ChallengeRecord = .empty) {
         self.current = current
         self.streak = streak
         self.played = played
@@ -44,19 +48,21 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.build = build
         self.hut = hut
         self.forage = forage
+        self.challenges = challenges
     }
 
     enum CodingKeys: String, CodingKey {
-        case v, current, streak, played, coins, lifetime, build, hut, forage
+        case v, current, streak, played, coins, lifetime, build, hut, forage, challenges
     }
 
-    /// The ledger, the lifetime counters, the build, the hut and the forage
-    /// troop each decode on their own terms: missing (an older or web
-    /// payload) or unreadable, the ledger starts empty, the counters are
-    /// counted from `played`, the build is unpicked, the hut is bare and
-    /// there is no forage troop, and the rest of the record is kept. A forage
-    /// troop that parses but can't be resumed (`ForageGame.isWellFormed`) is
-    /// dropped too. Everything else fails the whole envelope, as before.
+    /// The ledger, the lifetime counters, the build, the hut, the forage
+    /// troop and the challenges each decode on their own terms: missing (an
+    /// older or web payload) or unreadable, the ledger starts empty, the
+    /// counters are counted from `played`, the build is unpicked, the hut is
+    /// bare, there is no forage troop and no challenge, and the rest of the
+    /// record is kept. A forage troop or challenge game that parses but can't
+    /// be resumed (`isWellFormed`) is dropped too. Everything else fails the
+    /// whole envelope, as before.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         v = try c.decode(Int.self, forKey: .v)
@@ -68,6 +74,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         build = (try? c.decodeIfPresent(Build.self, forKey: .build)) ?? nil
         hut = ((try? c.decodeIfPresent(HutLayout.self, forKey: .hut)) ?? nil) ?? .empty
         forage = ((try? c.decodeIfPresent(ForageGame.self, forKey: .forage)) ?? nil).flatMap { $0.isWellFormed ? $0 : nil }
+        challenges = ((try? c.decodeIfPresent(ChallengeRecord.self, forKey: .challenges)) ?? nil) ?? .empty
     }
 }
 

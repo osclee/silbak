@@ -126,6 +126,7 @@ struct FigurePainter {
     }
 
     func draw(_ root: inout GraphicsContext) {
+        if key.species != .gorilla { return PanPainter(key).draw(&root) }
         var ctx = root
         let s = figureScale(key.age)
         ctx.concatenate(scaled(about: FigureMetrics.anchor.x, FigureMetrics.anchor.y, s, s))
@@ -139,6 +140,7 @@ struct FigurePainter {
 
     /// The contact shadow's footprint, in the figure box.
     static func shadow(_ key: FigureKey) -> Path {
+        if key.species != .gorilla { return PanPainter.shadow(key) }
         let s = figureScale(key.age)
         let rx: CGFloat = key.pose.isSitting ? 34 : key.view == .side ? 40 : 27
         let w = rx * buildScale(key.build).sx

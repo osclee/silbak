@@ -4,13 +4,15 @@ import SilbakEngine
 /// The four traits a figure is drawn from, plus the id that seeds its flecks.
 struct FigureTraits: Hashable, Sendable {
     var id: Int
+    var species: Species = .gorilla
     var age: Age
     var build: Build
     var silver: Silver
     var scar: Bool
 
-    init(id: Int, age: Age, build: Build, silver: Silver, scar: Bool) {
+    init(id: Int, species: Species = .gorilla, age: Age, build: Build, silver: Silver, scar: Bool) {
         self.id = id
+        self.species = species
         self.age = age
         self.build = build
         self.silver = silver
@@ -22,7 +24,7 @@ struct FigureTraits: Hashable, Sendable {
     }
 
     func key(_ view: FigureView, _ pose: FigurePose) -> FigureKey {
-        FigureKey(id: id, age: age, build: build, silver: silver, scar: scar, view: view, pose: pose)
+        FigureKey(id: id, species: species, age: age, build: build, silver: silver, scar: scar, view: view, pose: pose)
     }
 }
 
