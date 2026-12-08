@@ -23,7 +23,7 @@ swift build -c release --product silbak-playtest
 .build/release/silbak-playtest guess <puzzleNumber> <id0,id1,...>
 ```
 
-From `ios/SilbakGame/`: `swift test` (~5s debug, ~1s release).
+From `ios/SilbakGame/`: `swift test` (~13s debug, ~1s release; the forage tests generate troops unoptimised).
 
 From `ios/` (the app, Mac only):
 
@@ -31,7 +31,7 @@ From `ios/` (the app, Mac only):
 xcodebuild build -project Silbak.xcodeproj -scheme Silbak -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath /tmp/SilbakDD
 ```
 
-Then launch `/tmp/SilbakDD/Build/Products/Debug-iphonesimulator/Silbak.app` in the Simulator. In debug builds the launch argument `-SilbakFreshState` swaps in an in-memory store, so a run starts from a clean player without wiping the app's data, and `-SilbakOpen <clearing|today|archive|stats|apes|figures|items|hut|trader>` opens on that screen, pushed over the clearing (`trader` opens the shop sheet over it) (for example `xcrun simctl launch booted app.silbak.Silbak -SilbakFreshState -SilbakOpen figures`). `-SilbakOpen clearing` skips a fresh player's first-launch board. Two more flags are for the clearing: `-SilbakPlaceButtons` shows the VoiceOver place buttons without VoiceOver, and `-SilbakApe <juvenile|subadult|prime|elder>` draws your ape at that age with the most silver it can carry. For the hut and the trader: `-SilbakCoins <n>` grants n test coins into the real record (event `t:<dateKey>:<n>`, so relaunching with the same flag the same day adds nothing; it is compiled out of release builds), and `-SilbakHutControls` shows the hut's VoiceOver stand-in controls without VoiceOver.
+Then launch `/tmp/SilbakDD/Build/Products/Debug-iphonesimulator/Silbak.app` in the Simulator. In debug builds the launch argument `-SilbakFreshState` swaps in an in-memory store, so a run starts from a clean player without wiping the app's data, and `-SilbakOpen <clearing|today|archive|stats|apes|figures|items|hut|trader|forage>` opens on that screen, pushed over the clearing (`trader` and `forage` open their sheets over it) (for example `xcrun simctl launch booted app.silbak.Silbak -SilbakFreshState -SilbakOpen figures`). `-SilbakOpen clearing` skips a fresh player's first-launch board. Two more flags are for the clearing: `-SilbakPlaceButtons` shows the VoiceOver place buttons without VoiceOver, and `-SilbakApe <juvenile|subadult|prime|elder>` draws your ape at that age with the most silver it can carry. For the hut and the trader: `-SilbakCoins <n>` grants n test coins into the real record (event `t:<dateKey>:<n>`, so relaunching with the same flag the same day adds nothing; it is compiled out of release builds), and `-SilbakHutControls` shows the hut's VoiceOver stand-in controls without VoiceOver. For forage: `-SilbakForageSeed <key>` plays that seed for every new troop, so its answer can be worked out off the device (`generate(seedKey:band:par:)` in a scratch package), and `-SilbakForagePaid <n>` records n forage solves today, to reach the cap; both are compiled out of release builds.
 
 The clearing logs to subsystem `app.silbak.Silbak`. The `clearing` category records each place opened by a confirming tap, how long its screen took to appear, and `hut paused` / `hut running` as the hut scene stops and starts. The `figures` category times the atlas prewarm. To read them:
 
@@ -58,6 +58,8 @@ The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`.
 
 `Tests/SilbakEngineTests/Fixtures/golden-v3.json` is the TypeScript engine's 365-day output, written by `scripts/export-golden.ts` (run instructions in the file). Per plan D12 the Swift engine now leads and may diverge on purpose: when it does, bump `engineVersion` and retire the golden test and fixture rather than regenerating them from TS. Until then a golden mismatch is a porting bug.
 
+**Practice troops** (`WORLD-PLAN.md` §4) come from `generate(seedKey:band:par:)`, which hashes `silbak::v{engineVersion}::forage::{seedKey}` and runs the same pipeline with the band and par it's given; the puzzle has `number: 0` and an empty `dateKey`. `band(weekday:)` and `par(weekday:)` expose the tables. It is additive: `generate(_:)` and the golden test are untouched, and `ForageTests` covers it.
+
 The solution boundary is a type: `generate` returns `GeneratedPuzzle { puzzle, solution }`, and `Puzzle` has no solution field. The game layer (phase 2) keeps `.solution` private to its model and hands views only `.puzzle`.
 
 Tuning constants (`noise` in `Troop.swift`; `bands`, `pars`, `dominanceMargin`, `dominanceCap` in `Select.swift`) were swept, not derived — see the root `CLAUDE.md` "Difficulty is tuned empirically" section, which applies here unchanged. The TS file comments carry the full history of each value.
@@ -67,16 +69,16 @@ Tuning constants (`noise` in `Troop.swift`; `bands`, `pars`, `dominanceMargin`, 
 `SilbakGame` replaces `apps/web/src/state/useGameStore.ts` and `lib/` (storage, stats, share, feedback text). Three `@MainActor @Observable` classes:
 
 - `AppState` — the root: owns the `PlayerRecord`, today's daily `GameModel`, and the `DayClock`. `refreshDay()` moves to a new daily when the local date changes; the app calls it when `scenePhase` becomes active, and `observeDayChanges()` once at launch for `.NSCalendarDayChanged`. `archiveGame(n)` returns a fresh archive game for `1..<today`, nil otherwise.
-- `GameModel` — one puzzle being played, daily or archive (`isArchive`). Views get `puzzle`, the board, history, marks; the solution is a private `@ObservationIgnored` property, published only once the game ends (`revealOrder`, `shareText`, `strokesVsPar`).
+- `GameModel` — one puzzle being played: daily, archive (`isArchive`) or a practice troop (`isPractice`, with `difficulty` and `seedKey`). Views get `puzzle`, the board, history, marks; the solution is a private `@ObservationIgnored` property, published only once the game ends (`revealOrder`, `shareText`, `strokesVsPar`).
 - `PlayerRecord` — the persisted `PersistedState` and its only writer. Archive games hold no reference to it, which is how D13 (archive never touches streak or played) is enforced.
 
 Semantics follow DESIGN.md v0.10 exactly: opening a day writes nothing; `submit()` is the only writer of `current`; the terminal submit records `played` and the streak in the same write; `applyRollover` is a safety net that never double-counts. The day rolls over at local midnight (`DayClock`, never UTC).
 
-`PersistedState` is the web's `silbak:v2` envelope plus `coins` (v3; a v2 payload loads with an empty ledger) plus `lifetime` and `build` (v4) plus `hut` (v5), otherwise the same JSON shape (string puzzle-number keys, `"ape:rung"` mark keys), stored as `Application Support/Silbak/state.json` by `FileStore`. An unreadable payload (bad JSON, another version, a field of the wrong type) loads as empty instead of throwing; a `current` that parses but describes an impossible board is dropped on its own, keeping the streak and played record. The phase 5 iCloud mirror should wrap a `PersistenceStore`.
+`PersistedState` is the web's `silbak:v2` envelope plus `coins` (v3; a v2 payload loads with an empty ledger) plus `lifetime` and `build` (v4) plus `hut` (v5) plus `forage` (v6, device-local), otherwise the same JSON shape (string puzzle-number keys, `"ape:rung"` mark keys), stored as `Application Support/Silbak/state.json` by `FileStore`. An unreadable payload (bad JSON, another version, a field of the wrong type) loads as empty instead of throwing; a `current` that parses but describes an impossible board is dropped on its own, keeping the streak and played record. The phase 5 iCloud mirror should wrap a `PersistenceStore`.
 
 **Coins** (`docs/WORLD-PLAN.md` W7, §3):
 - **The ledger.** `CoinLedger` (`Coins.swift`) is an append-only list of `CoinEvent`s. There is no stored balance, and two ledgers merge by union on event id.
-- **Earn ids** come from `EarnRules` (`EarnRules.swift`) and are deterministic (`d:`, `ds:`, `dp:`, `d1:`, `a:`), so a re-award or a two-device merge pays once.
+- **Earn ids** come from `EarnRules` (`EarnRules.swift`) and are deterministic (`d:`, `ds:`, `dp:`, `d1:`, `a:`, `f:`), so a re-award or a two-device merge pays once.
 - **Spends** get random `b:` ids, and `items` is derived from them. A merge can leave the balance negative. That blocks `spend` and never removes an item.
 - **Who writes.** The daily's terminal submit writes its coins in the same commit as `played` and the streak. Archive games get a `CoinWallet` that can only append earn events, never a `PlayerRecord`.
 - **What views see.** `GameModel.award` is the result sheet's breakdown, including whether an archive puzzle already paid.
@@ -107,13 +109,19 @@ Semantics follow DESIGN.md v0.10 exactly: opening a day writes nothing; `submit(
 - **Persistence.** `hut` decodes leniently, like `lifetime` and `build`. A malformed entry is dropped on its own.
 - **`AppState`** wraps `buy`, `place` and `putAway` with today's date and the clock, and exposes `catalog` and `inventory`.
 
+**Forage** (`docs/WORLD-PLAN.md` §4, phase 5):
+- **The troop.** `ForageGame` (`Forage.swift`) is the one unfinished practice troop: its seed, `ForageDifficulty` (easy, medium, hard = weekdays 1, 3, 6), and the band, par and `engineVersion` it was made with, so a retune can't change it mid-game, plus the board. `isWellFormed` rejects anything else, and it decodes leniently: a bad `forage` field is dropped on its own.
+- **Device-local.** `PersistedState.forage` is never carried by the iCloud mirror. Only its coins travel, in the ledger.
+- **Who writes.** A forage `GameModel` gets a `ForageSink`, a narrow handle like `CoinWallet`: `save` writes progress only if the seed still matches, and `finish` clears the troop and, on a solve, pays the next free `f:<dateKey>:<k>` id (k = 1…5, `EarnRules.forage`) in one commit. It can't reach the streak, `played` or lifetime.
+- **`AppState`** owns `forage` (restored at launch), `startForage` (replaces any troop; seeds come from an injectable `seeds` closure, 16 random hex digits by default), `abandonForage`, `unfinishedForage`, `foragePaidToday` and `forageCap`.
+
 Tests inject `InMemoryStore` and a movable clock (`Tests/SilbakGameTests/Support.swift`) and read the answer from `generate(_:).solution` directly — tests may know it, views may not.
 
 ## The app
 
 `Silbak/` keeps the web's pieces but arranges them for a phone game (DESIGN.md §7, "iOS"; IOS-PLAN phase 4.5). `BoardView` is a one-screen board: the wordmark and troop line in the nav bar with a ? button, the field notes, `LadderView` (`Ladder.tsx` + `Rung.tsx`), then a notebook panel whose Guesses and Ledger tabs hold the history and `LedgerView` (`DeductionGrid.tsx`). `ActionBar` is pinned in the bottom safe-area inset. While playing it shows the last count (the count-up lives in its `CountView`), the guess pips, par and Submit. Once the game ends it shows the summary, Share and Results. `ResultSheet` is the end-of-game sheet. Under the grid it lists the game's coins line by line, then the total and the purse, in mist and paper, never banana. `HowToPlayView` holds the four ? cards. `StatsView` is the tally tree's screen (tiles, distribution, vs par). `ArchiveView` groups the archive by month and pushes `Route.archivePuzzle(n)`, which reuses `BoardView` with `stats: nil`. Debug-only `DevApesView` and `DevFiguresView` are sheets behind the gear.
 
-**The root** is a `NavigationStack(path:)` rooted at `ClearingView` (`RootView` in `SilbakApp.swift`). `Navigator` (`World/Navigator.swift`, in the environment) owns the path of `Route`s (`today`, `archive`, `stats`, `archivePuzzle`, `hut`, `apes`, `figures`, `items`) and the sheets over the clearing (`settingsOpen`, `shopOpen`). Its jobs:
+**The root** is a `NavigationStack(path:)` rooted at `ClearingView` (`RootView` in `SilbakApp.swift`). `Navigator` (`World/Navigator.swift`, in the environment) owns the path of `Route`s (`today`, `archive`, `stats`, `archivePuzzle`, `hut`, `forage`, `apes`, `figures`, `items`) and the sheets over the clearing (`settingsOpen`, `shopOpen`, `forageOpen`). Its jobs:
 - **Launch.** A new player gets `[.today]` with `firstVisit`, which hides the back button until the daily ends.
 - **Reminder taps.** `NotificationRouter` is the `UNUserNotificationCenterDelegate`, set in `App.init`. A reminder's `userInfo["route"] == "today"` calls `showToday()`, cold or warm. A tap that arrives before `attach` waits for it. The router is `@MainActor` with an isolated conformance, and its delegate methods are the synchronous completion-handler forms. Keep them that way: an `async` delegate method has Swift's `@objc` thunk call UIKit's handler from a task, off the main thread, and UIKit aborts with "Call must be made on main thread" on a cold or backgrounded tap.
 - **The back button.** iOS 26 shows a bare chevron as the system back button, so pushed screens use `.clearingBackButton()`, a "Clearing" button of their own. A `UINavigationController` extension keeps the edge swipe, gated by `Navigator.backLocked`.
@@ -139,6 +147,7 @@ Tests inject `InMemoryStore` and a movable clock (`Tests/SilbakGameTests/Support
   - **The shell.** `ClearingView` makes the scene once and keeps it. It feeds a `Model` from `AppState`, and drives the pause through `setRunning`, since SpriteView reads `isPaused` only at creation. The scene pauses when the path isn't empty or the app isn't active.
   - **The chrome.** `ClearingView` also holds the top bar (coins with an earning popover, and the gear → `SettingsSheet`: reminder, How to play, Debug), the place buttons for VoiceOver and Switch Control, and `BuildPicker`.
   - **The trader.** The stall sets `navigator.shopOpen`, which opens `ShopSheet`: the catalog, a detail panel, and a confirmation before `app.buy`. Its pictures are `ItemIcon`, the item drawings in a live `Canvas`.
+  - **The trail.** The trailhead (`TrailPainter.swift`, `Prop.trailhead`) sets `navigator.forageOpen`, which opens `ForageSheet`: today's pay, a Resume card for an unfinished troop, and a card per difficulty with its par. Starting one calls `app.startForage` and pushes `Route.forage`, which is `ForageView`: `BoardView` with `stats: nil`, keyed by the game's identity so "Another troop" gets a fresh board even on a repeated debug seed. The result sheet's `ForageCoinsView` shows the pay and "n of 5 paid today", with no share line, streak or countdown.
   - **The hut.** It pushes `Route.hut`, which is `HutView`.
     - `HutGeometry` (in `HutPainter.swift`) lays out the eave, wall, floor, doorway, your ape's spot and the mirror from the view size, in 54 × 40 design-unit tiles. `HutPainter` draws the interior, the grid and the mirror, baked through `WorldAtlas.bake`.
     - `HutScene` is SpriteKit (`.resizeFill`, one screen). Item sprites come from `WorldAtlas.item`, anchored at their footprint's front edge, which is also their depth. Floor items carry shadow sprites. Your `ApeNode` is rendered at twice the screen scale, because the hut draws it larger.

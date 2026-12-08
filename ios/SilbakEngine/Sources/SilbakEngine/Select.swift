@@ -30,6 +30,12 @@ public func bandForDateKey(_ dateKey: String) -> Band {
     bands[CivilDate.weekday(dateKey)]
 }
 
+/// The band for a weekday (0 = Sunday), for troops that have no date:
+/// forage takes Monday's, Wednesday's or Saturday's (WORLD-PLAN §4).
+public func band(weekday: Int) -> Band {
+    bands[weekday]
+}
+
 /// Expected guesses per weekday (0 = Sunday) — the "par" on the share line
 /// and result card (DESIGN.md §5). Set from the v3 blind-playtest medians,
 /// not from the solver.
@@ -37,6 +43,11 @@ private let pars = [3, 3, 4, 4, 4, 4, 5]
 
 public func parForDateKey(_ dateKey: String) -> Int {
     pars[CivilDate.weekday(dateKey)]
+}
+
+/// The par for a weekday (0 = Sunday), the partner of `band(weekday:)`.
+public func par(weekday: Int) -> Int {
+    pars[weekday]
 }
 
 private let maxClues = 4

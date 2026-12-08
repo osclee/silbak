@@ -3,8 +3,8 @@ import SilbakEngine
 import SilbakGame
 import TipKit
 
-/// One puzzle's board — the daily or an archive day, identical apart from the
-/// title and the result sheet's stats. Built to fit one screen: field notes,
+/// One puzzle's board — the daily, an archive day or a practice troop,
+/// identical apart from the title and the result sheet. Built to fit one screen: field notes,
 /// the six rungs, and an action bar pinned above the tab bar. The guesses
 /// and the ledger share a panel under the ladder.
 struct BoardView: View {
@@ -55,7 +55,11 @@ struct BoardView: View {
         .toolbarBackground(Theme.paper, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                BoardTitle(number: game.puzzle.number, dateKey: game.dateKey)
+                if let difficulty = game.difficulty {
+                    ForageTitle(difficulty: difficulty, par: game.puzzle.par)
+                } else {
+                    BoardTitle(number: game.puzzle.number, dateKey: game.dateKey)
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showHelp = true } label: {
@@ -86,6 +90,22 @@ struct BoardTitle: View {
         VStack(spacing: 0) {
             Wordmark(size: 22, cut: 1)
             Text("Troop #\(number) · \(shortDateLabel(dateKey))")
+                .monoLabel(Theme.moss, size: 10)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A practice troop's title: the wordmark over "Forage · Medium · par 4".
+/// It has no number and no date.
+struct ForageTitle: View {
+    let difficulty: ForageDifficulty
+    let par: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Wordmark(size: 22, cut: 1)
+            Text("Forage · \(difficulty.title) · par \(par)")
                 .monoLabel(Theme.moss, size: 10)
         }
         .accessibilityElement(children: .combine)

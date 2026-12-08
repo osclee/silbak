@@ -7,6 +7,8 @@ import SilbakGame
 /// full screen over it with a "Clearing" back button.
 enum Route: Hashable {
     case today, archive, stats, hut
+    /// The practice troop on the board (WORLD-PLAN §4).
+    case forage
     case archivePuzzle(Int)
     /// Debug sheets, behind the gear.
     case apes, figures, items
@@ -18,6 +20,7 @@ enum Route: Hashable {
         case .archive, .archivePuzzle: .tent
         case .stats: .tallyTree
         case .hut: .hut
+        case .forage: .trail
         case .apes, .figures, .items: nil
         }
     }
@@ -47,6 +50,8 @@ final class Navigator {
     /// something else opens.
     var settingsOpen = false
     var shopOpen = false
+    /// The foraging trail's difficulty picker.
+    var forageOpen = false
 
     @ObservationIgnored private var openedAt: ContinuousClock.Instant?
     static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
@@ -56,6 +61,7 @@ final class Navigator {
         openedAt = .now
         settingsOpen = false
         shopOpen = false
+        forageOpen = false
         path = [route]
     }
 
@@ -64,6 +70,7 @@ final class Navigator {
     func showToday() {
         settingsOpen = false
         shopOpen = false
+        forageOpen = false
         if path != [.today] { path = [.today] }
     }
 

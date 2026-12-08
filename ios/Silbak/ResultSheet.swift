@@ -7,10 +7,13 @@ import SilbakGame
 /// the daily — how long until the next troop. On a loss the ladder behind it
 /// has already traded itself into the true order, so there's no list here.
 /// The full stats live on the tally tree's screen. The daily's sheet is
-/// also how a new player first reaches the clearing (W15).
+/// also how a new player first reaches the clearing (W15). A practice
+/// troop's sheet (WORLD-PLAN §4) shows what it paid and how many of today's
+/// five have paid, with no share line, no streak and no countdown, and
+/// offers another troop.
 struct ResultSheet: View {
     let game: GameModel
-    /// The player's daily record; nil for archive play, which has none.
+    /// The player's daily record; nil for archive and practice play.
     var stats: Stats?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var app
@@ -33,9 +36,9 @@ struct ResultSheet: View {
                     .font(.silbak(.mono, 14, relativeTo: .subheadline))
                     .foregroundStyle(Theme.mist)
 
-                if let share = game.shareText {
-                    // The share text minus its header line: the same grid the player sends.
-                    Text(share.split(separator: "\n").dropFirst().joined(separator: "\n"))
+                if let grid = game.grid {
+                    // The same grid the share text carries (practice has none).
+                    Text(grid.map { row in row.map { $0 ? "🍌" : "🪨" }.joined() }.joined(separator: "\n"))
                         .font(.system(size: 26))
                         .lineSpacing(6)
                         .accessibilityHidden(true)
@@ -47,7 +50,10 @@ struct ResultSheet: View {
                         .foregroundStyle(Theme.mist)
                 }
 
-                if let award = game.award, !award.lines.isEmpty {
+                if game.isPractice {
+                    ForageCoinsView(award: game.award, solved: solved, paidToday: app.foragePaidToday,
+                                    cap: app.forageCap, balance: app.balance)
+                } else if let award = game.award, !award.lines.isEmpty {
                     CoinAwardView(award: award, number: game.puzzle.number, balance: app.balance)
                 }
 
@@ -77,23 +83,7 @@ struct ResultSheet: View {
                     }
                     .accessibilityElement(children: .combine)
 
-                    Button {
-                        dismiss()
-                        navigator.backToClearing()
-                    } label: {
-                        Text("Back to the clearing")
-                            .font(.silbak(.display, 17, relativeTo: .headline))
-                            .tracking(0.5)
-                            .textCase(.uppercase)
-                            .foregroundStyle(Theme.paper)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .padding(.vertical, Theme.space1)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    // Not banana: Share is the sheet's one primary action.
-                    .relief(Theme.bark, edge: Theme.reliefEdgeBark)
-                    .padding(.horizontal, Theme.space5)
+                    backButton
 
                     Button("See all stats") {
                         dismiss()
@@ -104,6 +94,20 @@ struct ResultSheet: View {
                     .underline()
                     .frame(minHeight: 44)
                 }
+
+                if game.isPractice, let difficulty = game.difficulty {
+                    // Share's slot: practice has no share line, so the next
+                    // troop is the sheet's one primary action.
+                    Button("Another troop") {
+                        dismiss()
+                        app.startForage(difficulty, seedKey: ForageSheet.debugSeed())
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.horizontal, Theme.space5)
+                    .accessibilityHint("Starts another \(difficulty.title.lowercased()) troop")
+
+                    backButton
+                }
             }
             .padding(.horizontal, Theme.space4)
             .padding(.bottom, Theme.space5)
@@ -113,6 +117,27 @@ struct ResultSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.card)
+    }
+
+    private var backButton: some View {
+        Button {
+            dismiss()
+            navigator.backToClearing()
+        } label: {
+            Text("Back to the clearing")
+                .font(.silbak(.display, 17, relativeTo: .headline))
+                .tracking(0.5)
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.paper)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.vertical, Theme.space1)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // Not banana: Share (or, for practice, Another troop) is the
+        // sheet's one primary action.
+        .relief(Theme.bark, edge: Theme.reliefEdgeBark)
+        .padding(.horizontal, Theme.space5)
     }
 
     private var headline: String {
@@ -182,5 +207,51 @@ private struct CoinAwardView: View {
                 .padding(.top, 2)
         }
         .frame(maxWidth: 260)
+    }
+}
+
+/// What a practice troop paid (WORLD-PLAN §3.1, §4): its one line, or why
+/// it paid nothing, then how many of today's five have paid and the purse.
+/// Mist and paper only, never banana.
+private struct ForageCoinsView: View {
+    let award: CoinAward?
+    let solved: Bool
+    let paidToday: Int
+    let cap: Int
+    let balance: Int
+
+    var body: some View {
+        VStack(spacing: Theme.space1) {
+            if let award, award.paidTotal > 0 {
+                ForEach(award.lines, id: \.event.id) { line in
+                    HStack {
+                        Text(line.label)
+                        Spacer()
+                        Text("+\(line.event.amount)")
+                    }
+                    .font(.silbak(.monoMedium, 15, relativeTo: .subheadline))
+                    .foregroundStyle(Theme.paper)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(line.label), \(line.event.amount) coins")
+                }
+                note("\(paidToday) of \(cap) paid today")
+            } else if solved {
+                note("Today's \(cap) are paid. This one was for practice.")
+            } else {
+                note("Forage pays on a solve. \(paidToday) of \(cap) paid today.")
+            }
+            Text("\(balance) in your purse")
+                .monoLabel(Theme.mist, size: 11)
+                .padding(.top, 2)
+        }
+        .frame(maxWidth: 260)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.silbak(.mono, 13, relativeTo: .footnote))
+            .foregroundStyle(Theme.mist)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

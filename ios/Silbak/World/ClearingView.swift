@@ -34,7 +34,7 @@ struct ClearingView: View {
         }
         .overlay(alignment: .bottom) {
             if showsPlaceButtons {
-                PlaceButtons(over: app.daily.isOver, seated: seatedNames) { open($0, walk: false) }
+                PlaceButtons(over: app.daily.isOver, seated: seatedNames, forage: ForageSheet.summary(app)) { open($0, walk: false) }
                     .padding(.horizontal, Theme.space4)
                     .padding(.bottom, Theme.space2)
             }
@@ -58,6 +58,7 @@ struct ClearingView: View {
         }
         .sheet(isPresented: $navigator.settingsOpen) { SettingsSheet() }
         .sheet(isPresented: $navigator.shopOpen) { ShopSheet() }
+        .sheet(isPresented: $navigator.forageOpen) { ForageSheet() }
         .sheet(isPresented: .constant(needsBuild)) {
             BuildPicker(ape: playerApe(build: .solid)) { app.player.chooseBuild($0) }
         }
@@ -74,6 +75,9 @@ struct ClearingView: View {
         case .trader:
             navigator.settingsOpen = false
             navigator.shopOpen = true
+        case .trail:
+            navigator.settingsOpen = false
+            navigator.forageOpen = true
         }
     }
 
@@ -170,7 +174,7 @@ private struct ClearingTopBar: View {
             .accessibilityLabel("\(app.balance) coins")
             .accessibilityHint("How coins are earned")
             .popover(isPresented: $showEarning) {
-                Text("Every daily you finish pays, and solving pays more. Each archive solve pays once.")
+                Text("Every daily you finish pays, and solving pays more. Each archive solve pays once. Forage pays for your first five solves each day.")
                     .font(.silbak(.body, 15))
                     .foregroundStyle(Theme.forest)
                     .fixedSize(horizontal: false, vertical: true)
@@ -216,6 +220,8 @@ struct CoinGlyph: View {
 private struct PlaceButtons: View {
     let over: Bool
     let seated: [String]
+    /// The trail's state: a troop to resume, or how much today has paid.
+    let forage: String
     var open: (Place) -> Void
 
     var body: some View {
@@ -225,6 +231,7 @@ private struct PlaceButtons: View {
             button(.tallyTree, "Tally tree", value: "Stats")
             button(.hut, "Your hut", value: "Furnish it")
             button(.trader, "Trader", value: "Buy things for your hut")
+            button(.trail, "Foraging trail", value: forage)
         }
     }
 

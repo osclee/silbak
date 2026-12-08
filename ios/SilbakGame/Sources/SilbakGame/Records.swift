@@ -6,8 +6,8 @@ import SilbakEngine
 /// import or iCloud mirror (plan phase 5) reads the same thing on both sides.
 public struct PersistedState: Codable, Equatable, Sendable {
     /// Envelope version. 2 (the web's, no coins), 3 (no lifetime, no
-    /// build) and 4 (no hut) migrate to 5; anything else decodes as
-    /// unreadable and starts clean.
+    /// build), 4 (no hut) and 5 (no forage) migrate to 6; anything else
+    /// decodes as unreadable and starts clean.
     public var v: Int = PersistedState.version
     public var current: CurrentGame?
     public var streak: Streak
@@ -25,13 +25,17 @@ public struct PersistedState: Codable, Equatable, Sendable {
     /// Where each item stands in your hut (WORLD-PLAN §5.5, v5). What you
     /// own isn't here: that is the ledger's spends.
     public var hut: HutLayout
+    /// The practice troop in progress, if any (WORLD-PLAN §4, v6). Cleared
+    /// by the terminal submit in the same write that pays. Device-local: the
+    /// iCloud mirror must not carry or merge it.
+    public var forage: ForageGame?
 
-    public static let version = 5
-    static let readableVersions: Set<Int> = [2, 3, 4, 5]
+    public static let version = 6
+    static let readableVersions: Set<Int> = [2, 3, 4, 5, 6]
     public static let empty = PersistedState(current: nil, streak: Streak(), played: [:])
 
     /// A nil `lifetime` is counted from `played`, as a migrated record is.
-    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, hut: HutLayout = .empty) {
+    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, hut: HutLayout = .empty, forage: ForageGame? = nil) {
         self.current = current
         self.streak = streak
         self.played = played
@@ -39,17 +43,20 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.lifetime = lifetime ?? Lifetime(counting: played)
         self.build = build
         self.hut = hut
+        self.forage = forage
     }
 
     enum CodingKeys: String, CodingKey {
-        case v, current, streak, played, coins, lifetime, build, hut
+        case v, current, streak, played, coins, lifetime, build, hut, forage
     }
 
-    /// The ledger, the lifetime counters, the build and the hut each decode
-    /// on their own terms: missing (an older or web payload) or unreadable,
-    /// the ledger starts empty, the counters are counted from `played`, the
-    /// build is unpicked and the hut is bare, and the rest of the record is
-    /// kept. Everything else fails the whole envelope, as before.
+    /// The ledger, the lifetime counters, the build, the hut and the forage
+    /// troop each decode on their own terms: missing (an older or web
+    /// payload) or unreadable, the ledger starts empty, the counters are
+    /// counted from `played`, the build is unpicked, the hut is bare and
+    /// there is no forage troop, and the rest of the record is kept. A forage
+    /// troop that parses but can't be resumed (`ForageGame.isWellFormed`) is
+    /// dropped too. Everything else fails the whole envelope, as before.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         v = try c.decode(Int.self, forKey: .v)
@@ -60,6 +67,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         lifetime = ((try? c.decodeIfPresent(Lifetime.self, forKey: .lifetime)) ?? nil) ?? Lifetime(counting: played)
         build = (try? c.decodeIfPresent(Build.self, forKey: .build)) ?? nil
         hut = ((try? c.decodeIfPresent(HutLayout.self, forKey: .hut)) ?? nil) ?? .empty
+        forage = ((try? c.decodeIfPresent(ForageGame.self, forKey: .forage)) ?? nil).flatMap { $0.isWellFormed ? $0 : nil }
     }
 }
 

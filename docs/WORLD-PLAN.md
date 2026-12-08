@@ -1,6 +1,6 @@
 # Silbak's Clearing — Plan
 
-Status: phases 0 (decisions), 1 (coins), 2 (the figure), 3 (the clearing) and 4 (hut and trader) done 2026-12-06 · Owner: Oz · Written: 2026-12-06
+Status: phases 0 (decisions), 1 (coins), 2 (the figure), 3 (the clearing) and 4 (hut and trader) done 2026-12-06; phase 5 (forage) done 2026-12-07 · Owner: Oz · Written: 2026-12-06
 
 This plan covers the home base around the daily puzzle: a small clearing, seen from
 above in a three-quarter top-down view on an upright iPhone, where the player's ape
@@ -40,7 +40,7 @@ clearing's art follows) and `docs/IOS-PLAN.md` (the app this is built into).
 
 ```
 ios/SilbakEngine   + generate(seedKey:band:par:)  — practice troops (§4); daily path untouched
-ios/SilbakGame     + CoinLedger, EarnRules, Inventory, HutLayout, Challenge, ForageModel,
+ios/SilbakGame     + CoinLedger, EarnRules, Inventory, HutLayout, Challenge, ForageGame,
                      PlayerApe (§5.3) — all pure, Foundation only, unit-tested
 ios/Silbak         + Figure/   ApeFigure and friends: trait-driven vector drawings, three views,
                                walk poses, texture baking (§6)
@@ -95,7 +95,10 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
   on one device or two, is the same event and the union keeps one copy.
 - **The forage cap is enforced by the id, not by a counter.** There are only five forage
   ids per day, so two devices foraging offline on the same day can't pay more than
-  five between them once they merge.
+  five between them once they merge. The same ids can under-pay: each device takes
+  the first id it hasn't used, so three solves on one and two on the other make
+  `f:<d>:1…3` and `f:<d>:1…2`, and the union keeps three. That is accepted (decided
+  2026-12-07): practice pays a little, and the cap must never be exceeded.
 - **Spend ids are random** (`b:<uuid>`), since two purchases of the same item are two
   events.
 - **Inventory is derived from spends,** with no separate list to drift out of step.
@@ -143,20 +146,43 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
     non-negative amount) is dropped on its own.
   - An unknown id prefix is kept, so an older build never strips what a newer one
     wrote.
+- **The forage troop is device-local** (decided 2026-12-07). `PersistedState.forage`,
+  added in envelope v6, holds the one unfinished practice troop. The iCloud mirror
+  never carries it: a half-played practice troop isn't worth a merge rule, and its
+  coins already travel in the ledger. A missing or malformed `forage` field (one
+  that isn't `isWellFormed`) is dropped on its own and keeps the rest of the record.
 
 ## 4. Forage (practice troops)
 
-- The engine gains `generate(seedKey:band:par:)`, which hashes
+- **The engine.** `generate(seedKey:band:par:)` hashes
   `silbak::v{V}::forage::{seedKey}` and takes the band and par explicitly instead
-  of reading them from a date. `generate(dateKey)` is unchanged, so the golden
-  snapshot doesn't move.
-- The player picks a difficulty (Easy / Medium / Hard, mapped to the Monday,
-  Wednesday and Saturday bands), and the seed is random.
-- A forage troop looks and plays exactly like the daily: the same board, ledger and
-  count. Its result sheet shows coins earned and "n of 5 paid today", with no
-  share line and no streak.
-- The current forage game persists like archive play does, so leaving the app
-  doesn't throw it away.
+  of reading them from a date. The `forage::` namespace keeps a date used as a seed
+  from reproducing that day's daily. `generate(dateKey)` is unchanged, so the golden
+  snapshot doesn't move. `band(weekday:)` and `par(weekday:)` expose the tables.
+- **Difficulty.** The player picks Easy, Medium or Hard: the Monday, Wednesday and
+  Saturday bands and pars (3, 4 and 5). The seed is 16 random hex digits.
+- **The troop keeps its terms.** `ForageGame` stores its band, par and
+  `engineVersion` beside the seed, so a retune or an engine bump can't change a troop
+  mid-game. A stored troop from another engine version is dropped on load.
+- **Play.** A forage troop looks and plays like the daily: the same board, ledger and
+  count. The title reads "Forage · Easy · par 3". `GameModel.isPractice` is true, and
+  the game writes only through `ForageSink`, a narrow handle like the archive's
+  `CoinWallet`, so it can't reach the streak, `played` or lifetime.
+- **Pay.** A solve pays 2 through the next free `f:<dateKey>:<k>` id, in the same
+  write that clears the troop. A loss, an abandoned troop and a solve past the
+  fifth pay nothing.
+- **The trail** (decided 2026-12-07) opens the picker, a sheet over the clearing
+  like the trader's: today's pay ("n of 5 paid today · 2 coins a solve", or
+  "Today's 5 are paid · troops still play, for practice"), then a card per
+  difficulty showing its par. Nothing is greyed once the cap is reached.
+- **One troop at a time.** An unfinished troop gets a Resume card at the top of the
+  picker. Starting another over one with guesses asks "Leave this troop? It pays
+  nothing."; an untouched troop is replaced without asking.
+- **The result sheet** shows the solve's line, "n of 5 paid today" and the purse,
+  or why it paid nothing. There is no share line, streak or countdown. Its primary
+  button is "Another troop" (same difficulty), then "Back to the clearing".
+- **Persistence.** The current troop persists across launches (§3.2,
+  device-local).
 
 ## 5. The clearing
 
@@ -188,7 +214,7 @@ single place.
 | **The tally tree** | Stats | A trunk carved with tally marks. The number of marks grows with your daily solves and its height with your best streak, so it says something before you open it. It holds the stats and the guess distribution; the reminder and How to play moved behind the gear (§8 #5). This is the old Stats tab. |
 | **Your hut** | The hut scene | Decorating (§5.5). |
 | **The trader** | The shop sheet | A stall with its shutters propped open and goods on the counter. No primate behind it yet: the mandrill comes with phase 6's species figures. |
-| **The foraging trail** | Forage | §4. |
+| **The foraging trail** | Forage | A woven basket of greens and figs on a mossy stump, beside a bamboo marker post carved with a knuckle print, where the path leaves the clearing (top right). §4. |
 | **Visiting primates** | A challenge sheet | §5.6. |
 
 - **Tap a place:** your ape walks to it. Whenever your ape stands in a place's zone
@@ -581,11 +607,53 @@ What the plan called for:
 
 ### Phase 5: Forage
 
-- The engine gains `generate(seedKey:band:par:)` (§4), with a test that daily output
-  is unchanged.
-- The foraging trail opens a difficulty picker, then the board. `GameModel` gains
-  `isPractice` beside `isArchive`.
-- Forage solves pay through the ledger's capped ids.
+**Done 2026-12-07.**
+
+- **`SilbakEngine`:** `generate(seedKey:band:par:)`, `band(weekday:)` and
+  `par(weekday:)` (§4). `ForageTests` covers 300 seeds per difficulty: determinism,
+  distinct troops, the namespace, landing in band, the invariants, and variety. The
+  golden test is unchanged and still passes.
+- **`SilbakGame`:**
+  - `ForageDifficulty`, `ForageGame` and `ForageSink` (`Forage.swift`).
+  - `EarnRules.forage(on:ledger:)` and `foragePaid(on:ledger:)`, with the cap of 5.
+  - `PersistedState` v6, which adds the device-local `forage`.
+  - `PlayerRecord`: `startForage`, `saveForage`, `finishForage` (clears the troop
+    and pays in one write) and `abandonForage`.
+  - `GameModel`: `isPractice`, `difficulty`, `seedKey`, and `grid`.
+  - `AppState`: `forage`, `startForage`, `abandonForage`, `unfinishedForage`,
+    `foragePaidToday`, `forageCap`.
+  - Tests: `ForageTests.swift` (pay and the cap, isolation from the daily record,
+    persistence and the lenient decode).
+- **The app:**
+  - The trailhead prop (`TrailPainter.swift`) at the top right of the upper
+    clearing. The upper tree and an understory clump moved to make room.
+  - `Place.trail` with a VoiceOver place button whose value is "n of 5 paid
+    today", "Today's 5 paid" or "Resume easy".
+  - `ForageSheet` (the picker), `ForageView` (`Route.forage`), the board's
+    `ForageTitle`, and the result sheet's `ForageCoinsView` and "Another troop".
+  - The coin popover adds "Forage pays for your first five solves each day."
+- **Debug flags:** `-SilbakOpen forage` opens the picker;
+  `-SilbakForageSeed <key>` plays that seed every time, so its answer can be
+  worked out off the device; `-SilbakForagePaid <n>` grants n forage solves today.
+- **Verified in the Simulator:**
+  - a troop at each difficulty, with the title and par;
+  - solves paying 2 up to the fifth, and the sixth paying 0 with "Today's 5 are
+    paid. This one was for practice.", and the picker's capped line;
+  - a loss sheet ("Forage pays on a solve.");
+  - "Another troop" starting a fresh board;
+  - a relaunch mid-game on the real store: the troop, its guess and the Resume
+    card came back;
+  - "Leave this troop?" replacing the troop with no coin event;
+  - the daily's streak, lifetime, `current` and `played` unchanged through all of
+    it (read from `state.json`);
+  - the place button via `-SilbakPlaceButtons`;
+  - Reduce Motion: the walk to the trailhead teleports, the count lands without
+    counting up, and the loss ladder shows the true order at once.
+- **Not verified:**
+  - Real VoiceOver. The place button was exercised through `-SilbakPlaceButtons`.
+  - Two devices foraging on the same day. That waits for the iCloud mirror; the
+    tests cover the ledger merge.
+  - Small screens: only the iPhone 18 Pro was run.
 
 ### Phase 6: Primates and challenges
 
@@ -625,3 +693,13 @@ What the plan called for:
 9. ~~**Duplicates.**~~ Resolved 2026-12-06: one of each item. Two devices buying the
    same item offline get the later purchase refunded by a deterministic
    `r:<spend id>` event (§3.2).
+10. ~~**What the trailhead looks like.**~~ Resolved 2026-12-07: a woven basket on a
+    mossy stump beside a bamboo marker post (§5.2).
+11. ~~**How the difficulty is picked.**~~ Resolved 2026-12-07: a sheet over the
+    clearing, each card showing its par (§4).
+12. ~~**What happens to an unfinished troop.**~~ Resolved 2026-12-07: the picker
+    offers to resume it, and starting another over one with guesses asks first.
+    Abandoning pays nothing.
+13. ~~**Does the forage troop sync.**~~ Resolved 2026-12-07: no, it is
+    device-local; only its coins travel, in the ledger. Two devices foraging
+    offline on one day may under-pay, and never over-pay (§3.2).
