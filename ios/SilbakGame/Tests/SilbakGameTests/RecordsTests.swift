@@ -20,6 +20,13 @@ struct RecordsTests {
         #expect(applyRollover(state, today: "2026-09-25") == state)
     }
 
+    /// A later day's game only arrives by an iCloud merge, from a device in
+    /// a time zone past midnight: it isn't over, so it isn't settled.
+    @Test func rolloverLeavesALaterDay() {
+        let state = PersistedState(current: unfinished("2026-09-26", guesses: 2), streak: Streak(count: 3, max: 3, lastPlayedKey: "2026-09-24"), played: [:])
+        #expect(applyRollover(state, today: "2026-09-25") == state)
+    }
+
     @Test func rolloverDropsAnUnplayedDay() {
         let state = PersistedState(current: unfinished("2026-09-24", guesses: 0), streak: Streak(count: 3, max: 3, lastPlayedKey: "2026-09-23"), played: [:])
         let next = applyRollover(state, today: "2026-09-25")

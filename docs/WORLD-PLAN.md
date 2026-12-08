@@ -266,7 +266,8 @@ days, so `PersistedState` (v4) carries `lifetime` (`played`, `solved`,
 `atOrUnderPar`, `lastBanana`) and the chosen `build`. Each day's result is counted
 once, in the same write as `played` and the streak. Counters only grow, so the
 iCloud mirror (IOS-PLAN phase 5) merges them by taking the larger of each counter
-and OR-ing `lastBanana`; `build` takes the most recent choice.
+and OR-ing `lastBanana`; `build` takes the most recent choice, by the
+`buildAt` stamp (milliseconds) that `chooseBuild` writes beside it (2026-12-08).
 
 ### 5.4 Look
 
