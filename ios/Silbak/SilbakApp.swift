@@ -13,6 +13,7 @@ struct SilbakApp: App {
         GameTips.configure()
         let app = AppState(store: Self.store())
         Self.grantDebugCoins(app)
+        Self.grantDebugForagePaid(app)
         _app = State(initialValue: app)
         // Before launch finishes, so a reminder tap that launches the app
         // still reaches the router.
@@ -62,6 +63,17 @@ struct SilbakApp: App {
         }
         #endif
     }
+
+    /// Debug builds launched with `-SilbakForagePaid <n>` pre-pay n of today's
+    /// five forage solves, so the cap can be reached in one solve.
+    private static func grantDebugForagePaid(_ app: AppState) {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-SilbakForagePaid"), i + 1 < args.count, let n = Int(args[i + 1]) {
+            app.player.grantForagePaid(n, today: app.todayKey)
+        }
+        #endif
+    }
 }
 
 /// The app's one navigation stack, rooted at the clearing (WORLD-PLAN W12,
@@ -105,6 +117,7 @@ struct RootView: View {
             if let game = app.archiveGame(n) { ArchivePuzzleView(game: game) }
         case .stats: StatsView().clearingBackButton()
         case .hut: HutView().clearingBackButton()
+        case .forage: ForageView()
         #if DEBUG
         case .apes: DevApesView().clearingBackButton()
         case .figures: DevFiguresView().clearingBackButton()
@@ -118,8 +131,8 @@ struct RootView: View {
     private func launch() {
         guard !launched else { return }
         launched = true
-        if Self.debugShop() {
-            navigator.shopOpen = true
+        if let sheet = Self.debugSheet() {
+            if sheet == "trader" { navigator.shopOpen = true } else { navigator.forageOpen = true }
         } else if let route = Self.debugRoute() {
             if let route { navigator.path = [route] }
         } else if app.player.isNewPlayer {
@@ -130,14 +143,15 @@ struct RootView: View {
         NotificationRouter.shared.attach(navigator)
     }
 
-    /// `-SilbakOpen trader`: the shop sheet over the clearing.
-    private static func debugShop() -> Bool {
+    /// `-SilbakOpen trader` or `-SilbakOpen forage`: that place's sheet over
+    /// the clearing (the shop, or the trail's difficulty picker).
+    private static func debugSheet() -> String? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-SilbakOpen"), i + 1 < args.count else { return false }
-        return args[i + 1] == "trader"
+        guard let i = args.firstIndex(of: "-SilbakOpen"), i + 1 < args.count else { return nil }
+        return ["trader", "forage"].contains(args[i + 1]) ? args[i + 1] : nil
         #else
-        return false
+        return nil
         #endif
     }
 

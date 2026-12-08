@@ -173,6 +173,8 @@ enum Prop: Hashable, Sendable {
     case tallyTree(marks: Int, tier: Int)
     case hut
     case stall
+    /// The foraging trail's head: a basket on a stump by a marker post.
+    case trailhead
     case log(width: Int)
 
     var size: CGSize {
@@ -191,6 +193,7 @@ enum Prop: Hashable, Sendable {
         case .tallyTree(_, let tier): CGSize(width: 150, height: 150 + CGFloat(tier) * 11)
         case .hut: CGSize(width: 176, height: 156)
         case .stall: CGSize(width: 156, height: 136)
+        case .trailhead: CGSize(width: 96, height: 104)
         case .log(let w): CGSize(width: CGFloat(w), height: 40)
         }
     }
@@ -211,6 +214,7 @@ enum Prop: Hashable, Sendable {
         case .tallyTree(_, let tier): P(75, 144 + CGFloat(tier) * 11)
         case .hut: P(88, 150)
         case .stall: P(78, 130)
+        case .trailhead: P(50, 96)
         case .log(let w): P(CGFloat(w) / 2, 32)
         }
     }
@@ -234,6 +238,7 @@ enum Prop: Hashable, Sendable {
         case .tallyTree(_, let tier): CGRect(x: 30, y: 132 + CGFloat(tier) * 11, width: 100, height: 20)
         case .hut: CGRect(x: 20, y: 140, width: 146, height: 14)
         case .stall: CGRect(x: 18, y: 120, width: 128, height: 14)
+        case .trailhead: CGRect(x: 18, y: 88, width: 72, height: 12)
         case .log(let w): CGRect(x: 6, y: 26, width: CGFloat(w) - 4, height: 10)
         }
     }
@@ -249,6 +254,7 @@ enum Prop: Hashable, Sendable {
         case .tallyTree(let marks, let tier): WorldPainter.tallyTree(&ctx, marks: marks, tier: tier)
         case .hut: WorldPainter.hut(&ctx)
         case .stall: WorldPainter.stall(&ctx)
+        case .trailhead: WorldPainter.trailhead(&ctx)
         case .log(let w): WorldPainter.log(&ctx, width: CGFloat(w))
         }
     }

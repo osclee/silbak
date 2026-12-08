@@ -132,6 +132,7 @@ final class ClearingScene: SKScene {
         places[.tent] = addProp(.tent, at: layout.tentFoot)
         places[.hut] = addProp(.hut, at: layout.hutFoot)
         places[.trader] = addProp(.stall, at: layout.stallFoot)
+        places[.trail] = addProp(.trailhead, at: layout.trailFoot)
         placeTally()
 
         addAtmosphere(layout)
@@ -410,7 +411,7 @@ final class ClearingScene: SKScene {
             || troop.values.contains(where: { $0.calculateAccumulatedFrame().insetBy(dx: -4, dy: -4).contains(p) }) {
             return .troop
         }
-        for place in [Place.tent, .tallyTree, .hut, .trader] {
+        for place in [Place.tent, .tallyTree, .hut, .trader, .trail] {
             if let node = places[place], node.calculateAccumulatedFrame().insetBy(dx: -4, dy: -4).contains(p) { return place }
         }
         return nil

@@ -62,6 +62,36 @@ public func generate(_ dateKey: String) -> GeneratedPuzzle {
     return GeneratedPuzzle(puzzle: puzzle, solution: Solution(order: trueOrder))
 }
 
+/// A practice troop ("Forage", WORLD-PLAN §4): the daily's pipeline with
+/// the band and par passed in rather than read from a weekday. The seed is
+/// namespaced (`silbak::v{V}::forage::{seedKey}`), and a date key never
+/// contains `forage::`, so no seed key reproduces a daily. Pure and
+/// deterministic, like `generate(_:)`: the same seed key, band and par give
+/// the same troop. The caller supplies the randomness, as the seed key.
+///
+/// A forage troop has no puzzle number and no date: `number` is 0 and
+/// `dateKey` is empty. Its identity (seed, difficulty) lives in the game
+/// layer.
+public func generate(seedKey: String, band: Band, par: Int) -> GeneratedPuzzle {
+    let rng = SeededRandom(seed: hashStr("silbak::v\(engineVersion)::forage::\(seedKey)"))
+
+    let troop = buildTroop(rng)
+    let trueOrder = computeTrueOrder(troop, rng)
+    let candidates = candidateClues(trueOrder, troop)
+    let (clues, space) = selectClues(candidates, allPermutations, band, rng)
+
+    let puzzle = Puzzle(
+        number: 0,
+        dateKey: "",
+        engineVersion: engineVersion,
+        troop: troop,
+        clues: clues,
+        space: space,
+        par: par
+    )
+    return GeneratedPuzzle(puzzle: puzzle, solution: Solution(order: trueOrder))
+}
+
 /// The puzzle without its solution — the only form views should ever hold.
 public func stripSolution(_ generated: GeneratedPuzzle) -> Puzzle {
     generated.puzzle

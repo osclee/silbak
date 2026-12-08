@@ -3,7 +3,7 @@ import CoreGraphics
 /// The places in the clearing that open something, in the order WORLD-PLAN
 /// §5.2 lists them (which is also the VoiceOver button order).
 enum Place: String, CaseIterable, Identifiable, Sendable {
-    case troop, tent, tallyTree, hut, trader
+    case troop, tent, tallyTree, hut, trader, trail
 
     var id: String { rawValue }
 }
@@ -78,6 +78,9 @@ struct ClearingLayout: Equatable {
     var tentFoot: CGPoint { pt(0.25, 0.5) }
     var tallyFoot: CGPoint { pt(0.8, 0.5) }
     var stallFoot: CGPoint { pt(0.36, 1.07) }
+    /// The trailhead's basket and marker post, beside the path where it
+    /// leaves the clearing through the trees at the top (phase 5).
+    var trailFoot: CGPoint { pt(0.75, 1.26) }
     /// The log the troop sits on once the daily is over.
     var logFoot: CGPoint { pt(0.5, 0.385) }
     /// Where your ape stands at launch: beside today's troop.
@@ -99,6 +102,7 @@ struct ClearingLayout: Equatable {
         case .tallyTree: pt(0.68, 0.47)
         case .hut: pt(0.5, 0.61)
         case .trader: pt(0.46, 1.02)
+        case .trail: pt(0.62, 1.23)
         }
     }
 
@@ -135,9 +139,10 @@ struct ClearingLayout: Equatable {
         add(0.46, 1.41, 1, 1.0)
         add(0.8, 1.44, 0, 1.0)
         add(0.95, 1.47, 2, 0.95)
-        // A couple standing in the upper clearing, for depth.
+        // A couple standing in the upper clearing, for depth. The right one
+        // stands clear of the trailhead.
         add(0.14, 1.12, 1, 0.8)
-        add(0.86, 1.2, 0, 0.75)
+        add(0.9, 1.08, 0, 0.75)
         return spots
     }
 
@@ -158,7 +163,7 @@ struct ClearingLayout: Equatable {
                                           (0.02, 1.2), (0.08, 1.26), (0.03, 1.36)]
         let right: [(CGFloat, CGFloat)] = [(0.96, 0.1), (0.99, 0.2), (1.05, 0.28), (0.98, 0.41), (0.99, 0.6),
                                            (0.92, 0.64), (0.97, 0.79), (0.91, 0.86), (0.98, 1.0), (0.9, 1.05),
-                                           (0.97, 1.18), (0.92, 1.24), (0.98, 1.34)]
+                                           (0.97, 1.18), (0.97, 1.23), (0.98, 1.34)]
         for (i, (u, v)) in left.enumerated() { add(u, v, i, 1.15 + CGFloat(i % 3) * 0.15) }
         for (i, (u, v)) in right.enumerated() { add(u, v, i + 2, 1.15 + CGFloat((i + 1) % 3) * 0.15) }
         // Across the top, either side of the trail's gap.

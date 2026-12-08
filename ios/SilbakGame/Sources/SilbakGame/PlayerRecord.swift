@@ -3,9 +3,10 @@ import Observation
 import SilbakEngine
 
 /// The player's persisted record — streak, played history, today's daily in
-/// progress, the coin ledger — and the one writer of it. Daily `GameModel`s
-/// write through here; archive games never touch it (plan D13) beyond the
-/// earn-only `CoinWallet` that `AppState.archiveGame` hands them.
+/// progress, the coin ledger, the forage troop — and the one writer of it.
+/// Daily `GameModel`s write through here; archive games never touch it
+/// (plan D13) beyond the earn-only `CoinWallet` that `AppState.archiveGame`
+/// hands them, and forage games beyond their `ForageSink`.
 @MainActor
 @Observable
 public final class PlayerRecord {
@@ -150,7 +151,76 @@ public final class PlayerRecord {
         commit(next)
     }
 
+    // MARK: Forage (WORLD-PLAN phase 5)
+
+    /// The practice troop in progress, if any.
+    public var forage: ForageGame? { state.forage }
+
+    /// How many of `today`'s forage payouts the ledger already holds.
+    public func foragePaid(on today: String) -> Int {
+        EarnRules.foragePaid(on: today, ledger: state.coins)
+    }
+
+    /// Starts a practice troop, replacing (abandoning) any unfinished one.
+    /// An abandoned troop pays nothing.
+    func startForage(_ game: ForageGame) {
+        var next = state
+        next.forage = game
+        commit(next)
+    }
+
+    /// Saves a troop's progress, if it is still the current one: a model
+    /// left over from an abandoned troop can't bring it back.
+    func saveForage(_ game: ForageGame) {
+        guard state.forage?.seedKey == game.seedKey, state.forage != game else { return }
+        var next = state
+        next.forage = game
+        commit(next)
+    }
+
+    /// Ends the current troop in one write: clears it and, on a solve, pays
+    /// the next free `f:<today>:<k>`, if any is left. Returns the events
+    /// added. A troop that is no longer current (abandoned) pays nothing.
+    func finishForage(seedKey: String, solved: Bool, today: String) -> [CoinEvent] {
+        guard state.forage?.seedKey == seedKey else { return [] }
+        var next = state
+        next.forage = nil
+        var added: [CoinEvent] = []
+        if solved, let line = EarnRules.forage(on: today, ledger: next.coins) {
+            (next.coins, added) = next.coins.adding([line.event])
+        }
+        commit(next)
+        return added
+    }
+
+    /// Drops the unfinished troop. It pays nothing.
+    public func abandonForage() {
+        guard state.forage != nil else { return }
+        var next = state
+        next.forage = nil
+        commit(next)
+    }
+
+    /// A forage game's handle on this record: its progress and its one
+    /// payout, never the daily record.
+    func forageSink(today: @escaping @MainActor () -> String) -> ForageSink {
+        ForageSink(
+            today: today,
+            save: { [weak self] game in self?.saveForage(game) },
+            finish: { [weak self] seedKey, solved, day in self?.finishForage(seedKey: seedKey, solved: solved, today: day) ?? [] }
+        )
+    }
+
     #if DEBUG
+    /// Pre-pays `count` of today's forage ids (`-SilbakForagePaid <n>`), so
+    /// the cap can be reached in one solve.
+    public func grantForagePaid(_ count: Int, today: String) {
+        let events = EarnRules.forageIds(on: today).prefix(max(0, count)).map {
+            CoinEvent(id: $0, amount: EarnRules.forageSolved, at: today)
+        }
+        earn(Array(events))
+    }
+
     /// Test coins for debug builds (`-SilbakCoins <n>`), so the trader can be
     /// tried without playing dailies. The id is fixed per day and amount, so
     /// relaunching with the same flag adds nothing.

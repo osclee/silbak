@@ -299,7 +299,7 @@ struct HutPersistenceTests {
     @Test func aV4RecordLoadsWithABareHut() {
         let raw = #"{"v":4,"streak":{"count":1,"max":1,"lastPlayedKey":"2026-09-24"},"played":{},"coins":[{"id":"d:9","amount":5,"at":"2026-09-24"}],"build":"heavy"}"#
         let state = PersistedState.decode(Data(raw.utf8))
-        #expect(state.v == 5)
+        #expect(state.v == PersistedState.version)
         #expect(state.hut == .empty)
         #expect(state.build == .heavy)
         #expect(state.coins.balance == 5)

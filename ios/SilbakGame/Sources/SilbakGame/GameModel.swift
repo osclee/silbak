@@ -1,8 +1,9 @@
 import Observation
 import SilbakEngine
 
-/// One puzzle being played — the daily or an archive day, handled the same
-/// way apart from `isArchive`. Port of `apps/web/src/state/useGameStore.ts`.
+/// One puzzle being played — the daily, an archive day or a practice troop,
+/// handled the same way apart from `isArchive` and `isPractice`. Port of
+/// `apps/web/src/state/useGameStore.ts`.
 ///
 /// The solution is a private, observation-ignored stored property: no view
 /// can read it, and nothing about it is published until the game ends
@@ -13,6 +14,14 @@ import SilbakEngine
 public final class GameModel {
     public let puzzle: Puzzle
     public let isArchive: Bool
+    /// A forage troop (WORLD-PLAN §4): practice that pays a little, through
+    /// capped ledger ids, and never touches the streak, `played` or the
+    /// lifetime counters. It has no number, no date and no share text.
+    public let isPractice: Bool
+    /// The practice troop's difficulty and seed; nil for the daily and the
+    /// archive.
+    public let difficulty: ForageDifficulty?
+    public let seedKey: String?
     /// `arrangement[rung]` is the ape standing on that rung; rung 0 is the silverback.
     public private(set) var arrangement: [ApeId]
     /// The rung picked for tap-to-swap, if any.
@@ -33,29 +42,49 @@ public final class GameModel {
     /// Archive play's one write: coins. Nil for the daily, which pays
     /// through `player`.
     @ObservationIgnored private let wallet: CoinWallet?
+    /// A practice troop's writes: its progress and its capped payout.
+    @ObservationIgnored private let forageSink: ForageSink?
+    /// The practice troop as it was opened: seed, difficulty, band, par.
+    @ObservationIgnored private let forageBase: ForageGame?
 
     /// Today's (or any day's) daily, resuming saved progress for that day.
     public static func daily(_ dateKey: String, player: PlayerRecord) -> GameModel {
-        GameModel(generate(dateKey), player: player, wallet: nil)
+        GameModel(generate(dateKey), player: player, wallet: nil, forage: nil)
     }
 
     /// An archive day: fresh board, nothing persisted, no streak effect. A
     /// solve pays through `wallet` if there is one.
     public static func archive(_ dateKey: String, wallet: CoinWallet? = nil) -> GameModel {
-        GameModel(generate(dateKey), player: nil, wallet: wallet)
+        GameModel(generate(dateKey), player: nil, wallet: wallet, forage: nil)
     }
 
-    private init(_ generated: GeneratedPuzzle, player: PlayerRecord?, wallet: CoinWallet?) {
+    /// A practice troop, resuming whatever `game` holds. Its writes go
+    /// through `sink` only.
+    static func forage(_ game: ForageGame, sink: ForageSink) -> GameModel {
+        GameModel(game.generated(), player: nil, wallet: nil, forage: (game, sink))
+    }
+
+    private init(_ generated: GeneratedPuzzle, player: PlayerRecord?, wallet: CoinWallet?, forage: (game: ForageGame, sink: ForageSink)?) {
         puzzle = stripSolution(generated)
         solution = generated.solution
         self.player = player
         self.wallet = wallet
-        isArchive = player == nil
+        forageSink = forage?.sink
+        forageBase = forage?.game
+        isPractice = forage != nil
+        isArchive = player == nil && forage == nil
+        difficulty = forage?.game.difficulty
+        seedKey = forage?.game.seedKey
         selected = nil
 
         // Opening a day deliberately writes nothing: only a submit creates
         // `current`, so an opened-but-unplayed day leaves no trace.
-        if let saved = player?.current(for: puzzle.dateKey) {
+        if let saved = forage?.game {
+            arrangement = saved.arrangement
+            history = saved.history
+            status = saved.status
+            marks = saved.marks
+        } else if let saved = player?.current(for: puzzle.dateKey) {
             arrangement = saved.arrangement
             history = saved.history
             status = saved.status
@@ -127,7 +156,14 @@ public final class GameModel {
         if status != .playing { revealOrder = solution.order }
 
         let current = CurrentGame(dateKey: dateKey, arrangement: arrangement, history: history, status: status, marks: marks)
-        if let player {
+        if let forageSink, let progress = forageProgress {
+            if isOver {
+                let added = forageSink.finish(progress.seedKey, status == .won, forageSink.today())
+                award = CoinAward(lines: added.map { CoinLine(event: $0, label: "Forage solve") }, paid: Set(added.map(\.id)))
+            } else {
+                forageSink.save(progress)
+            }
+        } else if let player {
             let lines = isOver ? dailyLines() : []
             let added = player.saveSubmit(current, puzzle: puzzle, earned: lines.map(\.event))
             if isOver { award = CoinAward(lines: lines, paid: Set(added.map(\.id))) }
@@ -149,6 +185,18 @@ public final class GameModel {
         case .yes: marks[cell] = nil
         }
         player?.saveMarks(marks, for: dateKey)
+        if let forageSink, let progress = forageProgress { forageSink.save(progress) }
+    }
+
+    /// The practice troop as it now stands, for saving; nil for the daily
+    /// and the archive.
+    private var forageProgress: ForageGame? {
+        guard var game = forageBase else { return nil }
+        game.arrangement = arrangement
+        game.history = history
+        game.status = status
+        game.marks = marks
+        return game
     }
 
     // MARK: Results
@@ -157,13 +205,16 @@ public final class GameModel {
     /// it's built from would collapse the difficulty curve mid-game
     /// (DESIGN.md §2), so it's nil while playing.
     public var shareText: String? {
+        guard isOver, !isPractice, let grid else { return nil }
+        return shareGrid(grid, solved: status == .won, puzzleNumber: puzzle.number, par: puzzle.par)
+    }
+
+    /// The banana/rock rows, one per guess, once the game is over: the share
+    /// grid without its header, for every kind of game. A practice troop has
+    /// no share text (WORLD-PLAN §4) but still shows its grid.
+    public var grid: [[Bool]]? {
         guard isOver else { return nil }
-        return shareGrid(
-            history.map { gradeMask($0.arrangement, solution) },
-            solved: status == .won,
-            puzzleNumber: puzzle.number,
-            par: puzzle.par
-        )
+        return history.map { gradeMask($0.arrangement, solution) }
     }
 
     /// guesses − par once over; a loss counts as `maxGuesses + 1`.
