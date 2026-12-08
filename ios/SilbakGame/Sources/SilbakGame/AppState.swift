@@ -19,15 +19,24 @@ public final class AppState {
     /// from the record at launch while unfinished; once finished it stays
     /// here, for the result sheet, until another starts.
     public private(set) var forage: GameModel?
+    /// Each visitor's challenge on the board, if any (WORLD-PLAN §5.6).
+    /// Restored from the record at launch while unfinished; once finished
+    /// it stays, for the result sheet, until that giver's next challenge
+    /// starts. A board left open past midnight keeps its model, so it can
+    /// be played to the end (it then pays nothing).
+    public private(set) var challengeGames: [Giver: GameModel] = [:]
+    /// What the visitors' challenges are picked from.
+    public let challengeCatalog: ChallengeCatalog
 
     @ObservationIgnored private let clock: DayClock
     @ObservationIgnored private let seeds: () -> String
     @ObservationIgnored private var dayObserver: (any NSObjectProtocol)?
 
     /// `seeds` makes each new forage troop's seed key; tests pass fixed ones.
-    public init(store: any PersistenceStore, clock: DayClock = .system, catalog: ItemCatalog = .standard, seeds: @escaping () -> String = AppState.randomSeedKey) {
+    public init(store: any PersistenceStore, clock: DayClock = .system, catalog: ItemCatalog = .standard, challengeCatalog: ChallengeCatalog = .standard, seeds: @escaping () -> String = AppState.randomSeedKey) {
         self.clock = clock
         self.seeds = seeds
+        self.challengeCatalog = challengeCatalog
         let today = clock.todayKey()
         let player = PlayerRecord(store: store, catalog: catalog)
         player.rollOver(to: today)
@@ -35,6 +44,9 @@ public final class AppState {
         todayKey = today
         daily = .daily(today, player: player)
         forage = player.forage.map { .forage($0, sink: player.forageSink { [clock] in clock.todayKey() }) }
+        for game in player.challenges.games {
+            challengeGames[game.challenge.giver] = .challenge(game, sink: player.challengeSink { [clock] in clock.todayKey() })
+        }
     }
 
     public var todayNumber: Int { puzzleNumber(todayKey) }
@@ -79,6 +91,61 @@ public final class AppState {
     /// How many of today's forage solves have paid, out of `forageCap`.
     public var foragePaidToday: Int { player.foragePaid(on: clock.todayKey()) }
     public var forageCap: Int { EarnRules.forageDailyCap }
+
+    // MARK: Challenges (WORLD-PLAN phase 6)
+
+    /// Today's visitors' challenges, one per giver, the same on every device.
+    public var challenges: [Challenge] {
+        ChallengeSchedule.challenges(on: todayKey, catalog: challengeCatalog)
+    }
+
+    /// The giver's challenge today.
+    public func challenge(_ giver: Giver) -> Challenge? {
+        ChallengeSchedule.challenge(giver, on: todayKey, catalog: challengeCatalog)
+    }
+
+    /// How the giver looks today.
+    public func visitor(_ giver: Giver) -> VisitorLook {
+        ChallengeSchedule.visitor(giver, on: todayKey)
+    }
+
+    /// Where the giver's challenge stands today. Paid (here or on another
+    /// device) beats missed beats accepted; otherwise it waits for today's
+    /// daily to end (W4), then is open.
+    public func challengeStatus(_ giver: Giver) -> ChallengeStatus? {
+        guard let challenge = challenge(giver) else { return nil }
+        if player.coins.contains(challenge.ledgerId) { return .completed }
+        if player.challenges.missed.contains(challenge.id) { return .missed }
+        if let game = player.challenges.game(challenge.id) { return .playing(guesses: game.troop.history.count) }
+        return daily.isOver ? .open : .waiting
+    }
+
+    /// Accepts (or resumes) the giver's challenge and returns its board. Nil
+    /// while today's daily is still playing, once it is paid or missed, or
+    /// if there is no such challenge. A resumed game keeps the terms it was
+    /// accepted with.
+    @discardableResult
+    public func startChallenge(_ giver: Giver) -> GameModel? {
+        guard let challenge = challenge(giver), let status = challengeStatus(giver) else { return nil }
+        switch status {
+        case .waiting, .completed, .missed:
+            return nil
+        case .playing:
+            if let model = challengeGames[giver], model.challenge?.id == challenge.id, !model.isOver { return model }
+        case .open:
+            break
+        }
+        let game = player.startChallenge(ChallengeGame(challenge: challenge))
+        let model = GameModel.challenge(game, sink: player.challengeSink { [clock] in clock.todayKey() })
+        challengeGames[giver] = model
+        return model
+    }
+
+    /// The challenge achievements the record has earned (IOS-PLAN §4.2),
+    /// for Game Center once it is wired (IOS-PLAN phase 5).
+    public func challengeAchievements(completing challenge: Challenge? = nil) -> Set<String> {
+        ChallengeAchievements.unlocked(ledger: player.coins, completing: challenge)
+    }
 
     /// 16 random hex digits.
     public nonisolated static func randomSeedKey() -> String {

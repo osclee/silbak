@@ -19,12 +19,13 @@ struct DevFiguresView: View {
     @State private var paused = false
     @State private var stepFrame = 0
     @State private var age = Self.argument("-SilbakFigureAge").flatMap(Age.init)
+    @State private var species = Self.argument("-SilbakFigureSpecies").flatMap(Species.init) ?? .gorilla
     @Environment(\.displayScale) private var displayScale
 
     private var size: CGFloat { FigureMetrics.size * (zoomed ? 3 : 1) }
 
-    /// `-SilbakFigureAge <age>` and `-SilbakFigureMode <animate|filmstrip>`
-    /// preset the sheet, so a Simulator run can screenshot one age at a time.
+    /// `-SilbakFigureAge <age>`, `-SilbakFigureSpecies <gorilla|chimp|bonobo>`
+    /// and `-SilbakFigureMode <animate|filmstrip>` preset the sheet, so a Simulator run can screenshot one age at a time.
     private static func argument(_ name: String) -> String? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
@@ -35,11 +36,13 @@ struct DevFiguresView: View {
         Group {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.space4) {
-                    Text("Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped; last is seated, front only.")
+                    Text(species == .gorilla
+                         ? "Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped; last is seated, front only."
+                         : "Every visitor's age × build × scar: side, front, back and right, at 48pt on grass. Visitors never sit and carry no silver.")
                         .font(.silbak(.body, 15))
                         .foregroundStyle(Theme.moss)
                     controls
-                    ForEach(DevTraits.rows.filter { age == nil || $0.0 == age }, id: \.0) { rowAge, cells in
+                    ForEach((species == .gorilla ? DevTraits.rows : DevTraits.visitorRows).filter { age == nil || $0.0 == age }, id: \.0) { rowAge, cells in
                         Text(rowAge.rawValue).monoLabel(Theme.moss, size: 13)
                         ForEach(cells) { cell in
                             card(cell)
@@ -59,6 +62,10 @@ struct DevFiguresView: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: Theme.space2) {
+            Picker("Species", selection: $species) {
+                ForEach(Species.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
             Picker("Mode", selection: $mode) {
                 Text("Animate").tag(Mode.animate)
                 Text("Filmstrip").tag(Mode.filmstrip)
@@ -110,12 +117,12 @@ struct DevFiguresView: View {
         TimelineView(.periodic(from: .distantPast, by: 1 / FigureMetrics.walkFPS)) { context in
             let pose = pose(at: context.date)
             FlowRow(spacing: Theme.space1) {
-                portrait(cell)
+                if species == .gorilla { portrait(cell) }
                 tile(key(cell, .side, pose), size: size)
                 tile(key(cell, .front, pose), size: size)
                 tile(key(cell, .back, pose), size: size)
                 tile(key(cell, .side, pose), size: size, mirrored: true)
-                tile(key(cell, .front, sitPose(at: context.date)), size: size)
+                if species == .gorilla { tile(key(cell, .front, sitPose(at: context.date)), size: size) }
             }
         }
     }
@@ -124,7 +131,7 @@ struct DevFiguresView: View {
     /// view, then the two seated frames.
     private func filmstrip(_ cell: DevApeCell) -> some View {
         VStack(alignment: .leading, spacing: Theme.space1) {
-            portrait(cell)
+            if species == .gorilla { portrait(cell) }
             VStack(alignment: .leading, spacing: Theme.space1) {
                 ForEach(FigureView.allCases, id: \.self) { view in
                     HStack(spacing: 2) {
@@ -133,9 +140,11 @@ struct DevFiguresView: View {
                         }
                     }
                 }
-                HStack(spacing: 2) {
-                    ForEach(FigurePose.sitFrames, id: \.self) { pose in
-                        tile(key(cell, .front, pose), size: FigureMetrics.size)
+                if species == .gorilla {
+                    HStack(spacing: 2) {
+                        ForEach(FigurePose.sitFrames, id: \.self) { pose in
+                            tile(key(cell, .front, pose), size: FigureMetrics.size)
+                        }
                     }
                 }
             }
@@ -149,7 +158,7 @@ struct DevFiguresView: View {
     }
 
     private func key(_ cell: DevApeCell, _ view: FigureView, _ pose: FigurePose) -> FigureKey {
-        FigureKey(id: cell.id % troopSize, age: cell.age, build: cell.build, silver: cell.silver, scar: cell.scar,
+        FigureKey(id: cell.id % troopSize, species: species, age: cell.age, build: cell.build, silver: cell.silver, scar: cell.scar,
                   view: view, pose: pose)
     }
 

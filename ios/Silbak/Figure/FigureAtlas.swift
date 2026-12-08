@@ -65,6 +65,22 @@ final class FigureAtlas {
         return elapsed
     }
 
+    /// Renders every view and standing frame of each visitor (WORLD-PLAN
+    /// §5.6): they never sit, so no seated frames.
+    @discardableResult
+    func prewarm(visitors: [FigureTraits], scale: CGFloat) -> Duration {
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            for traits in visitors {
+                for view in FigureView.allCases {
+                    for pose in FigurePose.all { _ = image(traits.key(view, pose), scale: scale) }
+                }
+            }
+        }
+        Self.log.debug("Prewarmed \(visitors.count * FigureView.allCases.count * FigurePose.all.count) visitor frames in \(String(describing: elapsed), privacy: .public)")
+        return elapsed
+    }
+
     // MARK: NSCache plumbing
 
     private final class Entry: NSObject {

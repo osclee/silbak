@@ -1,9 +1,10 @@
 import CoreGraphics
 
 /// The places in the clearing that open something, in the order WORLD-PLAN
-/// §5.2 lists them (which is also the VoiceOver button order).
+/// §5.2 lists them (which is also the VoiceOver button order). The two
+/// visitors (§5.6, phase 6) come last.
 enum Place: String, CaseIterable, Identifiable, Sendable {
-    case troop, tent, tallyTree, hut, trader, trail
+    case troop, tent, tallyTree, hut, trader, trail, chimp, bonobo
 
     var id: String { rawValue }
 }
@@ -81,6 +82,14 @@ struct ClearingLayout: Equatable {
     /// The trailhead's basket and marker post, beside the path where it
     /// leaves the clearing through the trees at the top (phase 5).
     var trailFoot: CGPoint { pt(0.75, 1.26) }
+    /// The visitors (§5.6) stand in the upper clearing: the chimp left,
+    /// clear above the stall's roof, the bonobo right, beside the path's
+    /// bend. Tuned by screenshot: lower, the stall's roof and the right-hand
+    /// tree hid them. Their stand points are 80pt and more from the trail's
+    /// and the stall's, and at either one the camera is at the top of its
+    /// travel, so the chimp's head clears the coin bar.
+    var chimpFoot: CGPoint { pt(0.33, 1.27) }
+    var bonoboFoot: CGPoint { pt(0.79, 1.12) }
     /// The log the troop sits on once the daily is over.
     var logFoot: CGPoint { pt(0.5, 0.385) }
     /// Where your ape stands at launch: beside today's troop.
@@ -103,6 +112,8 @@ struct ClearingLayout: Equatable {
         case .hut: pt(0.5, 0.61)
         case .trader: pt(0.46, 1.02)
         case .trail: pt(0.62, 1.23)
+        case .chimp: pt(0.42, 1.24)
+        case .bonobo: pt(0.7, 1.09)
         }
     }
 
@@ -140,9 +151,9 @@ struct ClearingLayout: Equatable {
         add(0.8, 1.44, 0, 1.0)
         add(0.95, 1.47, 2, 0.95)
         // A couple standing in the upper clearing, for depth. The right one
-        // stands clear of the trailhead.
+        // stands at the edge, clear of the trailhead and of the bonobo.
         add(0.14, 1.12, 1, 0.8)
-        add(0.9, 1.08, 0, 0.75)
+        add(1.06, 1.06, 0, 0.75)
         return spots
     }
 
@@ -187,7 +198,7 @@ struct ClearingLayout: Equatable {
         [TreeSpot(foot: pt(0.13, 0.43), variant: 0, size: 1),
          TreeSpot(foot: pt(0.65, 0.19), variant: 1, size: 0.9),
          TreeSpot(foot: pt(0.21, 0.87), variant: 0, size: 1),
-         TreeSpot(foot: pt(0.29, 1.28), variant: 1, size: 1)]
+         TreeSpot(foot: pt(0.2, 1.31), variant: 1, size: 1)]
     }
 
     /// The ground your ape can stand on: the world minus a margin, and

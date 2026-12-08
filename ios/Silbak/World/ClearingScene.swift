@@ -31,7 +31,16 @@ final class ClearingScene: SKScene {
         var player: FigureTraits
         var tallyMarks: Int
         var tallyTier: Int
+        /// Today's visitors (WORLD-PLAN §5.6), each standing at its place.
+        var visitors: [Visitor] = []
         var reduceMotion: Bool
+    }
+
+    /// A visiting primate: the place it stands at (`.chimp` or `.bonobo`)
+    /// and how it looks today.
+    struct Visitor: Equatable {
+        var place: Place
+        var traits: FigureTraits
     }
 
     /// A highlighted place was tapped again: open it (W14).
@@ -42,6 +51,8 @@ final class ClearingScene: SKScene {
     /// Points per second. The walk is 4 frames at 8fps.
     static let walkSpeed: CGFloat = 105
     static let millSpeed: CGFloat = 32
+    /// A visitor turns to watch your ape inside this distance.
+    static let visitorWatch: CGFloat = 90
 
     private(set) var model: Model
     private let renderScale: CGFloat
@@ -53,6 +64,7 @@ final class ClearingScene: SKScene {
     /// The flat ring under your ape, so it reads as yours among the troop.
     private let marker = SKSpriteNode()
     private var troop: [ApeId: ApeNode] = [:]
+    private var visitors: [Place: ApeNode] = [:]
     private var mill: [ApeId: Mill] = [:]
     private var tally: SKSpriteNode?
     private var tallyShadow: SKSpriteNode?
@@ -160,6 +172,7 @@ final class ClearingScene: SKScene {
         setFocus(nil)
 
         placeTroop()
+        placeVisitors()
         cam.position = CGPoint(x: layout.view.width / 2, y: cameraTarget(current: layout.view.height / 2, layout))
     }
 
@@ -262,6 +275,31 @@ final class ClearingScene: SKScene {
         }
     }
 
+    /// Today's visitors at their spots, facing you until your ape comes near.
+    private func placeVisitors() {
+        guard let layout else { return }
+        for node in visitors.values { node.removeFromParent() }
+        for place in visitors.keys { places[place] = nil }
+        visitors = [:]
+        for visitor in model.visitors {
+            let foot: CGPoint
+            switch visitor.place {
+            case .chimp: foot = layout.chimpFoot
+            case .bonobo: foot = layout.bonoboFoot
+            default: continue
+            }
+            let node = ApeNode(traits: visitor.traits, scale: renderScale)
+            node.animatesIdle = !model.reduceMotion
+            node.position = foot
+            node.view = .front
+            node.activity = .idle
+            node.sortDepth(worldHeight: layout.world.height)
+            content.addChild(node)
+            visitors[visitor.place] = node
+            places[visitor.place] = node
+        }
+    }
+
     // MARK: Model
 
     /// Pauses or resumes the scene and its view. Resuming drops the frame
@@ -283,6 +321,9 @@ final class ClearingScene: SKScene {
         }
         if next.tallyMarks != old.tallyMarks || next.tallyTier != old.tallyTier {
             placeTally()
+        }
+        if next.visitors != old.visitors || next.reduceMotion != old.reduceMotion {
+            placeVisitors()
         }
         // A rebuilt troop or tree is a new node: highlight it again.
         if let f = focused { focused = nil; setFocus(f) }
@@ -411,7 +452,7 @@ final class ClearingScene: SKScene {
             || troop.values.contains(where: { $0.calculateAccumulatedFrame().insetBy(dx: -4, dy: -4).contains(p) }) {
             return .troop
         }
-        for place in [Place.tent, .tallyTree, .hut, .trader, .trail] {
+        for place in [Place.chimp, .bonobo, .tent, .tallyTree, .hut, .trader, .trail] {
             if let node = places[place], node.calculateAccumulatedFrame().insetBy(dx: -4, dy: -4).contains(p) { return place }
         }
         return nil
@@ -440,6 +481,23 @@ final class ClearingScene: SKScene {
         for node in troop.values {
             if model.seated == nil { node.sortDepth(worldHeight: layout.world.height) }
             node.advance(dt)
+        }
+        for node in visitors.values {
+            watch(node)
+            node.advance(dt)
+        }
+    }
+
+    /// A visitor turns its side to your ape when it comes near, and faces
+    /// out again when it leaves. The turn is a cut, so Reduce Motion needs
+    /// nothing different.
+    private func watch(_ node: ApeNode) {
+        let dx = player.position.x - node.position.x, dy = player.position.y - node.position.y
+        if hypot(dx, dy) < Self.visitorWatch, abs(dx) > 6 {
+            node.view = .side
+            node.facingRight = dx > 0
+        } else {
+            node.view = .front
         }
     }
 

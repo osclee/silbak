@@ -51,7 +51,7 @@ struct ActionBar: View {
     private var summary: some View {
         Group {
             VStack(alignment: .leading, spacing: 2) {
-                Text(game.status == .won ? "Solved \(game.history.count)/\(maxGuesses)" : "Unsolved")
+                Text(game.status == .won ? "Solved \(game.history.count)/\(game.guessLimit)" : "Unsolved")
                     .font(.silbak(.display, 22, relativeTo: .title3))
                     // banana for a solve: the game's one "correct" moment.
                     .foregroundStyle(game.status == .won ? Theme.banana : Theme.paper)
@@ -133,7 +133,7 @@ private struct CountView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Guess \(game.history.count): \(feedbackText(last.feedback))\(stale ? " Board changed since." : "")")
             } else {
-                Text("\(maxGuesses) guesses")
+                Text(game.guessLimit == 1 ? "1 guess" : "\(game.guessLimit) guesses")
                     .font(.silbak(.display, 22, relativeTo: .title3))
                     .foregroundStyle(Theme.paper)
                     .reliefSplit()
@@ -151,7 +151,7 @@ private struct CountView: View {
     /// the next guess outlined in paper. Par sits after them.
     private var pips: some View {
         HStack(spacing: 5) {
-            ForEach(0..<maxGuesses, id: \.self) { i in
+            ForEach(0..<game.guessLimit, id: \.self) { i in
                 let used = i < min(revealed, game.history.count)
                 let scored = used && game.history[i].feedback.exact > 0
                 Circle()

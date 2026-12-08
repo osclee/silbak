@@ -64,6 +64,17 @@ public enum EarnRules {
         forageIds(on: dateKey).filter(ledger.contains).count
     }
 
+    /// A visitor's challenge met: its reward under `c:<dateKey>:<giver>`,
+    /// one id per giver per day, dated the day it was finished.
+    public static func challenge(_ challenge: Challenge, at: String) -> CoinLine {
+        line(challenge.ledgerId, challenge.reward, at, "\(challenge.giver.title)'s challenge")
+    }
+
+    /// How many challenges the ledger has paid, on any device.
+    public static func challengesCompleted(ledger: CoinLedger) -> Int {
+        ledger.events.filter { $0.amount > 0 && $0.id.hasPrefix("c:") }.count
+    }
+
     private static func line(_ id: String, _ amount: Int, _ at: String, _ label: String) -> CoinLine {
         CoinLine(event: CoinEvent(id: id, amount: amount, at: at), label: label)
     }

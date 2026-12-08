@@ -74,10 +74,20 @@ struct FigureMotion: Hashable, Sendable {
     var breathe: CGFloat = 0
 }
 
+/// Which animal a figure is (WORLD-PLAN §5.6). The troop and your ape are
+/// gorillas; the visitors who set challenges are a chimp and a bonobo,
+/// drawn by `PanPainter` from the same age, build and scar traits.
+enum Species: String, CaseIterable, Hashable, Sendable {
+    case gorilla, chimp, bonobo
+
+    var title: String { rawValue.capitalized }
+}
+
 /// Everything that decides one figure drawing: the cache key for its texture.
 struct FigureKey: Hashable, Sendable {
     /// Only seeds the fur flecks, as on the portrait.
     var id: Int
+    var species: Species
     var age: Age
     var build: Build
     var silver: Silver
@@ -85,11 +95,13 @@ struct FigureKey: Hashable, Sendable {
     var view: FigureView
     var pose: FigurePose
 
-    init(id: Int, age: Age, build: Build, silver: Silver, scar: Bool, view: FigureView, pose: FigurePose) {
+    init(id: Int, species: Species = .gorilla, age: Age, build: Build, silver: Silver, scar: Bool, view: FigureView, pose: FigurePose) {
         self.id = id
+        self.species = species
         self.age = age
         self.build = build
-        self.silver = silver
+        // Silver is a gorilla tell; other species never carry it.
+        self.silver = species == .gorilla ? silver : .none
         self.scar = scar
         self.view = view
         self.pose = pose
