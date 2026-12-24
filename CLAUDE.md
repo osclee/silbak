@@ -47,6 +47,8 @@ There is no dev server managed outside the Browser-pane tooling — `.claude/lau
 
 **Checking the hut's items (iOS only):** the debug-only Items sheet (`ios/Silbak/DevItemsView.swift`, behind the clearing's gear or `-SilbakOpen items`) draws every catalog item at hut size and 3× on its footprint, with its id, price and size. A drawing key the painter doesn't know shows as a crate marked NO DRAWING. It is the only test `ios/Silbak/World/ItemPainter.swift` has, so look through it after touching the painter or `items.json`. The other new `-SilbakOpen` values are `hut`, `trader`, `forage` (the practice-troop picker), and `chimp` and `bonobo` (a visitor's challenge sheet); `-SilbakForageSeed <key>` fixes a forage troop's seed and `-SilbakForagePaid <n>` pre-pays n of today's five forage solves (`ios/CLAUDE.md`). `-SilbakCoins <n>` grants test coins for trying the trader, and `-SilbakHutControls` shows the hut's VoiceOver stand-ins. `-SilbakDayOffset <n>` moves the app's clock n days ahead, to watch a challenge window close; it is one-way, since the daily rolls over with it. `-SilbakFigureSpecies <gorilla|chimp|bonobo>` presets the Figures sheet, which now also checks the visitors (`ios/Silbak/Figure/PanPainter.swift`). See `ios/CLAUDE.md`.
 
+**Changing the sound (iOS only):** `docs/SOUND-PLAN.md` is the plan, and `docs/DESIGN.md` §6 "Sound" has the rules. The music and effects are Mixin Gibbon projects in `audio/songs/`; `python3 audio/build.py` renders and checks them into `ios/Silbak/Audio/` (it needs the `mixin-gibbon` checkout beside this repo). Never edit the `.caf` files. The debug-only Sounds sheet (`-SilbakOpen sounds`) plays each one, and `-SilbakLogSound` logs what plays. See `ios/CLAUDE.md`.
+
 ## Architecture
 
 ### Monorepo shape

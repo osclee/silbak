@@ -36,6 +36,7 @@ struct ActionBar: View {
         Button("Submit") {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                 guard let feedback = game.submit() else { return }
+                SoundPlayer.shared.play(.submit)
                 // The web's aria-live region, as a VoiceOver announcement.
                 AccessibilityNotification.Announcement("Guess \(game.history.count): \(feedbackText(feedback))").post()
             }
@@ -86,6 +87,7 @@ struct ActionBar: View {
 /// light tap and a bump per correct rung, so it can be felt as well as read;
 /// a solve ends on the success haptic and a sixth miss on the error one.
 /// Reduce Motion shows the number at once and keeps that closing haptic.
+/// Each tick also plays the marimba's next note (`SoundPlayer`).
 ///
 /// The count belongs to the arrangement it graded: once the board changes
 /// it steps back to mist with a "changed" mark.
@@ -174,6 +176,8 @@ private struct CountView: View {
     private func reveal() async {
         let count = game.history.count
         guard count > revealed, let feedback = game.history.last?.feedback else { return }
+        let sound = SoundPlayer.shared
+        sound.dipMusic(to: 0.45, for: .milliseconds(180 + 110 * feedback.exact + 500))
         if !reduceMotion {
             counting = 0
             do {
@@ -181,6 +185,7 @@ private struct CountView: View {
                 for n in stride(from: 1, through: feedback.exact, by: 1) {
                     withAnimation(.snappy(duration: 0.1)) { counting = n }
                     ticks += 1
+                    sound.play(.count(n))
                     bump += 1
                     try await Task.sleep(for: Self.tickInterval)
                 }
@@ -195,7 +200,14 @@ private struct CountView: View {
             revealed = count
         }
         if feedback.exact == 0 && !reduceMotion { bump += 1 }
-        if game.isOver { finale += 1 }
+        // Reduce Motion skips the climb, so it hears only the note it ends on.
+        let landed = feedback.exact == 0 || reduceMotion
+        if landed { sound.play(.count(feedback.exact)) }
+        if game.isOver {
+            finale += 1
+            // A count that landed just now is heard before the ending starts.
+            sound.playEnding(.ending(solved: game.status == .won, guesses: count), after: landed ? .milliseconds(400) : .zero)
+        }
     }
 }
 

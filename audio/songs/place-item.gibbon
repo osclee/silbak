@@ -1,0 +1,121 @@
+{
+ "format": "mixin-gibbon-project",
+ "schema_version": 1,
+ "app_version": "0.1.0",
+ "meta": {
+  "title": "Place an Item",
+  "created": "2026-12-24T12:00:00Z",
+  "modified": "2026-12-24T12:00:00Z"
+ },
+ "settings": {
+  "tempo_bpm": 96.0,
+  "time_signature": [
+   4,
+   4
+  ],
+  "ppq": 960,
+  "loop": {
+   "enabled": false,
+   "start": 0,
+   "end": 960
+  }
+ },
+ "master": {
+  "volume_db": 0.0
+ },
+ "tracks": [
+  {
+   "id": "trk_1",
+   "name": "Bamboo",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.drums.log-drum"
+   },
+   "mixer": {
+    "volume_db": 0,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_1",
+     "name": "Place an Item",
+     "start": 0,
+     "length": 960,
+     "notes": [
+      {
+       "id": "n_1",
+       "pitch": 57,
+       "start": 0,
+       "duration": 192,
+       "velocity": 0.85
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_2",
+   "name": "Mat",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.drums.canopy-hands"
+   },
+   "mixer": {
+    "volume_db": -8,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_2",
+     "name": "Place an Item",
+     "start": 0,
+     "length": 960,
+     "notes": [
+      {
+       "id": "n_2",
+       "pitch": 64,
+       "start": 0,
+       "duration": 192,
+       "velocity": 0.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_3",
+   "name": "Leaves",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.drums.seeds-and-leaves"
+   },
+   "mixer": {
+    "volume_db": -3,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_3",
+     "name": "Place an Item",
+     "start": 0,
+     "length": 960,
+     "notes": [
+      {
+       "id": "n_3",
+       "pitch": 64,
+       "start": 48,
+       "duration": 192,
+       "velocity": 0.5
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

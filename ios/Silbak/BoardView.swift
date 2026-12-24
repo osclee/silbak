@@ -37,7 +37,11 @@ struct BoardView: View {
                     ChallengeRuleLine(challenge: challenge, history: game.history.prefix(revealed), missed: game.challengeMissed && revealed > 0)
                 }
                 FieldNotesView(clues: game.puzzle.clues)
-                LadderView(game: game, ending: ending) { showResult = true }
+                LadderView(game: game, ending: ending) {
+                    showResult = true
+                    // Once the ending's phrase is out of the way.
+                    if (game.award?.paidTotal ?? 0) > 0 { SoundPlayer.shared.play(.coin, after: .seconds(1.6)) }
+                }
                 NotebookView(game: game, revealed: revealed)
                     .padding(.top, Theme.space2)
             }

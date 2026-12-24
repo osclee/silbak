@@ -1,0 +1,1950 @@
+{
+ "format": "mixin-gibbon-project",
+ "schema_version": 1,
+ "app_version": "0.1.0",
+ "meta": {
+  "title": "Leaf Bed",
+  "created": "2026-12-24T12:00:00Z",
+  "modified": "2026-12-24T12:00:00Z"
+ },
+ "settings": {
+  "tempo_bpm": 72.0,
+  "time_signature": [
+   4,
+   4
+  ],
+  "ppq": 960,
+  "loop": {
+   "enabled": true,
+   "start": 0,
+   "end": 61440
+  }
+ },
+ "master": {
+  "volume_db": 0.0
+ },
+ "tracks": [
+  {
+   "id": "trk_1",
+   "name": "Thumb piano",
+   "color": "#F7D154",
+   "instrument": {
+    "id": "jungle.keys.thumb-piano"
+   },
+   "mixer": {
+    "volume_db": 0,
+    "pan": 0.1,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_1",
+     "name": "Leaf Bed",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_1",
+       "pitch": 74,
+       "start": 0,
+       "duration": 960,
+       "velocity": 0.581
+      },
+      {
+       "id": "n_2",
+       "pitch": 76,
+       "start": 960,
+       "duration": 960,
+       "velocity": 0.511
+      },
+      {
+       "id": "n_3",
+       "pitch": 79,
+       "start": 1920,
+       "duration": 960,
+       "velocity": 0.539
+      },
+      {
+       "id": "n_4",
+       "pitch": 76,
+       "start": 3840,
+       "duration": 960,
+       "velocity": 0.648
+      },
+      {
+       "id": "n_5",
+       "pitch": 74,
+       "start": 5275,
+       "duration": 960,
+       "velocity": 0.595
+      },
+      {
+       "id": "n_6",
+       "pitch": 67,
+       "start": 5760,
+       "duration": 960,
+       "velocity": 0.554
+      },
+      {
+       "id": "n_7",
+       "pitch": 71,
+       "start": 7680,
+       "duration": 960,
+       "velocity": 0.651
+      },
+      {
+       "id": "n_8",
+       "pitch": 74,
+       "start": 8640,
+       "duration": 960,
+       "velocity": 0.514
+      },
+      {
+       "id": "n_9",
+       "pitch": 71,
+       "start": 9600,
+       "duration": 960,
+       "velocity": 0.598
+      },
+      {
+       "id": "n_10",
+       "pitch": 69,
+       "start": 11520,
+       "duration": 960,
+       "velocity": 0.583
+      },
+      {
+       "id": "n_11",
+       "pitch": 74,
+       "start": 15360,
+       "duration": 960,
+       "velocity": 0.586
+      },
+      {
+       "id": "n_12",
+       "pitch": 76,
+       "start": 16320,
+       "duration": 960,
+       "velocity": 0.523
+      },
+      {
+       "id": "n_13",
+       "pitch": 79,
+       "start": 17280,
+       "duration": 960,
+       "velocity": 0.573
+      },
+      {
+       "id": "n_14",
+       "pitch": 81,
+       "start": 19200,
+       "duration": 960,
+       "velocity": 0.633
+      },
+      {
+       "id": "n_15",
+       "pitch": 79,
+       "start": 20160,
+       "duration": 960,
+       "velocity": 0.52
+      },
+      {
+       "id": "n_16",
+       "pitch": 76,
+       "start": 21120,
+       "duration": 960,
+       "velocity": 0.559
+      },
+      {
+       "id": "n_17",
+       "pitch": 74,
+       "start": 23040,
+       "duration": 960,
+       "velocity": 0.592
+      },
+      {
+       "id": "n_18",
+       "pitch": 71,
+       "start": 24485,
+       "duration": 960,
+       "velocity": 0.594
+      },
+      {
+       "id": "n_19",
+       "pitch": 69,
+       "start": 24960,
+       "duration": 960,
+       "velocity": 0.54
+      },
+      {
+       "id": "n_20",
+       "pitch": 67,
+       "start": 26880,
+       "duration": 960,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_21",
+       "pitch": 71,
+       "start": 30720,
+       "duration": 960,
+       "velocity": 0.613
+      },
+      {
+       "id": "n_22",
+       "pitch": 74,
+       "start": 31680,
+       "duration": 960,
+       "velocity": 0.536
+      },
+      {
+       "id": "n_23",
+       "pitch": 76,
+       "start": 32640,
+       "duration": 960,
+       "velocity": 0.596
+      },
+      {
+       "id": "n_24",
+       "pitch": 79,
+       "start": 34560,
+       "duration": 960,
+       "velocity": 0.601
+      },
+      {
+       "id": "n_25",
+       "pitch": 76,
+       "start": 36480,
+       "duration": 960,
+       "velocity": 0.522
+      },
+      {
+       "id": "n_26",
+       "pitch": 74,
+       "start": 38400,
+       "duration": 960,
+       "velocity": 0.638
+      },
+      {
+       "id": "n_27",
+       "pitch": 71,
+       "start": 39360,
+       "duration": 960,
+       "velocity": 0.555
+      },
+      {
+       "id": "n_28",
+       "pitch": 67,
+       "start": 40320,
+       "duration": 960,
+       "velocity": 0.595
+      },
+      {
+       "id": "n_29",
+       "pitch": 69,
+       "start": 42240,
+       "duration": 960,
+       "velocity": 0.664
+      },
+      {
+       "id": "n_30",
+       "pitch": 74,
+       "start": 44160,
+       "duration": 960,
+       "velocity": 0.536
+      },
+      {
+       "id": "n_31",
+       "pitch": 76,
+       "start": 46080,
+       "duration": 960,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_32",
+       "pitch": 79,
+       "start": 47040,
+       "duration": 960,
+       "velocity": 0.584
+      },
+      {
+       "id": "n_33",
+       "pitch": 81,
+       "start": 48000,
+       "duration": 960,
+       "velocity": 0.599
+      },
+      {
+       "id": "n_34",
+       "pitch": 79,
+       "start": 49920,
+       "duration": 960,
+       "velocity": 0.583
+      },
+      {
+       "id": "n_35",
+       "pitch": 76,
+       "start": 51364,
+       "duration": 960,
+       "velocity": 0.553
+      },
+      {
+       "id": "n_36",
+       "pitch": 74,
+       "start": 51840,
+       "duration": 960,
+       "velocity": 0.544
+      },
+      {
+       "id": "n_37",
+       "pitch": 69,
+       "start": 53760,
+       "duration": 960,
+       "velocity": 0.661
+      },
+      {
+       "id": "n_38",
+       "pitch": 71,
+       "start": 54720,
+       "duration": 960,
+       "velocity": 0.521
+      },
+      {
+       "id": "n_39",
+       "pitch": 74,
+       "start": 55680,
+       "duration": 960,
+       "velocity": 0.543
+      },
+      {
+       "id": "n_40",
+       "pitch": 67,
+       "start": 57600,
+       "duration": 960,
+       "velocity": 0.617
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_2",
+   "name": "Thumb piano echo",
+   "color": "#F7D154",
+   "instrument": {
+    "id": "jungle.keys.thumb-piano"
+   },
+   "mixer": {
+    "volume_db": -6,
+    "pan": -0.5,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_2",
+     "name": "Leaf Bed",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_41",
+       "pitch": 74,
+       "start": 960,
+       "duration": 960,
+       "velocity": 0.235
+      },
+      {
+       "id": "n_42",
+       "pitch": 74,
+       "start": 1920,
+       "duration": 960,
+       "velocity": 0.145
+      },
+      {
+       "id": "n_43",
+       "pitch": 76,
+       "start": 1920,
+       "duration": 960,
+       "velocity": 0.218
+      },
+      {
+       "id": "n_44",
+       "pitch": 76,
+       "start": 2880,
+       "duration": 960,
+       "velocity": 0.075
+      },
+      {
+       "id": "n_45",
+       "pitch": 79,
+       "start": 2880,
+       "duration": 960,
+       "velocity": 0.199
+      },
+      {
+       "id": "n_46",
+       "pitch": 79,
+       "start": 3840,
+       "duration": 960,
+       "velocity": 0.106
+      },
+      {
+       "id": "n_47",
+       "pitch": 76,
+       "start": 4800,
+       "duration": 960,
+       "velocity": 0.25
+      },
+      {
+       "id": "n_48",
+       "pitch": 76,
+       "start": 5760,
+       "duration": 960,
+       "velocity": 0.128
+      },
+      {
+       "id": "n_49",
+       "pitch": 74,
+       "start": 6238,
+       "duration": 960,
+       "velocity": 0.266
+      },
+      {
+       "id": "n_51",
+       "pitch": 67,
+       "start": 6720,
+       "duration": 960,
+       "velocity": 0.249
+      },
+      {
+       "id": "n_50",
+       "pitch": 74,
+       "start": 7204,
+       "duration": 960,
+       "velocity": 0.148
+      },
+      {
+       "id": "n_52",
+       "pitch": 67,
+       "start": 7680,
+       "duration": 960,
+       "velocity": 0.08
+      },
+      {
+       "id": "n_53",
+       "pitch": 71,
+       "start": 8640,
+       "duration": 960,
+       "velocity": 0.22
+      },
+      {
+       "id": "n_54",
+       "pitch": 71,
+       "start": 9600,
+       "duration": 960,
+       "velocity": 0.126
+      },
+      {
+       "id": "n_55",
+       "pitch": 74,
+       "start": 9600,
+       "duration": 960,
+       "velocity": 0.225
+      },
+      {
+       "id": "n_57",
+       "pitch": 71,
+       "start": 10560,
+       "duration": 960,
+       "velocity": 0.179
+      },
+      {
+       "id": "n_56",
+       "pitch": 74,
+       "start": 10560,
+       "duration": 960,
+       "velocity": 0.116
+      },
+      {
+       "id": "n_58",
+       "pitch": 71,
+       "start": 11520,
+       "duration": 960,
+       "velocity": 0.068
+      },
+      {
+       "id": "n_59",
+       "pitch": 69,
+       "start": 12480,
+       "duration": 960,
+       "velocity": 0.294
+      },
+      {
+       "id": "n_60",
+       "pitch": 69,
+       "start": 13440,
+       "duration": 960,
+       "velocity": 0.124
+      },
+      {
+       "id": "n_61",
+       "pitch": 74,
+       "start": 16320,
+       "duration": 960,
+       "velocity": 0.272
+      },
+      {
+       "id": "n_62",
+       "pitch": 74,
+       "start": 17280,
+       "duration": 960,
+       "velocity": 0.073
+      },
+      {
+       "id": "n_63",
+       "pitch": 76,
+       "start": 17280,
+       "duration": 960,
+       "velocity": 0.21
+      },
+      {
+       "id": "n_64",
+       "pitch": 76,
+       "start": 18240,
+       "duration": 960,
+       "velocity": 0.14
+      },
+      {
+       "id": "n_65",
+       "pitch": 79,
+       "start": 18240,
+       "duration": 960,
+       "velocity": 0.235
+      },
+      {
+       "id": "n_66",
+       "pitch": 79,
+       "start": 19200,
+       "duration": 960,
+       "velocity": 0.148
+      },
+      {
+       "id": "n_67",
+       "pitch": 81,
+       "start": 20160,
+       "duration": 960,
+       "velocity": 0.222
+      },
+      {
+       "id": "n_69",
+       "pitch": 79,
+       "start": 21120,
+       "duration": 960,
+       "velocity": 0.25
+      },
+      {
+       "id": "n_68",
+       "pitch": 81,
+       "start": 21120,
+       "duration": 960,
+       "velocity": 0.109
+      },
+      {
+       "id": "n_71",
+       "pitch": 76,
+       "start": 22080,
+       "duration": 960,
+       "velocity": 0.249
+      },
+      {
+       "id": "n_70",
+       "pitch": 79,
+       "start": 22080,
+       "duration": 960,
+       "velocity": 0.093
+      },
+      {
+       "id": "n_72",
+       "pitch": 76,
+       "start": 23040,
+       "duration": 960,
+       "velocity": 0.105
+      },
+      {
+       "id": "n_73",
+       "pitch": 74,
+       "start": 24000,
+       "duration": 960,
+       "velocity": 0.214
+      },
+      {
+       "id": "n_74",
+       "pitch": 74,
+       "start": 24960,
+       "duration": 960,
+       "velocity": 0.073
+      },
+      {
+       "id": "n_75",
+       "pitch": 71,
+       "start": 25443,
+       "duration": 960,
+       "velocity": 0.182
+      },
+      {
+       "id": "n_77",
+       "pitch": 69,
+       "start": 25920,
+       "duration": 960,
+       "velocity": 0.186
+      },
+      {
+       "id": "n_76",
+       "pitch": 71,
+       "start": 26396,
+       "duration": 960,
+       "velocity": 0.069
+      },
+      {
+       "id": "n_78",
+       "pitch": 69,
+       "start": 26880,
+       "duration": 960,
+       "velocity": 0.148
+      },
+      {
+       "id": "n_79",
+       "pitch": 67,
+       "start": 27840,
+       "duration": 960,
+       "velocity": 0.217
+      },
+      {
+       "id": "n_80",
+       "pitch": 67,
+       "start": 28800,
+       "duration": 960,
+       "velocity": 0.069
+      },
+      {
+       "id": "n_81",
+       "pitch": 71,
+       "start": 31680,
+       "duration": 960,
+       "velocity": 0.263
+      },
+      {
+       "id": "n_82",
+       "pitch": 71,
+       "start": 32640,
+       "duration": 960,
+       "velocity": 0.115
+      },
+      {
+       "id": "n_83",
+       "pitch": 74,
+       "start": 32640,
+       "duration": 960,
+       "velocity": 0.256
+      },
+      {
+       "id": "n_84",
+       "pitch": 74,
+       "start": 33600,
+       "duration": 960,
+       "velocity": 0.147
+      },
+      {
+       "id": "n_85",
+       "pitch": 76,
+       "start": 33600,
+       "duration": 960,
+       "velocity": 0.219
+      },
+      {
+       "id": "n_86",
+       "pitch": 76,
+       "start": 34560,
+       "duration": 960,
+       "velocity": 0.108
+      },
+      {
+       "id": "n_87",
+       "pitch": 79,
+       "start": 35520,
+       "duration": 960,
+       "velocity": 0.287
+      },
+      {
+       "id": "n_88",
+       "pitch": 79,
+       "start": 36480,
+       "duration": 960,
+       "velocity": 0.112
+      },
+      {
+       "id": "n_89",
+       "pitch": 76,
+       "start": 37440,
+       "duration": 960,
+       "velocity": 0.25
+      },
+      {
+       "id": "n_90",
+       "pitch": 76,
+       "start": 38400,
+       "duration": 960,
+       "velocity": 0.11
+      },
+      {
+       "id": "n_91",
+       "pitch": 74,
+       "start": 39360,
+       "duration": 960,
+       "velocity": 0.252
+      },
+      {
+       "id": "n_93",
+       "pitch": 71,
+       "start": 40320,
+       "duration": 960,
+       "velocity": 0.172
+      },
+      {
+       "id": "n_92",
+       "pitch": 74,
+       "start": 40320,
+       "duration": 960,
+       "velocity": 0.146
+      },
+      {
+       "id": "n_95",
+       "pitch": 67,
+       "start": 41280,
+       "duration": 960,
+       "velocity": 0.248
+      },
+      {
+       "id": "n_94",
+       "pitch": 71,
+       "start": 41280,
+       "duration": 960,
+       "velocity": 0.098
+      },
+      {
+       "id": "n_96",
+       "pitch": 67,
+       "start": 42240,
+       "duration": 960,
+       "velocity": 0.096
+      },
+      {
+       "id": "n_97",
+       "pitch": 69,
+       "start": 43200,
+       "duration": 960,
+       "velocity": 0.226
+      },
+      {
+       "id": "n_98",
+       "pitch": 69,
+       "start": 44160,
+       "duration": 960,
+       "velocity": 0.073
+      },
+      {
+       "id": "n_99",
+       "pitch": 74,
+       "start": 45120,
+       "duration": 960,
+       "velocity": 0.228
+      },
+      {
+       "id": "n_100",
+       "pitch": 74,
+       "start": 46080,
+       "duration": 960,
+       "velocity": 0.094
+      },
+      {
+       "id": "n_101",
+       "pitch": 76,
+       "start": 47040,
+       "duration": 960,
+       "velocity": 0.301
+      },
+      {
+       "id": "n_102",
+       "pitch": 76,
+       "start": 48000,
+       "duration": 960,
+       "velocity": 0.077
+      },
+      {
+       "id": "n_103",
+       "pitch": 79,
+       "start": 48000,
+       "duration": 960,
+       "velocity": 0.227
+      },
+      {
+       "id": "n_104",
+       "pitch": 79,
+       "start": 48960,
+       "duration": 960,
+       "velocity": 0.11
+      },
+      {
+       "id": "n_105",
+       "pitch": 81,
+       "start": 48960,
+       "duration": 960,
+       "velocity": 0.262
+      },
+      {
+       "id": "n_106",
+       "pitch": 81,
+       "start": 49920,
+       "duration": 960,
+       "velocity": 0.138
+      },
+      {
+       "id": "n_107",
+       "pitch": 79,
+       "start": 50880,
+       "duration": 960,
+       "velocity": 0.281
+      },
+      {
+       "id": "n_108",
+       "pitch": 79,
+       "start": 51840,
+       "duration": 960,
+       "velocity": 0.158
+      },
+      {
+       "id": "n_109",
+       "pitch": 76,
+       "start": 52326,
+       "duration": 960,
+       "velocity": 0.2
+      },
+      {
+       "id": "n_111",
+       "pitch": 74,
+       "start": 52800,
+       "duration": 960,
+       "velocity": 0.226
+      },
+      {
+       "id": "n_110",
+       "pitch": 76,
+       "start": 53275,
+       "duration": 960,
+       "velocity": 0.104
+      },
+      {
+       "id": "n_112",
+       "pitch": 74,
+       "start": 53760,
+       "duration": 960,
+       "velocity": 0.1
+      },
+      {
+       "id": "n_113",
+       "pitch": 69,
+       "start": 54720,
+       "duration": 960,
+       "velocity": 0.273
+      },
+      {
+       "id": "n_114",
+       "pitch": 69,
+       "start": 55680,
+       "duration": 960,
+       "velocity": 0.114
+      },
+      {
+       "id": "n_115",
+       "pitch": 71,
+       "start": 55680,
+       "duration": 960,
+       "velocity": 0.193
+      },
+      {
+       "id": "n_116",
+       "pitch": 71,
+       "start": 56640,
+       "duration": 960,
+       "velocity": 0.068
+      },
+      {
+       "id": "n_117",
+       "pitch": 74,
+       "start": 56640,
+       "duration": 960,
+       "velocity": 0.231
+      },
+      {
+       "id": "n_118",
+       "pitch": 74,
+       "start": 57600,
+       "duration": 960,
+       "velocity": 0.08
+      },
+      {
+       "id": "n_119",
+       "pitch": 67,
+       "start": 58560,
+       "duration": 960,
+       "velocity": 0.284
+      },
+      {
+       "id": "n_120",
+       "pitch": 67,
+       "start": 59520,
+       "duration": 960,
+       "velocity": 0.096
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_3",
+   "name": "Rocking marimba",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.keys.log-marimba"
+   },
+   "mixer": {
+    "volume_db": -7,
+    "pan": -0.2,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_3",
+     "name": "Leaf Bed",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_121",
+       "pitch": 55,
+       "start": 478,
+       "duration": 960,
+       "velocity": 0.322
+      },
+      {
+       "id": "n_122",
+       "pitch": 62,
+       "start": 1445,
+       "duration": 960,
+       "velocity": 0.345
+      },
+      {
+       "id": "n_123",
+       "pitch": 55,
+       "start": 2396,
+       "duration": 960,
+       "velocity": 0.404
+      },
+      {
+       "id": "n_124",
+       "pitch": 62,
+       "start": 3364,
+       "duration": 960,
+       "velocity": 0.348
+      },
+      {
+       "id": "n_125",
+       "pitch": 55,
+       "start": 4325,
+       "duration": 960,
+       "velocity": 0.327
+      },
+      {
+       "id": "n_126",
+       "pitch": 64,
+       "start": 5286,
+       "duration": 960,
+       "velocity": 0.377
+      },
+      {
+       "id": "n_127",
+       "pitch": 55,
+       "start": 6244,
+       "duration": 960,
+       "velocity": 0.352
+      },
+      {
+       "id": "n_128",
+       "pitch": 64,
+       "start": 7195,
+       "duration": 960,
+       "velocity": 0.335
+      },
+      {
+       "id": "n_129",
+       "pitch": 55,
+       "start": 8167,
+       "duration": 960,
+       "velocity": 0.341
+      },
+      {
+       "id": "n_130",
+       "pitch": 62,
+       "start": 9119,
+       "duration": 960,
+       "velocity": 0.399
+      },
+      {
+       "id": "n_131",
+       "pitch": 55,
+       "start": 10077,
+       "duration": 960,
+       "velocity": 0.364
+      },
+      {
+       "id": "n_132",
+       "pitch": 62,
+       "start": 11036,
+       "duration": 960,
+       "velocity": 0.402
+      },
+      {
+       "id": "n_133",
+       "pitch": 57,
+       "start": 11997,
+       "duration": 960,
+       "velocity": 0.384
+      },
+      {
+       "id": "n_134",
+       "pitch": 62,
+       "start": 12966,
+       "duration": 960,
+       "velocity": 0.314
+      },
+      {
+       "id": "n_135",
+       "pitch": 57,
+       "start": 13920,
+       "duration": 960,
+       "velocity": 0.371
+      },
+      {
+       "id": "n_136",
+       "pitch": 62,
+       "start": 14887,
+       "duration": 960,
+       "velocity": 0.337
+      },
+      {
+       "id": "n_137",
+       "pitch": 55,
+       "start": 15841,
+       "duration": 960,
+       "velocity": 0.33
+      },
+      {
+       "id": "n_138",
+       "pitch": 59,
+       "start": 16806,
+       "duration": 960,
+       "velocity": 0.38
+      },
+      {
+       "id": "n_139",
+       "pitch": 55,
+       "start": 17756,
+       "duration": 960,
+       "velocity": 0.35
+      },
+      {
+       "id": "n_140",
+       "pitch": 59,
+       "start": 18726,
+       "duration": 960,
+       "velocity": 0.354
+      },
+      {
+       "id": "n_141",
+       "pitch": 55,
+       "start": 19684,
+       "duration": 960,
+       "velocity": 0.33
+      },
+      {
+       "id": "n_142",
+       "pitch": 64,
+       "start": 20636,
+       "duration": 960,
+       "velocity": 0.342
+      },
+      {
+       "id": "n_143",
+       "pitch": 55,
+       "start": 21597,
+       "duration": 960,
+       "velocity": 0.38
+      },
+      {
+       "id": "n_144",
+       "pitch": 64,
+       "start": 22558,
+       "duration": 960,
+       "velocity": 0.321
+      },
+      {
+       "id": "n_145",
+       "pitch": 57,
+       "start": 23516,
+       "duration": 960,
+       "velocity": 0.317
+      },
+      {
+       "id": "n_146",
+       "pitch": 62,
+       "start": 24476,
+       "duration": 960,
+       "velocity": 0.398
+      },
+      {
+       "id": "n_147",
+       "pitch": 57,
+       "start": 25444,
+       "duration": 960,
+       "velocity": 0.358
+      },
+      {
+       "id": "n_148",
+       "pitch": 62,
+       "start": 26400,
+       "duration": 960,
+       "velocity": 0.355
+      },
+      {
+       "id": "n_149",
+       "pitch": 55,
+       "start": 27363,
+       "duration": 960,
+       "velocity": 0.338
+      },
+      {
+       "id": "n_150",
+       "pitch": 62,
+       "start": 28315,
+       "duration": 960,
+       "velocity": 0.352
+      },
+      {
+       "id": "n_151",
+       "pitch": 55,
+       "start": 29274,
+       "duration": 960,
+       "velocity": 0.358
+      },
+      {
+       "id": "n_152",
+       "pitch": 62,
+       "start": 30237,
+       "duration": 960,
+       "velocity": 0.391
+      },
+      {
+       "id": "n_153",
+       "pitch": 55,
+       "start": 31206,
+       "duration": 960,
+       "velocity": 0.311
+      },
+      {
+       "id": "n_154",
+       "pitch": 62,
+       "start": 32153,
+       "duration": 960,
+       "velocity": 0.338
+      },
+      {
+       "id": "n_155",
+       "pitch": 55,
+       "start": 33117,
+       "duration": 960,
+       "velocity": 0.386
+      },
+      {
+       "id": "n_156",
+       "pitch": 62,
+       "start": 34077,
+       "duration": 960,
+       "velocity": 0.399
+      },
+      {
+       "id": "n_157",
+       "pitch": 55,
+       "start": 35036,
+       "duration": 960,
+       "velocity": 0.368
+      },
+      {
+       "id": "n_158",
+       "pitch": 64,
+       "start": 35999,
+       "duration": 960,
+       "velocity": 0.399
+      },
+      {
+       "id": "n_159",
+       "pitch": 55,
+       "start": 36956,
+       "duration": 960,
+       "velocity": 0.334
+      },
+      {
+       "id": "n_160",
+       "pitch": 64,
+       "start": 37915,
+       "duration": 960,
+       "velocity": 0.395
+      },
+      {
+       "id": "n_161",
+       "pitch": 55,
+       "start": 38881,
+       "duration": 960,
+       "velocity": 0.387
+      },
+      {
+       "id": "n_162",
+       "pitch": 59,
+       "start": 39846,
+       "duration": 960,
+       "velocity": 0.32
+      },
+      {
+       "id": "n_163",
+       "pitch": 55,
+       "start": 40802,
+       "duration": 960,
+       "velocity": 0.381
+      },
+      {
+       "id": "n_164",
+       "pitch": 59,
+       "start": 41753,
+       "duration": 960,
+       "velocity": 0.347
+      },
+      {
+       "id": "n_165",
+       "pitch": 57,
+       "start": 42721,
+       "duration": 960,
+       "velocity": 0.359
+      },
+      {
+       "id": "n_166",
+       "pitch": 62,
+       "start": 43677,
+       "duration": 960,
+       "velocity": 0.377
+      },
+      {
+       "id": "n_167",
+       "pitch": 57,
+       "start": 44641,
+       "duration": 960,
+       "velocity": 0.404
+      },
+      {
+       "id": "n_168",
+       "pitch": 62,
+       "start": 45597,
+       "duration": 960,
+       "velocity": 0.341
+      },
+      {
+       "id": "n_169",
+       "pitch": 55,
+       "start": 46559,
+       "duration": 960,
+       "velocity": 0.35
+      },
+      {
+       "id": "n_170",
+       "pitch": 64,
+       "start": 47516,
+       "duration": 960,
+       "velocity": 0.365
+      },
+      {
+       "id": "n_171",
+       "pitch": 55,
+       "start": 48476,
+       "duration": 960,
+       "velocity": 0.387
+      },
+      {
+       "id": "n_172",
+       "pitch": 64,
+       "start": 49433,
+       "duration": 960,
+       "velocity": 0.392
+      },
+      {
+       "id": "n_173",
+       "pitch": 55,
+       "start": 50396,
+       "duration": 960,
+       "velocity": 0.406
+      },
+      {
+       "id": "n_174",
+       "pitch": 62,
+       "start": 51356,
+       "duration": 960,
+       "velocity": 0.315
+      },
+      {
+       "id": "n_175",
+       "pitch": 55,
+       "start": 52319,
+       "duration": 960,
+       "velocity": 0.378
+      },
+      {
+       "id": "n_176",
+       "pitch": 62,
+       "start": 53278,
+       "duration": 960,
+       "velocity": 0.337
+      },
+      {
+       "id": "n_177",
+       "pitch": 57,
+       "start": 54234,
+       "duration": 960,
+       "velocity": 0.39
+      },
+      {
+       "id": "n_178",
+       "pitch": 62,
+       "start": 55193,
+       "duration": 960,
+       "velocity": 0.343
+      },
+      {
+       "id": "n_179",
+       "pitch": 57,
+       "start": 56164,
+       "duration": 960,
+       "velocity": 0.359
+      },
+      {
+       "id": "n_180",
+       "pitch": 62,
+       "start": 57119,
+       "duration": 960,
+       "velocity": 0.324
+      },
+      {
+       "id": "n_181",
+       "pitch": 55,
+       "start": 58073,
+       "duration": 960,
+       "velocity": 0.341
+      },
+      {
+       "id": "n_182",
+       "pitch": 62,
+       "start": 59045,
+       "duration": 960,
+       "velocity": 0.314
+      },
+      {
+       "id": "n_183",
+       "pitch": 55,
+       "start": 59999,
+       "duration": 960,
+       "velocity": 0.333
+      },
+      {
+       "id": "n_184",
+       "pitch": 62,
+       "start": 60966,
+       "duration": 474,
+       "velocity": 0.354
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_4",
+   "name": "Pad",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.pad.morning-mist"
+   },
+   "mixer": {
+    "volume_db": -11,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_4",
+     "name": "Leaf Bed",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_185",
+       "pitch": 55,
+       "start": 0,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_186",
+       "pitch": 62,
+       "start": 0,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_187",
+       "pitch": 71,
+       "start": 0,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_188",
+       "pitch": 55,
+       "start": 3840,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_189",
+       "pitch": 64,
+       "start": 3840,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_190",
+       "pitch": 67,
+       "start": 3840,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_191",
+       "pitch": 55,
+       "start": 7680,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_192",
+       "pitch": 62,
+       "start": 7680,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_193",
+       "pitch": 71,
+       "start": 7680,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_194",
+       "pitch": 57,
+       "start": 11520,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_195",
+       "pitch": 62,
+       "start": 11520,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_196",
+       "pitch": 69,
+       "start": 11520,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_197",
+       "pitch": 55,
+       "start": 15360,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_198",
+       "pitch": 59,
+       "start": 15360,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_199",
+       "pitch": 64,
+       "start": 15360,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_200",
+       "pitch": 55,
+       "start": 19200,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_201",
+       "pitch": 64,
+       "start": 19200,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_202",
+       "pitch": 67,
+       "start": 19200,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_203",
+       "pitch": 57,
+       "start": 23040,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_204",
+       "pitch": 62,
+       "start": 23040,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_205",
+       "pitch": 69,
+       "start": 23040,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_206",
+       "pitch": 55,
+       "start": 26880,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_207",
+       "pitch": 62,
+       "start": 26880,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_208",
+       "pitch": 71,
+       "start": 26880,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_209",
+       "pitch": 55,
+       "start": 30720,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_210",
+       "pitch": 62,
+       "start": 30720,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_211",
+       "pitch": 71,
+       "start": 30720,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_212",
+       "pitch": 55,
+       "start": 34560,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_213",
+       "pitch": 64,
+       "start": 34560,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_214",
+       "pitch": 67,
+       "start": 34560,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_215",
+       "pitch": 55,
+       "start": 38400,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_216",
+       "pitch": 59,
+       "start": 38400,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_217",
+       "pitch": 64,
+       "start": 38400,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_218",
+       "pitch": 57,
+       "start": 42240,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_219",
+       "pitch": 62,
+       "start": 42240,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_220",
+       "pitch": 69,
+       "start": 42240,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_221",
+       "pitch": 55,
+       "start": 46080,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_222",
+       "pitch": 64,
+       "start": 46080,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_223",
+       "pitch": 67,
+       "start": 46080,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_224",
+       "pitch": 55,
+       "start": 49920,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_225",
+       "pitch": 62,
+       "start": 49920,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_226",
+       "pitch": 71,
+       "start": 49920,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_227",
+       "pitch": 57,
+       "start": 53760,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_228",
+       "pitch": 62,
+       "start": 53760,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_229",
+       "pitch": 69,
+       "start": 53760,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_230",
+       "pitch": 55,
+       "start": 57600,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_231",
+       "pitch": 62,
+       "start": 57600,
+       "duration": 3792,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_232",
+       "pitch": 71,
+       "start": 57600,
+       "duration": 3792,
+       "velocity": 0.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_5",
+   "name": "Marimba bass",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.keys.log-marimba"
+   },
+   "mixer": {
+    "volume_db": -7,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_5",
+     "name": "Leaf Bed",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_233",
+       "pitch": 55,
+       "start": 0,
+       "duration": 1920,
+       "velocity": 0.464
+      },
+      {
+       "id": "n_234",
+       "pitch": 60,
+       "start": 3840,
+       "duration": 1920,
+       "velocity": 0.452
+      },
+      {
+       "id": "n_235",
+       "pitch": 55,
+       "start": 7680,
+       "duration": 1920,
+       "velocity": 0.53
+      },
+      {
+       "id": "n_236",
+       "pitch": 62,
+       "start": 11520,
+       "duration": 1920,
+       "velocity": 0.494
+      },
+      {
+       "id": "n_237",
+       "pitch": 52,
+       "start": 15360,
+       "duration": 1920,
+       "velocity": 0.498
+      },
+      {
+       "id": "n_238",
+       "pitch": 60,
+       "start": 19200,
+       "duration": 1920,
+       "velocity": 0.498
+      },
+      {
+       "id": "n_239",
+       "pitch": 62,
+       "start": 23040,
+       "duration": 1920,
+       "velocity": 0.519
+      },
+      {
+       "id": "n_240",
+       "pitch": 55,
+       "start": 26880,
+       "duration": 1920,
+       "velocity": 0.54
+      },
+      {
+       "id": "n_241",
+       "pitch": 55,
+       "start": 30720,
+       "duration": 1920,
+       "velocity": 0.533
+      },
+      {
+       "id": "n_242",
+       "pitch": 60,
+       "start": 34560,
+       "duration": 1920,
+       "velocity": 0.523
+      },
+      {
+       "id": "n_243",
+       "pitch": 52,
+       "start": 38400,
+       "duration": 1920,
+       "velocity": 0.484
+      },
+      {
+       "id": "n_244",
+       "pitch": 62,
+       "start": 42240,
+       "duration": 1920,
+       "velocity": 0.467
+      },
+      {
+       "id": "n_245",
+       "pitch": 60,
+       "start": 46080,
+       "duration": 1920,
+       "velocity": 0.459
+      },
+      {
+       "id": "n_246",
+       "pitch": 55,
+       "start": 49920,
+       "duration": 1920,
+       "velocity": 0.536
+      },
+      {
+       "id": "n_247",
+       "pitch": 62,
+       "start": 53760,
+       "duration": 1920,
+       "velocity": 0.456
+      },
+      {
+       "id": "n_248",
+       "pitch": 55,
+       "start": 57600,
+       "duration": 1920,
+       "velocity": 0.507
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_6",
+   "name": "Far flute",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.lead.reed-flute"
+   },
+   "mixer": {
+    "volume_db": -14,
+    "pan": 0.4,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_6",
+     "name": "Leaf Bed",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_249",
+       "pitch": 74,
+       "start": 12480,
+       "duration": 960,
+       "velocity": 0.541
+      },
+      {
+       "id": "n_250",
+       "pitch": 76,
+       "start": 13440,
+       "duration": 1536,
+       "velocity": 0.482
+      },
+      {
+       "id": "n_251",
+       "pitch": 71,
+       "start": 27840,
+       "duration": 960,
+       "velocity": 0.489
+      },
+      {
+       "id": "n_252",
+       "pitch": 74,
+       "start": 28800,
+       "duration": 1536,
+       "velocity": 0.492
+      },
+      {
+       "id": "n_253",
+       "pitch": 74,
+       "start": 58560,
+       "duration": 960,
+       "velocity": 0.544
+      },
+      {
+       "id": "n_254",
+       "pitch": 71,
+       "start": 59520,
+       "duration": 1536,
+       "velocity": 0.518
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

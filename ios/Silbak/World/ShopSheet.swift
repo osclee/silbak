@@ -231,6 +231,7 @@ private struct ItemDetail: View {
         switch app.buy(item.id) {
         case .bought:
             bought += 1
+            SoundPlayer.shared.play(.buy)
             note = "It's yours. It's waiting in your hut's tray."
             UIAccessibility.post(notification: .announcement, argument: "Bought \(item.name)")
         case .owned: note = "You own this."

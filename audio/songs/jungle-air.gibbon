@@ -1,0 +1,291 @@
+{
+ "format": "mixin-gibbon-project",
+ "schema_version": 1,
+ "app_version": "0.1.0",
+ "meta": {
+  "title": "Jungle Air",
+  "created": "2026-12-24T12:00:00Z",
+  "modified": "2026-12-24T12:00:00Z"
+ },
+ "settings": {
+  "tempo_bpm": 120.0,
+  "time_signature": [
+   4,
+   4
+  ],
+  "ppq": 960,
+  "loop": {
+   "enabled": true,
+   "start": 0,
+   "end": 61440
+  }
+ },
+ "master": {
+  "volume_db": 0.0
+ },
+ "tracks": [
+  {
+   "id": "trk_1",
+   "name": "Breeze",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.fx.jungle-air"
+   },
+   "mixer": {
+    "volume_db": 0,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_1",
+     "name": "Jungle Air",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_1",
+       "pitch": 48,
+       "start": 0,
+       "duration": 61440,
+       "velocity": 0.7
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_2",
+   "name": "Insects left",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.fx.jungle-air"
+   },
+   "mixer": {
+    "volume_db": -9,
+    "pan": -0.6,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_2",
+     "name": "Jungle Air",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_2",
+       "pitch": 50,
+       "start": 2880,
+       "duration": 16320,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_3",
+       "pitch": 50,
+       "start": 36480,
+       "duration": 14400,
+       "velocity": 0.6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_3",
+   "name": "Insects right",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.fx.jungle-air"
+   },
+   "mixer": {
+    "volume_db": -12,
+    "pan": 0.7,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_3",
+     "name": "Jungle Air",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_4",
+       "pitch": 50,
+       "start": 15360,
+       "duration": 21120,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_5",
+       "pitch": 50,
+       "start": 49920,
+       "duration": 9600,
+       "velocity": 0.6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_4",
+   "name": "Bird",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.fx.jungle-air"
+   },
+   "mixer": {
+    "volume_db": -9,
+    "pan": 0.5,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_4",
+     "name": "Jungle Air",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_6",
+       "pitch": 52,
+       "start": 6720,
+       "duration": 768,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_7",
+       "pitch": 52,
+       "start": 7776,
+       "duration": 768,
+       "velocity": 0.35
+      },
+      {
+       "id": "n_8",
+       "pitch": 52,
+       "start": 27840,
+       "duration": 768,
+       "velocity": 0.45
+      },
+      {
+       "id": "n_9",
+       "pitch": 52,
+       "start": 45120,
+       "duration": 768,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_10",
+       "pitch": 52,
+       "start": 45984,
+       "duration": 768,
+       "velocity": 0.4
+      },
+      {
+       "id": "n_11",
+       "pitch": 52,
+       "start": 46848,
+       "duration": 768,
+       "velocity": 0.3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_5",
+   "name": "Far gibbon",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.lead.gibbon-whoop"
+   },
+   "mixer": {
+    "volume_db": -13,
+    "pan": -0.4,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_5",
+     "name": "Jungle Air",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_12",
+       "pitch": 74,
+       "start": 19200,
+       "duration": 1536,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_13",
+       "pitch": 79,
+       "start": 21120,
+       "duration": 1920,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_14",
+       "pitch": 76,
+       "start": 53760,
+       "duration": 1728,
+       "velocity": 0.45
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_6",
+   "name": "Far gibbon echo",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.lead.gibbon-whoop"
+   },
+   "mixer": {
+    "volume_db": -19,
+    "pan": 0.2,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_6",
+     "name": "Jungle Air",
+     "start": 0,
+     "length": 61440,
+     "notes": [
+      {
+       "id": "n_15",
+       "pitch": 74,
+       "start": 20064,
+       "duration": 1536,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_16",
+       "pitch": 79,
+       "start": 21984,
+       "duration": 1920,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_17",
+       "pitch": 76,
+       "start": 54624,
+       "duration": 1728,
+       "velocity": 0.45
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

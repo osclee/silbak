@@ -1,10 +1,9 @@
 # Silbak's Soundtrack: Plan
 
-Status: **draft, waiting for review; nothing built** · Written: 2026-12-24
+Status: **all three phases built 2026-12-24**; still to do: listening on a real iPhone (§5) · Written: 2026-12-24
 
 Music and sound effects for the iPhone app, written in Mixin Gibbon
-(`../mixin-gibbon`) and exported as files the app can bundle. Silbak has haptics today
-but no audio. Read with `docs/DESIGN.md` and `docs/WORLD-PLAN.md`.
+(`../mixin-gibbon`) and exported as files the app bundles. Read with `docs/DESIGN.md` and `docs/WORLD-PLAN.md`.
 
 ## 1. The sound
 
@@ -12,8 +11,8 @@ but no audio. Read with `docs/DESIGN.md` and `docs/WORLD-PLAN.md`.
 seed shaker and a soft wooden flute. The gorilla's own instrument is the chest beat,
 saved for a solve. Playful and warm, never busy: people are reading clues.
 
-- **One key.** Everything is in G major pentatonic (G A B D E), so any effect can land at
-  any moment in the music without clashing.
+- **One key.** Tunes and effects are in G major pentatonic (G A B D E), so any effect can
+  land at any moment in the music without clashing. Only the chords add a C, in the bass.
 - **One tempo for the clearing and the board** (96 BPM), so opening today's troop sounds
   like the band leaning back, not like a new song starting.
 
@@ -59,12 +58,12 @@ saved for a solve. Playful and warm, never busy: people are reading clues.
 ```
 mixin-gibbon/content/jungle/     new instrument pack (JSON only)
 silbak/audio/songs/*.gibbon      22 editable projects, one per file above
-silbak/audio/build               script: render → loop → level → convert → check
+silbak/audio/build.py            script: render → loop → level → convert → check
 silbak/ios/Silbak/Audio/         finished files, bundled by Xcode
 ```
 
-**Instruments (about 8).** Log marimba, thumb piano, log drum, hand-drum kit (chest beat,
-hand drums, shaker), wooden flute, gibbon whoop, seeds and leaves, jungle air. All fit
+**Instruments (9).** Log marimba, thumb piano, log drum, hand-drum kit (chest beat, hand
+drums, shaker), reed flute, gibbon whoop, soft pad, seeds and leaves, jungle air. All fit
 Gibbon's existing modules, so **there are no engine changes**. All are synthesized, so
 there are no samples to license.
 
@@ -78,7 +77,7 @@ of the loop, so notes carry across the join.
 
 **iOS files.** Music is AAC in `.caf`, 48 kHz, 160 kbps. Effects are uncompressed 16-bit
 mono `.caf`, so they start instantly. Conversion uses `afconvert`, which comes with macOS.
-Expected total: **about 6 MB**.
+Actual total: **8 MB**.
 
 ### Already tested (throwaway prototype, 2026-12-24)
 
@@ -89,23 +88,47 @@ Expected total: **about 6 MB**.
 | Does compression add a gap? | No. AAC `.caf` and `.m4a` both decoded back to exactly 960,000 samples, aligned |
 | Size | 0.93 MB per minute at 160 kbps |
 
-Not tested: how any of it **sounds** (that needs your ears), and looping on an iPhone.
+Not tested then: how any of it **sounds** (that needs your ears), and looping on an iPhone.
 
-## 4. Putting it in the app
+## 4. In the app
+
+Built in `ios/Silbak/Sound/`; `ios/CLAUDE.md` has the details.
 
 - **One `SoundPlayer`** on `AVAudioEngine`. It loops music, crossfades over about 1.5 s
   when you change place, and plays effects on top. `board` and `board-dare` start on the
-  same sample so they stay locked together.
+  same sample so they stay locked together. Music streams from disk; effects are held in
+  memory.
 - **Effects fire with the haptics that exist**: the pick and swap in `LadderView`, the
-  submit in `BoardView`, the count ticks in `ActionBar`, buying in `ShopSheet`, placing in
+  submit and the count ticks in `ActionBar`, buying in `ShopSheet`, placing in
   `HutView`. Music dips during the count and pauses for the solve.
 - **A good phone citizen.** The silent switch mutes everything. Silbak never stops your
   podcast; if something else is playing, its music stays off and only effects play.
 - **Settings** gets a Sound section: Music and Effects switches, both on by default,
   stored per device like the reminder.
-- **Reduce Motion** skips the count-up, so only the final count's note plays.
+- **Reduce Motion** skips the count-up, so only the final count's note plays. The ending
+  follows 0.4 s later, so the two don't land on top of each other. A final count of 0 waits
+  the same way.
 
 ## 5. Phases
+
+**Phases 1 and 2 are built (2026-12-24).** `python3 audio/build.py` renders all 22 songs,
+folds and levels them, writes `ios/Silbak/Audio/*.caf`, and decodes each file again to
+check it. It takes about half a minute and fails on: a loop that isn't a whole number of
+samples, a bad join, clipping, a missing instrument, damage from compression, or an effect
+that loses more than 8 dB on a phone speaker (which barely plays anything under 300 Hz).
+
+- Loudness: `clearing` -20 LUFS, `hut` -23, `board` and `board-dare` -25, `jungle-air` -36.
+  Effects are set by peak; the targets are at the top of the script.
+- All 22 files were looped through `AVAudioEngine` on macOS and in the iOS Simulator and
+  repeat to the exact sample.
+- Gibbon has tuning tests and golden renders for the pack (`crates/cli/tests/jungle.rs`).
+- To change a song, edit its `.gibbon` file in Gibbon and rerun the script.
+
+**Phase 3 is built (2026-12-24)** and was played through in the iOS Simulator with the
+sound log on. A solve, a first-guess solve and a loss, a purchase, placing an item, the
+music in each place, the Music switch (also after a relaunch), and leaving and reopening
+the app all behaved as planned. **Still to check, on an iPhone:** how it sounds, the silent
+switch, a podcast playing, headphones in and out, and a phone call.
 
 | # | What | You get | Done when |
 |---|---|---|---|

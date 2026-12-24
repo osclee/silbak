@@ -2,7 +2,9 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.23 · Owner: Oz · Last updated: 2026-12-24
+Status: draft v0.24 · Owner: Oz · Last updated: 2026-12-24
+
+> **v0.24 changelog:** the iOS app has music and sound effects, a small wooden jungle band. See §6, "Sound", and `SOUND-PLAN.md`. The web app stays silent.
 
 > **v0.23 changelog:** on iOS a new player now lands in the clearing instead of on the board, with an arrow and a signboard pointing at today's troop. After their first daily, the signboard walks them round the other places. Everyone else gets a small wooden tag over a place when their ape comes close, and one tap on the place opens it. See §7, "iOS", and `WORLD-PLAN.md` W15.
 
@@ -671,6 +673,19 @@ Two traps this hit, both worth keeping:
 
 As of v0.4, the canopy scene (previous section) adds a second, deliberately separate category: slow ambient drift — canopy sway, mote bob — confined entirely to that decorative backdrop and never gated behind a submit or a player action. It's allowed to be continuous specifically because it's decorative background texture, not feedback; nothing about the puzzle's state is communicated through it. All of it, old and new, respects `prefers-reduced-motion` — the global `*` rule in `global.css` collapses every `animation-duration` to near-zero under that query, so the ambient loops didn't need their own opt-out.
 
+### Sound (v0.24, iOS only)
+
+A small wooden band playing in the clearing: log marimba, thumb piano, hand drums, seeds and a soft flute. `SOUND-PLAN.md` lists every file and says how they are made.
+
+- **Sound never leaks the answer.** The swap knock is the same whether or not the ape is on its true rung. The count plays one climbing note per correct rung, so it says only the number already on screen.
+- **The bright thumb-piano sparkle means "correct" only**, as `--banana` does visually. Coins, buying and opening places use wood and seeds.
+- **Sound is always extra.** Everything it says is also on screen, and effects land with the haptics.
+- **One key** (G major pentatonic), so an effect can land anywhere in the music without clashing.
+- **Music follows the place.** The clearing has the main theme over quiet jungle air, and Archive and Stats keep it. Every board has the same chords pared back, with no tune to distract from the clues. A visitor's challenge adds drums to that. The hut has the theme as a lullaby.
+- **It steps back for the moment that matters.** Music dips under the count and stops for the ending. The chest beat is saved for a solve. A loss gets a phrase that ends kindly, and the ladder's rearranging after it is silent.
+- **It is a guest on the phone.** The silent switch mutes it. If something else is already playing, Silbak's music stays off and only effects play.
+- **Reduce Motion** plays the final count's note alone, then the ending.
+
 ---
 
 ## 7. Screens
@@ -769,7 +784,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - **After the first daily** they pick a build, then "That's your first troop" offers "Show me round" or "Skip tour". Each of six stops shows its sign with "1 of 6" and "Next: tally tree", which walks your ape on. The last says "That's everything".
   - **Accessibility.** VoiceOver and Switch Control keep the plain place buttons instead, and each now carries its sign's line as its hint. Under Reduce Motion the arrow is still and the signboard fades instead of sliding.
 - **Your ape** (`WORLD-PLAN.md` §5.3). You choose its build. Its age follows the dailies you've played, its silver your solves at or under par, and a sixth-guess solve leaves a scar. Nothing you lose takes any of that away.
-- **The top bar** is the clearing's only chrome, a thin `--paper` relief bar. It holds the coin count (tap it for how coins are earned) and a gear. The gear opens a sheet with the reminder and How to play.
+- **The top bar** is the clearing's only chrome, a thin `--paper` relief bar. It holds the coin count (tap it for how coins are earned) and a gear. The gear opens a sheet with the reminder, the Music and Sound effects switches (v0.24, both on by default), and How to play.
 - **Accessibility.** The scene is hidden from VoiceOver. While VoiceOver or Switch Control runs, a column of plain buttons stands in for it, in this order:
   - **Today's troop**, whose value says whether today is playing or over, and once it's over, the seated order by name.
   - Research tent.

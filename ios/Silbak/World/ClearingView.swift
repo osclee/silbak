@@ -85,6 +85,7 @@ struct ClearingView: View {
     /// the shop sheet. Opening a stop on the tour counts as seeing it.
     private func open(_ place: Place) {
         if let stop = TourStop(place) { app.player.see(stop) }
+        SoundPlayer.shared.play(.openPlace)
         switch place {
         case .troop: navigator.open(.today)
         case .tent: navigator.open(.archive)

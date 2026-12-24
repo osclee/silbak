@@ -82,6 +82,9 @@ struct LadderView: View {
         // knock. The system already gives drag its own lift haptic.
         .sensoryFeedback(.selection, trigger: game.selected) { _, new in new != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: flight?.id)
+        .onChange(of: game.selected) { _, new in
+            if new != nil { SoundPlayer.shared.play(.pick) }
+        }
         .task(id: ending) {
             guard ending else { return }
             await playEnding()
@@ -114,6 +117,9 @@ struct LadderView: View {
             flight = next
             withAnimation(.timingCurve(0.65, 0, 0.35, 1, duration: Theme.swapDuration)) { game.swap(a, b) }
         }
+        // The same knock whatever the ape or the rung: a swap must never hint
+        // at the answer. The loss's own reordering is silent, under its phrase.
+        SoundPlayer.shared.play(.swap)
         GameTips.didSwap()
     }
 

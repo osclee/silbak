@@ -1,0 +1,59 @@
+{
+ "format": "mixin-gibbon-project",
+ "schema_version": 1,
+ "app_version": "0.1.0",
+ "meta": {
+  "title": "Pick Up",
+  "created": "2026-12-24T12:00:00Z",
+  "modified": "2026-12-24T12:00:00Z"
+ },
+ "settings": {
+  "tempo_bpm": 96.0,
+  "time_signature": [
+   4,
+   4
+  ],
+  "ppq": 960,
+  "loop": {
+   "enabled": false,
+   "start": 0,
+   "end": 960
+  }
+ },
+ "master": {
+  "volume_db": 0.0
+ },
+ "tracks": [
+  {
+   "id": "trk_1",
+   "name": "Stick",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.drums.log-drum"
+   },
+   "mixer": {
+    "volume_db": 0,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_1",
+     "name": "Pick Up",
+     "start": 0,
+     "length": 960,
+     "notes": [
+      {
+       "id": "n_1",
+       "pitch": 67,
+       "start": 0,
+       "duration": 96,
+       "velocity": 0.55
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,215 @@
+{
+ "format": "mixin-gibbon-project",
+ "schema_version": 1,
+ "app_version": "0.1.0",
+ "meta": {
+  "title": "Unsolved",
+  "created": "2026-12-24T12:00:00Z",
+  "modified": "2026-12-24T12:00:00Z"
+ },
+ "settings": {
+  "tempo_bpm": 96.0,
+  "time_signature": [
+   4,
+   4
+  ],
+  "ppq": 960,
+  "loop": {
+   "enabled": false,
+   "start": 0,
+   "end": 5760
+  }
+ },
+ "master": {
+  "volume_db": 0.0
+ },
+ "tracks": [
+  {
+   "id": "trk_1",
+   "name": "Marimba",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.keys.log-marimba"
+   },
+   "mixer": {
+    "volume_db": -1,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_1",
+     "name": "Unsolved",
+     "start": 0,
+     "length": 5760,
+     "notes": [
+      {
+       "id": "n_1",
+       "pitch": 76,
+       "start": 0,
+       "duration": 384,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_2",
+       "pitch": 74,
+       "start": 720,
+       "duration": 384,
+       "velocity": 0.65
+      },
+      {
+       "id": "n_3",
+       "pitch": 71,
+       "start": 1440,
+       "duration": 384,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_4",
+       "pitch": 69,
+       "start": 2160,
+       "duration": 384,
+       "velocity": 0.55
+      },
+      {
+       "id": "n_7",
+       "pitch": 59,
+       "start": 3120,
+       "duration": 960,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_6",
+       "pitch": 62,
+       "start": 3120,
+       "duration": 960,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_5",
+       "pitch": 67,
+       "start": 3120,
+       "duration": 960,
+       "velocity": 0.65
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_2",
+   "name": "Flute",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.lead.reed-flute"
+   },
+   "mixer": {
+    "volume_db": -7,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_2",
+     "name": "Unsolved",
+     "start": 0,
+     "length": 5760,
+     "notes": [
+      {
+       "id": "n_8",
+       "pitch": 67,
+       "start": 1440,
+       "duration": 672,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_9",
+       "pitch": 64,
+       "start": 2160,
+       "duration": 864,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_10",
+       "pitch": 62,
+       "start": 3120,
+       "duration": 1536,
+       "velocity": 0.6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_3",
+   "name": "Log",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.drums.log-drum"
+   },
+   "mixer": {
+    "volume_db": -6,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_3",
+     "name": "Unsolved",
+     "start": 0,
+     "length": 5760,
+     "notes": [
+      {
+       "id": "n_11",
+       "pitch": 43,
+       "start": 3120,
+       "duration": 384,
+       "velocity": 0.6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_4",
+   "name": "Pad",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.pad.morning-mist"
+   },
+   "mixer": {
+    "volume_db": -14,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_4",
+     "name": "Unsolved",
+     "start": 0,
+     "length": 5760,
+     "notes": [
+      {
+       "id": "n_12",
+       "pitch": 55,
+       "start": 1920,
+       "duration": 2880,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_13",
+       "pitch": 62,
+       "start": 1920,
+       "duration": 2880,
+       "velocity": 0.5
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

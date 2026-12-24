@@ -13,7 +13,7 @@ enum Route: Hashable {
     case challenge(Giver)
     case archivePuzzle(Int)
     /// Debug sheets, behind the gear.
-    case apes, figures, items
+    case apes, figures, items, sounds
 
     /// The place a route is opened from: where your ape stands on the way back.
     var place: Place? {
@@ -25,7 +25,7 @@ enum Route: Hashable {
         case .forage: .trail
         case .challenge(.chimp): .chimp
         case .challenge(.bonobo): .bonobo
-        case .apes, .figures, .items: nil
+        case .apes, .figures, .items, .sounds: nil
         }
     }
 }

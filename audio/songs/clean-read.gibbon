@@ -1,0 +1,717 @@
+{
+ "format": "mixin-gibbon-project",
+ "schema_version": 1,
+ "app_version": "0.1.0",
+ "meta": {
+  "title": "Clean Read",
+  "created": "2026-12-24T12:00:00Z",
+  "modified": "2026-12-24T12:00:00Z"
+ },
+ "settings": {
+  "tempo_bpm": 96.0,
+  "time_signature": [
+   4,
+   4
+  ],
+  "ppq": 960,
+  "loop": {
+   "enabled": false,
+   "start": 0,
+   "end": 7680
+  }
+ },
+ "master": {
+  "volume_db": -6.0
+ },
+ "tracks": [
+  {
+   "id": "trk_1",
+   "name": "Chest beat",
+   "color": "#A8714A",
+   "instrument": {
+    "id": "jungle.drums.canopy-hands"
+   },
+   "mixer": {
+    "volume_db": 2,
+    "pan": 0,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_1",
+     "name": "Clean Read",
+     "start": 0,
+     "length": 7680,
+     "notes": [
+      {
+       "id": "n_1",
+       "pitch": 36,
+       "start": 0,
+       "duration": 96,
+       "velocity": 0.8
+      },
+      {
+       "id": "n_2",
+       "pitch": 36,
+       "start": 192,
+       "duration": 96,
+       "velocity": 0.65
+      },
+      {
+       "id": "n_3",
+       "pitch": 36,
+       "start": 384,
+       "duration": 96,
+       "velocity": 0.85
+      },
+      {
+       "id": "n_4",
+       "pitch": 36,
+       "start": 576,
+       "duration": 96,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_5",
+       "pitch": 36,
+       "start": 768,
+       "duration": 96,
+       "velocity": 0.9
+      },
+      {
+       "id": "n_6",
+       "pitch": 36,
+       "start": 960,
+       "duration": 96,
+       "velocity": 0.75
+      },
+      {
+       "id": "n_7",
+       "pitch": 36,
+       "start": 1152,
+       "duration": 96,
+       "velocity": 0.95
+      },
+      {
+       "id": "n_8",
+       "pitch": 36,
+       "start": 1344,
+       "duration": 96,
+       "velocity": 0.8
+      },
+      {
+       "id": "n_9",
+       "pitch": 36,
+       "start": 1536,
+       "duration": 96,
+       "velocity": 1
+      },
+      {
+       "id": "n_10",
+       "pitch": 36,
+       "start": 1728,
+       "duration": 96,
+       "velocity": 0.85
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_2",
+   "name": "Marimba",
+   "color": "#7A5634",
+   "instrument": {
+    "id": "jungle.keys.log-marimba"
+   },
+   "mixer": {
+    "volume_db": -3,
+    "pan": -0.15,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_2",
+     "name": "Clean Read",
+     "start": 0,
+     "length": 7680,
+     "notes": [
+      {
+       "id": "n_11",
+       "pitch": 67,
+       "start": 1920,
+       "duration": 288,
+       "velocity": 0.78
+      },
+      {
+       "id": "n_12",
+       "pitch": 69,
+       "start": 2160,
+       "duration": 288,
+       "velocity": 0.78
+      },
+      {
+       "id": "n_13",
+       "pitch": 71,
+       "start": 2400,
+       "duration": 288,
+       "velocity": 0.78
+      },
+      {
+       "id": "n_14",
+       "pitch": 74,
+       "start": 2640,
+       "duration": 288,
+       "velocity": 0.78
+      },
+      {
+       "id": "n_15",
+       "pitch": 76,
+       "start": 2880,
+       "duration": 288,
+       "velocity": 0.78
+      },
+      {
+       "id": "n_16",
+       "pitch": 79,
+       "start": 3120,
+       "duration": 288,
+       "velocity": 0.78
+      },
+      {
+       "id": "n_17",
+       "pitch": 55,
+       "start": 3360,
+       "duration": 480,
+       "velocity": 0.85
+      },
+      {
+       "id": "n_18",
+       "pitch": 62,
+       "start": 3360,
+       "duration": 480,
+       "velocity": 0.85
+      },
+      {
+       "id": "n_19",
+       "pitch": 71,
+       "start": 3360,
+       "duration": 480,
+       "velocity": 0.85
+      },
+      {
+       "id": "n_20",
+       "pitch": 79,
+       "start": 3360,
+       "duration": 480,
+       "velocity": 0.85
+      },
+      {
+       "id": "n_21",
+       "pitch": 64,
+       "start": 4080,
+       "duration": 288,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_22",
+       "pitch": 67,
+       "start": 4080,
+       "duration": 288,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_23",
+       "pitch": 43,
+       "start": 4800,
+       "duration": 1440,
+       "velocity": 0.9
+      },
+      {
+       "id": "n_24",
+       "pitch": 55,
+       "start": 4800,
+       "duration": 1440,
+       "velocity": 0.9
+      },
+      {
+       "id": "n_25",
+       "pitch": 62,
+       "start": 4800,
+       "duration": 1440,
+       "velocity": 0.9
+      },
+      {
+       "id": "n_26",
+       "pitch": 71,
+       "start": 4800,
+       "duration": 1440,
+       "velocity": 0.9
+      },
+      {
+       "id": "n_27",
+       "pitch": 79,
+       "start": 4800,
+       "duration": 1440,
+       "velocity": 0.9
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_3",
+   "name": "Thumb piano",
+   "color": "#F7D154",
+   "instrument": {
+    "id": "jungle.keys.thumb-piano"
+   },
+   "mixer": {
+    "volume_db": 0,
+    "pan": 0.2,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_3",
+     "name": "Clean Read",
+     "start": 0,
+     "length": 7680,
+     "notes": [
+      {
+       "id": "n_28",
+       "pitch": 74,
+       "start": 3360,
+       "duration": 960,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_29",
+       "pitch": 79,
+       "start": 3360,
+       "duration": 960,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_30",
+       "pitch": 83,
+       "start": 3360,
+       "duration": 960,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_31",
+       "pitch": 86,
+       "start": 3840,
+       "duration": 384,
+       "velocity": 0.55
+      },
+      {
+       "id": "n_32",
+       "pitch": 88,
+       "start": 4080,
+       "duration": 384,
+       "velocity": 0.55
+      },
+      {
+       "id": "n_33",
+       "pitch": 91,
+       "start": 4320,
+       "duration": 768,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_34",
+       "pitch": 83,
+       "start": 4800,
+       "duration": 768,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_35",
+       "pitch": 91,
+       "start": 4800,
+       "duration": 960,
+       "velocity": 0.6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_4",
+   "name": "Thumb piano echo",
+   "color": "#F7D154",
+   "instrument": {
+    "id": "jungle.keys.thumb-piano"
+   },
+   "mixer": {
+    "volume_db": -5,
+    "pan": -0.5,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_4",
+     "name": "Clean Read",
+     "start": 0,
+     "length": 7680,
+     "notes": [
+      {
+       "id": "n_36",
+       "pitch": 74,
+       "start": 4080,
+       "duration": 960,
+       "velocity": 0.315
+      },
+      {
+       "id": "n_38",
+       "pitch": 79,
+       "start": 4080,
+       "duration": 960,
+       "velocity": 0.315
+      },
+      {
+       "id": "n_40",
+       "pitch": 83,
+       "start": 4080,
+       "duration": 960,
+       "velocity": 0.315
+      },
+      {
+       "id": "n_42",
+       "pitch": 86,
+       "start": 4560,
+       "duration": 384,
+       "velocity": 0.248
+      },
+      {
+       "id": "n_37",
+       "pitch": 74,
+       "start": 4800,
+       "duration": 960,
+       "velocity": 0.154
+      },
+      {
+       "id": "n_39",
+       "pitch": 79,
+       "start": 4800,
+       "duration": 960,
+       "velocity": 0.154
+      },
+      {
+       "id": "n_41",
+       "pitch": 83,
+       "start": 4800,
+       "duration": 960,
+       "velocity": 0.154
+      },
+      {
+       "id": "n_44",
+       "pitch": 88,
+       "start": 4800,
+       "duration": 384,
+       "velocity": 0.248
+      },
+      {
+       "id": "n_46",
+       "pitch": 91,
+       "start": 5040,
+       "duration": 768,
+       "velocity": 0.27
+      },
+      {
+       "id": "n_43",
+       "pitch": 86,
+       "start": 5280,
+       "duration": 384,
+       "velocity": 0.121
+      },
+      {
+       "id": "n_48",
+       "pitch": 83,
+       "start": 5520,
+       "duration": 768,
+       "velocity": 0.225
+      },
+      {
+       "id": "n_45",
+       "pitch": 88,
+       "start": 5520,
+       "duration": 384,
+       "velocity": 0.121
+      },
+      {
+       "id": "n_50",
+       "pitch": 91,
+       "start": 5520,
+       "duration": 960,
+       "velocity": 0.27
+      },
+      {
+       "id": "n_47",
+       "pitch": 91,
+       "start": 5760,
+       "duration": 768,
+       "velocity": 0.132
+      },
+      {
+       "id": "n_49",
+       "pitch": 83,
+       "start": 6240,
+       "duration": 768,
+       "velocity": 0.11
+      },
+      {
+       "id": "n_51",
+       "pitch": 91,
+       "start": 6240,
+       "duration": 960,
+       "velocity": 0.132
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_5",
+   "name": "Flute",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.lead.reed-flute"
+   },
+   "mixer": {
+    "volume_db": -6,
+    "pan": -0.2,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_5",
+     "name": "Clean Read",
+     "start": 0,
+     "length": 7680,
+     "notes": [
+      {
+       "id": "n_52",
+       "pitch": 74,
+       "start": 3360,
+       "duration": 672,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_53",
+       "pitch": 76,
+       "start": 4080,
+       "duration": 672,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_54",
+       "pitch": 79,
+       "start": 4800,
+       "duration": 1536,
+       "velocity": 0.75
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_6",
+   "name": "Whoops",
+   "color": "#5FBF6E",
+   "instrument": {
+    "id": "jungle.lead.gibbon-whoop"
+   },
+   "mixer": {
+    "volume_db": 0,
+    "pan": 0.1,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_6",
+     "name": "Clean Read",
+     "start": 0,
+     "length": 7680,
+     "notes": [
+      {
+       "id": "n_55",
+       "pitch": 74,
+       "start": 3600,
+       "duration": 672,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_56",
+       "pitch": 79,
+       "start": 4320,
+       "duration": 672,
+       "velocity": 0.75
+      },
+      {
+       "id": "n_57",
+       "pitch": 83,
+       "start": 5280,
+       "duration": 1056,
+       "velocity": 0.8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_7",
+   "name": "Drums",
+   "color": "#A8714A",
+   "instrument": {
+    "id": "jungle.drums.canopy-hands"
+   },
+   "mixer": {
+    "volume_db": -3,
+    "pan": -0.1,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_7",
+     "name": "Clean Read",
+     "start": 0,
+     "length": 7680,
+     "notes": [
+      {
+       "id": "n_59",
+       "pitch": 62,
+       "start": 3360,
+       "duration": 192,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_58",
+       "pitch": 64,
+       "start": 3360,
+       "duration": 192,
+       "velocity": 0.9
+      },
+      {
+       "id": "n_60",
+       "pitch": 63,
+       "start": 3840,
+       "duration": 192,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_61",
+       "pitch": 63,
+       "start": 4080,
+       "duration": 192,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_62",
+       "pitch": 62,
+       "start": 4560,
+       "duration": 192,
+       "velocity": 0.7
+      },
+      {
+       "id": "n_64",
+       "pitch": 62,
+       "start": 4800,
+       "duration": 192,
+       "velocity": 0.6
+      },
+      {
+       "id": "n_63",
+       "pitch": 64,
+       "start": 4800,
+       "duration": 192,
+       "velocity": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trk_8",
+   "name": "Shaker",
+   "color": "#A8714A",
+   "instrument": {
+    "id": "jungle.drums.canopy-hands"
+   },
+   "mixer": {
+    "volume_db": -6,
+    "pan": 0.4,
+    "mute": false,
+    "solo": false
+   },
+   "clips": [
+    {
+     "id": "clp_8",
+     "name": "Clean Read",
+     "start": 0,
+     "length": 7680,
+     "notes": [
+      {
+       "id": "n_65",
+       "pitch": 69,
+       "start": 3360,
+       "duration": 76,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_66",
+       "pitch": 70,
+       "start": 3600,
+       "duration": 76,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_67",
+       "pitch": 69,
+       "start": 3840,
+       "duration": 76,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_68",
+       "pitch": 70,
+       "start": 4080,
+       "duration": 76,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_69",
+       "pitch": 69,
+       "start": 4320,
+       "duration": 76,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_70",
+       "pitch": 70,
+       "start": 4560,
+       "duration": 76,
+       "velocity": 0.5
+      },
+      {
+       "id": "n_71",
+       "pitch": 69,
+       "start": 4800,
+       "duration": 76,
+       "velocity": 0.5
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

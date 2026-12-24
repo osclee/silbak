@@ -34,8 +34,11 @@ struct SilbakApp: App {
                 // back to the app after midnight moves to the new daily, and
                 // picks up what other devices did meanwhile (IOS-PLAN phase 5).
                 .onChange(of: scenePhase) { _, phase in
+                    if phase == .background { SoundPlayer.shared.deactivate() }
                     guard phase == .active else { return }
                     app.syncFromCloud()
+                    // After the frame that brings the app up, not before it.
+                    Task { SoundPlayer.shared.activate() }
                     // Keeps the reminder window rolling forward and picks up
                     // a time-zone change since the last launch.
                     Task { await Reminders.reschedule(todayDone: app.daily.isOver) }
@@ -146,6 +149,10 @@ struct RootView: View {
         }
         .tint(Theme.forest)
         .onAppear(perform: launch)
+        // The music follows the screen on top (docs/SOUND-PLAN.md).
+        .onChange(of: MusicScene.on(navigator.path.last), initial: true) { _, scene in
+            SoundPlayer.shared.play(scene)
+        }
         // Draw today's troop (seated too) and your ape into textures once
         // the first frame is up (WORLD-PLAN W12), and again when the day
         // rolls over.
@@ -171,8 +178,9 @@ struct RootView: View {
         case .apes: DevApesView().clearingBackButton()
         case .figures: DevFiguresView().clearingBackButton()
         case .items: DevItemsView().clearingBackButton()
+        case .sounds: DevSoundsView().clearingBackButton()
         #else
-        case .apes, .figures, .items: EmptyView()
+        case .apes, .figures, .items, .sounds: EmptyView()
         #endif
         }
     }
@@ -206,7 +214,7 @@ struct RootView: View {
         #endif
     }
 
-    /// Debug builds launched with `-SilbakOpen <clearing|today|archive|stats|hut|apes|figures|items>`
+    /// Debug builds launched with `-SilbakOpen <clearing|today|archive|stats|hut|apes|figures|items|sounds>`
     /// open there, whatever the launch rules say. nil: no override; .some(nil): the clearing.
     private static func debugRoute() -> Route?? {
         #if DEBUG
@@ -221,6 +229,7 @@ struct RootView: View {
         case "apes": return .apes
         case "figures": return .figures
         case "items": return .items
+        case "sounds": return .sounds
         default: return nil
         }
         #else

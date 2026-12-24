@@ -1,9 +1,9 @@
 import SwiftUI
 import SilbakGame
 
-/// Behind the clearing's gear (WORLD-PLAN §8 #5): the reminder and How to
+/// Behind the clearing's gear (WORLD-PLAN §8 #5): the reminder, sound and How to
 /// play, which left the Stats screen when it became the tally tree's, and in
-/// debug builds the Apes and Figures sheets that used to be tabs.
+/// debug builds the Apes, Figures, Items and Sounds sheets, the first two of which used to be tabs.
 struct SettingsSheet: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
@@ -31,6 +31,10 @@ struct SettingsSheet: View {
                     ReminderSettingsView()
                 }
 
+                section("Sound") {
+                    SoundSettingsView()
+                }
+
                 section("About") {
                     row("How to play", systemImage: "questionmark.circle") { showHelp = true }
                     Text("Each weekday has a par — the guesses a careful player needs. Results share as rows of 🍌 and 🪨: no names, nothing that spoils the day.")
@@ -44,6 +48,7 @@ struct SettingsSheet: View {
                     row("Portrait matrix", systemImage: "square.grid.3x3") { openDebug(.apes) }
                     row("Figures", systemImage: "figure.walk") { openDebug(.figures) }
                     row("Items", systemImage: "shippingbox") { openDebug(.items) }
+                    row("Sounds", systemImage: "speaker.wave.2") { openDebug(.sounds) }
                 }
                 #endif
             }

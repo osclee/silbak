@@ -70,6 +70,7 @@ struct HutView: View {
         }
         .sensoryFeedback(.selection, trigger: focus)
         .sensoryFeedback(.impact(weight: .light), trigger: changes)
+        .onChange(of: changes) { _, _ in SoundPlayer.shared.play(.placeItem) }
         .sheet(isPresented: $mirrorOpen) {
             BuildPicker(ape: app.player.ape ?? PlayerApe(build: .solid, lifetime: app.player.lifetime),
                         initial: app.player.build ?? .solid, mirror: true) { build in
