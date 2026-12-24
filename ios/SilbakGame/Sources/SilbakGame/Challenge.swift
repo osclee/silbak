@@ -382,9 +382,9 @@ struct ChallengeSink {
     let finish: @MainActor (ChallengeGame, _ today: String) -> (events: [CoinEvent], outcome: ChallengeOutcome)
 }
 
-/// Game Center achievements for challenges (IOS-PLAN §4.2). GameKit isn't
-/// wired yet (IOS-PLAN phase 5): this says which are earned, for that phase
-/// to report. The counts come from the ledger, so they agree on every device.
+/// Game Center achievements for challenges (IOS-PLAN §4.2), reported through
+/// `GameCenterReport`. They come from the ledger, so they agree on every
+/// device.
 public enum ChallengeAchievements {
     public static let first = "app.silbak.challenge.first"
     public static let ten = "app.silbak.challenge.ten"
@@ -394,10 +394,13 @@ public enum ChallengeAchievements {
 
     public static let all = [first, ten, fifty, both, noLedger]
 
-    /// Every challenge achievement the ledger has earned, plus Clean
-    /// Notebook if `completing` is a hard no-ledger challenge that just
-    /// paid or was already paid.
-    public static func unlocked(ledger: CoinLedger, completing: Challenge? = nil) -> Set<String> {
+    /// Every challenge achievement the ledger has earned.
+    ///
+    /// Clean Notebook needs a challenge's terms, which the ledger doesn't
+    /// hold, so they are looked up again from its day and giver. Changing the
+    /// catalog changes what past days look like here; Game Center never
+    /// takes back what it already has.
+    public static func unlocked(ledger: CoinLedger, catalog: ChallengeCatalog = .standard) -> Set<String> {
         let ids = ledger.events.filter { $0.amount > 0 && $0.id.hasPrefix("c:") }.map(\.id)
         var earned = Set<String>()
         if ids.count >= 1 { earned.insert(first) }
@@ -406,9 +409,14 @@ public enum ChallengeAchievements {
         // `c:<dateKey>:<giver>`: a day with every giver paid.
         let byDay = Dictionary(grouping: ids) { String($0.dropFirst(2).prefix(10)) }
         if byDay.values.contains(where: { Set($0).count >= Giver.allCases.count }) { earned.insert(both) }
-        if let c = completing, c.rule == .noLedger, c.difficulty == .hard, ledger.contains(c.ledgerId) {
-            earned.insert(noLedger)
+        let clean = ids.contains { id in
+            let parts = id.split(separator: ":")
+            guard parts.count == 3, let giver = Giver(rawValue: String(parts[2])),
+                  let c = ChallengeSchedule.challenge(giver, on: String(parts[1]), catalog: catalog)
+            else { return false }
+            return c.rule == .noLedger && c.difficulty == .hard
         }
+        if clean { earned.insert(noLedger) }
         return earned
     }
 }

@@ -742,7 +742,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
 - **The places.** Tapping one walks your ape to it (under Reduce Motion, your ape is there at once). When your ape is close to a place, however it got there, the place is highlighted: a flat `--paper` ring on the ground around it and a slow swell (not under Reduce Motion), never in banana. A tap on a highlighted place opens it; there is no separate button. Walking past never opens anything. Your ape starts beside today's troop, so the troop starts highlighted and the daily is one tap from launch.
   - The troop opens the board.
   - The tent opens Archive, grouped by month, each row reading "#81 · Sat 5 Dec".
-  - The tally tree opens Stats: tiles, the guess distribution with today's result highlighted, and vs par this month.
+  - The tally tree opens Stats: tiles, the guess distribution with today's result highlighted, vs par this month, and a Rankings row that opens Game Center. That row is the only way in: Silbak never opens a sign-in by itself, and Apple's floating button stays out of the clearing. An achievement's banner waits for the result sheet, so it can't give away the count-up. Boards and achievements are in `docs/IOS-PLAN.md` §4.
   - Each screen is pushed full-screen with a "Clearing" back button, and the edge swipe works too. Back in the clearing, your ape stands at the place it went to.
   - Your hut pushes the hut screen; the trader's stall opens the shop as a sheet over the clearing (v0.20); the trailhead opens the forage picker the same way (v0.21), and a visitor opens its challenge sheet (v0.22).
 - **The trader** (v0.20). A sheet headed "Trader" with your balance:

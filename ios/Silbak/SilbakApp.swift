@@ -28,6 +28,8 @@ struct SilbakApp: App {
                 .task {
                     app.observeDayChanges()
                     app.observeCloudChanges()
+                    GameCenter.shared.start()
+                    GameCenter.shared.send(app.gameCenterReport)
                 }
                 .task { await Self.pollFakeCloud(app) }
                 // Replaces the web's visibilitychange/focus listeners: coming
@@ -37,12 +39,17 @@ struct SilbakApp: App {
                     if phase == .background { SoundPlayer.shared.deactivate() }
                     guard phase == .active else { return }
                     app.syncFromCloud()
+                    GameCenter.shared.send(app.gameCenterReport)
                     // After the frame that brings the app up, not before it.
                     Task { SoundPlayer.shared.activate() }
                     // Keeps the reminder window rolling forward and picks up
                     // a time-zone change since the last launch.
                     Task { await Reminders.reschedule(todayDone: app.daily.isOver) }
                 }
+                // Another device's results arrived while the app was open. A
+                // result earned here waits for its result sheet, which shows
+                // Game Center's banner.
+                .onChange(of: app.cloudMerges) { _, _ in GameCenter.shared.send(app.gameCenterReport) }
                 // Finishing today's daily drops today's reminder.
                 .onChange(of: app.daily.isOver) { _, over in
                     if over { Task { await Reminders.reschedule(todayDone: true) } }

@@ -11,6 +11,7 @@ struct BoardView: View {
     let game: GameModel
     /// The player's daily record, for the result sheet; nil for archive play.
     var stats: Stats?
+    @Environment(AppState.self) private var app
     /// How many guesses have had their count revealed on screen. Guesses
     /// already made when the board opened count as revealed; a fresh submit
     /// counts up in the action bar first, and the history waits for it.
@@ -79,7 +80,11 @@ struct BoardView: View {
             }
         }
         .sheet(isPresented: $showHelp) { HowToPlayView() }
-        .sheet(isPresented: $showResult) { ResultSheet(game: game, stats: stats) }
+        .sheet(isPresented: $showResult) { ResultSheet(game: game, stats: stats)
+                // Here rather than at the submit, so a new achievement's
+                // banner doesn't give the count-up away.
+                .onAppear { GameCenter.shared.send(app.gameCenterReport, celebrate: true) }
+        }
         // The submit's own knock; the count-up follows it.
         .sensoryFeedback(.impact(weight: .medium), trigger: game.history.count)
         .onChange(of: revealed) { _, n in

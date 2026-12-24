@@ -1,0 +1,189 @@
+{
+  "leaderboards": [
+    {
+      "id": "app.silbak.board.streak",
+      "name": "Longest streak",
+      "type": "classic",
+      "sort": "high",
+      "submission": "best",
+      "singular": "day",
+      "plural": "days"
+    },
+    {
+      "id": "app.silbak.board.solves",
+      "name": "Daily solves",
+      "type": "classic",
+      "sort": "high",
+      "submission": "best",
+      "singular": "solve",
+      "plural": "solves"
+    },
+    {
+      "id": "app.silbak.board.par",
+      "name": "At or under par",
+      "type": "classic",
+      "sort": "high",
+      "submission": "best",
+      "singular": "solve",
+      "plural": "solves"
+    },
+    {
+      "id": "app.silbak.board.week",
+      "name": "This week's guesses",
+      "type": "recurring",
+      "sort": "low",
+      "submission": "best",
+      "singular": "guess",
+      "plural": "guesses",
+      "startsUTC": "Wednesday 00:00",
+      "durationDays": 7,
+      "restartsDays": 7
+    }
+  ],
+  "achievements": [
+    {
+      "id": "app.silbak.daily.firstrung",
+      "name": "First Rung",
+      "points": 10,
+      "before": "Solve your first daily troop.",
+      "after": "You solved your first daily troop.",
+      "badge": "1"
+    },
+    {
+      "id": "app.silbak.daily.streak7",
+      "name": "Troop Regular",
+      "points": 25,
+      "before": "Reach a 7-day streak.",
+      "after": "You reached a 7-day streak.",
+      "badge": "7"
+    },
+    {
+      "id": "app.silbak.daily.streak30",
+      "name": "Troop Keeper",
+      "points": 50,
+      "before": "Reach a 30-day streak.",
+      "after": "You reached a 30-day streak.",
+      "badge": "30"
+    },
+    {
+      "id": "app.silbak.daily.streak100",
+      "name": "Troop Elder",
+      "points": 100,
+      "before": "Reach a 100-day streak.",
+      "after": "You reached a 100-day streak.",
+      "badge": "100"
+    },
+    {
+      "id": "app.silbak.daily.streak365",
+      "name": "Silverback",
+      "points": 100,
+      "before": "Reach a 365-day streak.",
+      "after": "You reached a 365-day streak.",
+      "badge": "365"
+    },
+    {
+      "id": "app.silbak.daily.onelook",
+      "name": "One Look",
+      "points": 50,
+      "before": "Solve a daily troop on the first guess.",
+      "after": "You solved a daily troop on the first guess.",
+      "badge": "1/6"
+    },
+    {
+      "id": "app.silbak.daily.par10",
+      "name": "Steady Hand",
+      "points": 25,
+      "before": "Solve 10 daily troops at or under par.",
+      "after": "You solved 10 daily troops at or under par.",
+      "badge": "PAR 10"
+    },
+    {
+      "id": "app.silbak.daily.par50",
+      "name": "Old Hand",
+      "points": 75,
+      "before": "Solve 50 daily troops at or under par.",
+      "after": "You solved 50 daily troops at or under par.",
+      "badge": "PAR 50"
+    },
+    {
+      "id": "app.silbak.daily.perfectweek",
+      "name": "Perfect Week",
+      "points": 75,
+      "before": "Solve every daily from Monday to Sunday at or under par.",
+      "after": "You solved a whole week at or under par.",
+      "badge": "M–S"
+    },
+    {
+      "id": "app.silbak.daily.saturday",
+      "name": "Saturday Solver",
+      "points": 50,
+      "before": "Solve a Saturday troop at or under par.",
+      "after": "You solved a Saturday troop at or under par.",
+      "badge": "SAT"
+    },
+    {
+      "id": "app.silbak.daily.lastbanana",
+      "name": "Last Banana",
+      "points": 25,
+      "before": "Solve a daily troop on the sixth guess.",
+      "after": "You solved a daily troop on the sixth guess.",
+      "badge": "6/6"
+    },
+    {
+      "id": "app.silbak.archive.historian",
+      "name": "Field Historian",
+      "points": 25,
+      "before": "Solve 10 archive troops.",
+      "after": "You solved 10 archive troops.",
+      "badge": "LOG 10"
+    },
+    {
+      "id": "app.silbak.archive.archivist",
+      "name": "Archivist",
+      "points": 75,
+      "before": "Solve 50 archive troops.",
+      "after": "You solved 50 archive troops.",
+      "badge": "LOG 50"
+    },
+    {
+      "id": "app.silbak.challenge.first",
+      "name": "Good Company",
+      "points": 10,
+      "before": "Complete a visitor's challenge.",
+      "after": "You completed a visitor's challenge.",
+      "badge": "+1"
+    },
+    {
+      "id": "app.silbak.challenge.ten",
+      "name": "Regular Visitors",
+      "points": 25,
+      "before": "Complete 10 visitors' challenges.",
+      "after": "You completed 10 visitors' challenges.",
+      "badge": "+10"
+    },
+    {
+      "id": "app.silbak.challenge.fifty",
+      "name": "Old Friends",
+      "points": 75,
+      "before": "Complete 50 visitors' challenges.",
+      "after": "You completed 50 visitors' challenges.",
+      "badge": "+50"
+    },
+    {
+      "id": "app.silbak.challenge.both",
+      "name": "Full House",
+      "points": 50,
+      "before": "Complete both visitors' challenges on one day.",
+      "after": "You completed both visitors' challenges on one day.",
+      "badge": "2/2"
+    },
+    {
+      "id": "app.silbak.challenge.noledger",
+      "name": "Clean Notebook",
+      "points": 50,
+      "before": "Complete a hard challenge without the ledger.",
+      "after": "You completed a hard challenge without the ledger.",
+      "badge": "HARD"
+    }
+  ]
+}

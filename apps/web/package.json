@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "icons": "node scripts/render-icons.mjs",
+    "achievements": "node scripts/render-achievements.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "echo \"no lint configured yet\""
   },
