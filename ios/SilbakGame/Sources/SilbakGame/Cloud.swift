@@ -6,7 +6,7 @@ import Foundation
 // to merge (`Sync.swift`). The cloud is a protocol, so all of this runs and is
 // tested without the iCloud entitlement: `InMemoryCloud` for tests,
 // `DirectoryCloud` for the debug app's fake cloud, `UbiquitousCloud` for the
-// real key-value store once the entitlement exists.
+// real key-value store.
 
 /// A key-value cloud shaped like `NSUbiquitousKeyValueStore`: a local copy
 /// read and written at once, synced in the background, and a notification
@@ -322,9 +322,9 @@ public final class DirectoryCloud: CloudKeyValueStore, @unchecked Sendable {
 
 #if os(iOS) || os(macOS)
 /// The real iCloud key-value store. Needs the
-/// `com.apple.developer.ubiquity-kvstore-identifier` entitlement, which needs
-/// the paid developer program (IOS-PLAN D10): until the app has it, this is
-/// compiled but not used.
+/// `com.apple.developer.ubiquity-kvstore-identifier` entitlement
+/// (`Silbak.entitlements`). Signed out of iCloud, it still reads and writes
+/// its on-device copy, so the app needs no special case.
 public final class UbiquitousCloud: CloudKeyValueStore, @unchecked Sendable {
     private let store: NSUbiquitousKeyValueStore
 
