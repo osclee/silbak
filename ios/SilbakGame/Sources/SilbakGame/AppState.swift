@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import Observation
 import SilbakEngine
@@ -227,7 +228,7 @@ public final class AppState {
         guard cloudObserver == nil else { return }
         cloudObserver = player.observeRemoteChanges { [weak self] in
             guard let self else { return }
-            if Thread.isMainThread {
+            if MainQueue.isCurrent {
                 MainActor.assumeIsolated { self.syncFromCloud() }
             } else {
                 Task { @MainActor in self.syncFromCloud() }
@@ -263,4 +264,16 @@ public final class AppState {
         }
         #endif
     }
+}
+
+/// Whether the caller is already on the main queue, so main-actor work can run
+/// at once. `Thread.isMainThread` can't tell on Linux, where the main queue
+/// may be drained by another thread.
+private final class MainQueue: @unchecked Sendable {
+    private static let shared = MainQueue()
+    private let key = DispatchSpecificKey<Bool>()
+
+    private init() { DispatchQueue.main.setSpecific(key: key, value: true) }
+
+    static var isCurrent: Bool { DispatchQueue.getSpecific(key: shared.key) == true }
 }
