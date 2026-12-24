@@ -49,7 +49,7 @@ The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`.
 
 ### TestFlight
 
-Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Build 1 of 0.1 was uploaded 2026-12-24. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
+Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 and 2 of 0.1 were uploaded 2026-12-24. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
 
 ```bash
 xcodebuild archive -project Silbak.xcodeproj -scheme Silbak -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/Silbak.xcarchive CODE_SIGNING_ALLOWED=NO
