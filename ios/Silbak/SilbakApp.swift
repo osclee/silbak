@@ -50,21 +50,30 @@ struct SilbakApp: App {
         }
     }
 
-    /// The device file, or — in debug builds launched with `-SilbakFreshState`
-    /// — an in-memory store, so a Simulator run can start from a clean player
-    /// without wiping the app's data. Debug builds launched with
-    /// `-SilbakFakeCloud <dir>` also mirror it to a folder on the Mac, so two
-    /// Simulators can sync before the iCloud entitlement exists. Release
-    /// builds don't sync until phase 5 wires `UbiquitousCloud`.
+    /// The device file, mirrored to iCloud (IOS-PLAN phase 5).
+    ///
+    /// Debug builds differ, because the key-value store has no test
+    /// environment: whatever they push lands in the player's real record.
+    /// They keep to the device unless launched with `-SilbakCloud` (the real
+    /// iCloud) or `-SilbakFakeCloud <dir>` (a folder on the Mac, so two
+    /// Simulators can sync without an account). `-SilbakFreshState` swaps the
+    /// file for an in-memory store.
     private static func store() -> any PersistenceStore {
         #if DEBUG
-        let local: any PersistenceStore = ProcessInfo.processInfo.arguments.contains("-SilbakFreshState") ? InMemoryStore() : FileStore.standard()
+        let args = ProcessInfo.processInfo.arguments
+        let local: any PersistenceStore = args.contains("-SilbakFreshState") ? InMemoryStore() : FileStore.standard()
         if let dir = fakeCloudDirectory() {
             return CloudMirror(local: local, cloud: DirectoryCloud(directory: dir))
         }
+        if args.contains("-SilbakCloud") {
+            // These write made-up coins or days into the record.
+            let fakes = ["-SilbakCoins", "-SilbakForagePaid", "-SilbakDayOffset"].filter(args.contains)
+            precondition(fakes.isEmpty, "-SilbakCloud syncs to the real iCloud record; drop \(fakes.joined(separator: ", "))")
+            return CloudMirror(local: local, cloud: UbiquitousCloud())
+        }
         return local
         #else
-        return FileStore.standard()
+        return CloudMirror(local: FileStore.standard(), cloud: UbiquitousCloud())
         #endif
     }
 
