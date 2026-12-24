@@ -200,7 +200,7 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
 
 ### 5.1 Layout
 
-A rainforest clearing about one and a half screens tall: a forest floor, a mud
+A rainforest clearing about 1.4 screens tall (1.5 until 2026-12-24, when the upper part moved closer to the hut): a forest floor, a mud
 path, a jungle pool, and thick forest all around the edge. The first screen holds everything the old tab bar did, so
 reaching the daily, archive or stats never needs a scroll. Draft layout, from top to
 bottom:
