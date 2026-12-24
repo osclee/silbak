@@ -51,7 +51,7 @@ The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`.
 
 ### TestFlight
 
-Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 6 of 0.1 were uploaded 2026-12-24; build 5 is the first with iCloud sync. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
+Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 7 of 0.1 were uploaded 2026-12-24; build 5 is the first with iCloud sync. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
 
 ```bash
 xcodebuild archive -project Silbak.xcodeproj -scheme Silbak -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/Silbak.xcarchive CODE_SIGNING_ALLOWED=NO
@@ -167,7 +167,7 @@ Tests inject `InMemoryStore` and a movable clock (`Tests/SilbakGameTests/Support
 
 `SilbakApp` owns the `AppState` and the `Navigator`. It calls `syncFromCloud()` (which starts with `refreshDay()`) when the scene becomes active, `observeDayChanges()` and `observeCloudChanges()` at launch, and runs `GameTips.configure()`. In debug builds `store()` honours `-SilbakFakeCloud`.
 - **The clearing** (`World/`, `docs/WORLD-PLAN.md` phase 3, DESIGN.md §6 "The clearing's objects" and §7 "iOS"):
-  - **Layout.** `ClearingLayout` is pure geometry from the view size: the world is 1.5 view-heights tall, and every place, the path, the pond, the log, the seats and the stand points are fractions of the launch view.
+  - **Layout.** `ClearingLayout` is pure geometry from the view size: the world is 1.38 view-heights tall, and every place, the path, the pond, the log, the seats and the stand points are fractions of the launch view.
   - **Drawing.** It is a rainforest (DESIGN.md v0.19):
     - `GroundPainter` draws the outline-free ground: the floor, litter, moss, mud, knuckle tracks and the pond.
     - `WorldPainter` draws the places and the log, as an enum `Prop`, and holds the `WorldTone` mixes.

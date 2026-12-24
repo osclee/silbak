@@ -49,7 +49,7 @@ final class WorldAtlas {
 
     /// The ground, in horizontal tiles about half a screen tall, bottom
     /// first. No outlines and no fine detail, so 2× is enough on any screen
-    /// and keeps the 1.5-screen ground under ~13 MB.
+    /// and keeps the 1.38-screen ground under ~13 MB.
     func ground(_ layout: ClearingLayout, scale: CGFloat) -> [(rect: CGRect, texture: SKTexture)] {
         let clock = ContinuousClock()
         var tiles: [(CGRect, SKTexture)] = []

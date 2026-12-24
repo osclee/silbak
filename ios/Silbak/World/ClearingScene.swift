@@ -11,7 +11,7 @@ enum ClearingDepth {
     static let overlay: CGFloat = 20_000
 }
 
-/// The clearing (WORLD-PLAN §5, W11, W12): a SpriteKit scene one and a half
+/// The clearing (WORLD-PLAN §5, W11, W12): a SpriteKit scene about 1.4
 /// screens tall, three-quarter top-down, upright only. The camera follows
 /// your ape vertically and never scrolls sideways; things lower on screen
 /// draw in front; tap the ground to walk there, hold and drag to steer, tap
@@ -209,7 +209,7 @@ final class ClearingScene: SKScene {
         mist.position = CGPoint(x: 0, y: layout.world.height)
         mist.zPosition = ClearingDepth.overlay
         content.addChild(mist)
-        for (u, v, w, a) in [(0.24, 1.16, 30.0, 0.1), (0.5, 0.98, 46.0, 0.07), (0.82, 0.84, 22.0, 0.09)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+        for (u, v, w, a) in [(0.24, 1.04, 30.0, 0.1), (0.5, 0.86, 46.0, 0.07), (0.82, 0.72, 22.0, 0.09)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
             let shaft = SKSpriteNode(color: UIColor(Theme.paper), size: CGSize(width: w, height: layout.view.height * 0.7))
             shaft.position = layout.pt(u, v)
             shaft.zRotation = 0.42
