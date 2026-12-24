@@ -1,6 +1,6 @@
 # Silbak for iPhone — Plan
 
-Status: phases 1 (engine port), 2 (game layer), 3 (SwiftUI screens) and 4 (iOS polish) done 2026-12-06 — see §3 · Owner: Oz · Written: 2026-12-06
+Status: phases 1 (engine port), 2 (game layer), 3 (SwiftUI screens) and 4 (iOS polish) done 2026-12-06; phase 5 part 1 (the sync merge, behind a protocol) done 2026-12-08 — see §3 · Owner: Oz · Written: 2026-12-06
 
 This records the decisions made while planning the iOS port, with the reasoning
 behind each, so a fresh session (local or cloud) can pick up the work without
@@ -19,7 +19,7 @@ for game rules, generation, feedback semantics and visual tokens.
 | D4 | **Same repo, top-level `ios/` folder.** No new repository. | Keeps the design history (`docs/`), the project skills (playtest, executive-review), and the TypeScript reference engine next to the port. Claude cloud sessions' GitHub access is already scoped to this repo. The pnpm workspace only globs `apps/*` and `packages/*`, so Turborepo and `pnpm build/test` ignore `ios/`. |
 | D5 | **The web app stays as it is.** It isn't retired or frozen, and isn't required to stay in sync with iOS. | Owner's call. Consequence: web players don't get iCloud/Game Center sync, and web and iOS features may diverge. |
 | D6 | **Device-local storage is the source of truth.** iCloud key-value store syncs it. Game Center handles competitive and social features only. | See §4. Game Center's saved-games API needs both Game Center *and* iCloud Drive signed in, saves whole blobs, and leaves conflict resolution to the app. It's a poor fit for a few KB that change every guess. |
-| D7 | **When devices disagree, merge so no one loses progress.** Take the higher streak and union the played history. | Syncing must never be the reason a player loses a streak. |
+| D7 | **When devices disagree, merge so no one loses progress.** Take the higher *live* streak and union the played history. | Syncing must never be the reason a player loses a streak. Made precise 2026-12-08: "higher" means the higher of the streaks still unbroken on the merged history, so a stale device can't resurrect a streak the player really lost, and a run that crossed devices is counted whole (§3, phase 5). |
 | D8 | **No backend.** `apps/api` stays an empty placeholder. | iCloud covers cross-device sync, and Game Center covers friends, leaderboards and achievements. |
 | D9 | **Development happens mainly in Claude Code on the owner's Mac.** Cloud sessions are for parallel work and large playtests. | Xcode and the Simulator exist only on the Mac. There, Claude can build, launch the Simulator, screenshot, and iterate on UI itself. Swift is not installed in the cloud container (checked 2026-12-06). Add it to a cloud environment once the engine package exists, so playtests can run there. |
 | D10 | **The Apple Developer Program ($99/yr) is not needed until phase 5.** Enroll as an **Individual**. | A free Apple ID covers the Simulator and on-device installs, which expire after 7 days. iCloud, Game Center, TestFlight and the App Store all need the paid program. Individual enrollment is fast and needs no business entity. The owner's legal name appears as the App Store seller. Moving to an Organization later is possible but slow. |
@@ -93,10 +93,31 @@ Housekeeping when `ios/` is created:
 - Game Center sign-in (optional: the game must be fully playable without it), leaderboards and achievements (§4).
 - TestFlight, App Store listing, privacy label (expected: no data collected beyond Apple-managed iCloud/Game Center).
 
+**Part 1 done 2026-12-08: the merge and the mirror, without the account.** `PersistedState.merged(with:)` (`SilbakGame/Sync.swift`) is pure, and `CloudMirror` (`Cloud.swift`) wraps any `PersistenceStore` and mirrors the envelope to a `CloudKeyValueStore` protocol. The tests use `InMemoryCloud`, a fake with a last-writer-wins server and per-device caches. `-SilbakFakeCloud <dir>` (debug only) runs the app against `DirectoryCloud`, a folder on the Mac, so two devices can sync end to end today.
+
+| Field | Merge |
+|---|---|
+| `played` | Union by puzzle number; on the same day the better result wins (solved, then fewer guesses, then par, nil last); then the 60-day cap. |
+| `streak` | The live streak (D7). `L` is the later `lastPlayedKey`. `count` is the larger of the won run ending at `L` in the merged history and each side's own count carried forward to `L` when every day between is a win. `max` is the larger of both maxes, `count` and the longest won run in `played`. |
+| `current` | The later `dateKey`; on the same day won > lost > playing, then fewer guesses (won) or more guesses (playing), then the smaller canonical encoding. A losing older-day `current` is dropped, not settled. |
+| `coins` | Union by event id, then `refundingDuplicates()` (one `r:` refund per duplicate purchase). |
+| `lifetime` | `Lifetime.merged`: the larger of each counter, `lastBanana` OR'd. Different days played on two never-synced devices count once (accepted). |
+| `hut` | `HutLayout.merged`: per item, newer wins. |
+| `build` | Last writer wins on the new `buildAt` (milliseconds): a pick beats none, then the newer stamp, then the smaller raw value. |
+| `forage`, `challenges` | Device-local: `cloudCopy` strips them and the merge keeps this device's. |
+
+The merge is commutative, associative and idempotent, with empty as its identity, and never loses a streak, a purchase or an earn. `SyncMergeTests` checks this over generated field states and over simulated multi-device histories (three devices, 30 days, real dailies, purchases and builds). The streak is associative only while the merged histories fit the 60-day window, and even past it never falls below either side's live streak.
+
+- **When it runs.** At launch (`AppState.init` merges the cached cloud copy before `rollOver`), on every change event (including an account change: the device record is never thrown away, D6), and on `scenePhase` active (`syncFromCloud()`, after `refreshDay()`). Every commit pushes `cloudCopy` unless its bytes are unchanged, so forage- and challenge-only writes never push.
+- **Mid-game.** When the merged `current` for today differs from the open board in history or status, `AppState` replaces the daily `GameModel` (the remote had more guesses or a result). A later-dated `current` (another time zone) leaves the board alone; `applyRollover` now only settles an earlier day.
+- **The KVS budget.** One key, `"state"`, holds the JSON `cloudCopy`. `CloudMirror` refuses to push over 900 KB (about three heavy years of ledger) and keeps the local file; compression or splitting keys is a later follow-up. A quota violation suspends pushing until the next launch.
+- **Versions.** `readRemote` peeks at `v` before decoding. A newer version from another device is neither merged nor overwritten, and `AppState.cloudIsAhead` is set until the app is updated. Garbage reads as empty and is replaced on the next push. **Rule:** a version bump must keep `merged(with:)` able to read the previous version, and a shipped version's merge semantics never change in place.
+- **Still needs the paid account (part 2).** The iCloud capability and the `ubiquity-kvstore-identifier` entitlement (until then `UbiquitousCloud` is compiled, never run); real KVS propagation, conflict choice, change reasons (`InitialSyncChange` on a fresh install), quota enforcement and signed-out/account-change behaviour; two real devices with airplane-mode divergence; Game Center; TestFlight, the listing and the privacy label. Moving to the paid team changes the signing team, so test installs may need deleting (test data only).
+
 ### Later
 - ~~The canopy backdrop (DESIGN.md §6), ported from `CanopyScene.tsx`.~~ Dropped 2026-12-06: the clearing (`docs/WORLD-PLAN.md`) is the iOS app's world, drawn in vector rather than the canopy's pixel art.
 - Home-screen widget: today's status and streak (WidgetKit target sharing an App Group with the app).
-- The clearing (a three-quarter top-down home base that replaces the tab bar, plus a hut, trader, coins, Forage and primate challenges) has its own plan: `docs/WORLD-PLAN.md`. Its coin ledger had to land before or with phase 5's iCloud sync (WORLD-PLAN W8), and it did, on 2026-12-06 (WORLD-PLAN phase 1). The iCloud mirror should merge `coins` with `PlayerRecord.mergeCoins` (union by event id), never by "take the higher".
+- The clearing (a three-quarter top-down home base that replaces the tab bar, plus a hut, trader, coins, Forage and primate challenges) has its own plan: `docs/WORLD-PLAN.md`. Its coin ledger had to land before or with phase 5's iCloud sync (WORLD-PLAN W8), and it did, on 2026-12-06 (WORLD-PLAN phase 1). The iCloud merge (phase 5 part 1) unions `coins` by event id and refunds duplicate purchases, never "take the higher".
 - More achievements and modes as they're designed.
 
 ## 4. Where data lives
@@ -104,7 +125,7 @@ Housekeeping when `ios/` is created:
 | Data | Home | Notes |
 |---|---|---|
 | Everything (source of truth) | On device (SwiftData or a small JSON file) | Works offline and signed out. |
-| Streak, played history, today's in-progress game | iCloud key-value store | Up to 1 MB, syncs iPhone ↔ iPad, no sign-in prompt. Merge per D7. |
+| Streak, played history, today's in-progress game, coins, lifetime, build, hut | iCloud key-value store | Up to 1 MB, syncs iPhone ↔ iPad, no sign-in prompt. One key, `"state"`, holding the envelope's `cloudCopy`; merge per D7 and §3 phase 5. Forage and challenges stay on the device. |
 | Leaderboard stats (§4.1) | Game Center leaderboards | Friends + global. Daily puzzles only (D13). |
 | Milestones (§4.2) | Game Center achievements | Daily puzzles unless the entry says archive or challenge. Challenge achievements count practice play (visitors' challenges are forage troops), which D13 allows because they never touch the streak or leaderboards. |
 

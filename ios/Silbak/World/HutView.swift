@@ -73,7 +73,7 @@ struct HutView: View {
         .sheet(isPresented: $mirrorOpen) {
             BuildPicker(ape: app.player.ape ?? PlayerApe(build: .solid, lifetime: app.player.lifetime),
                         initial: app.player.build ?? .solid, mirror: true) { build in
-                app.player.chooseBuild(build)
+                app.chooseBuild(build)
                 mirrorOpen = false
                 announce("Your ape's build is \(build.rawValue) now")
             }

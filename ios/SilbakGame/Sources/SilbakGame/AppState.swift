@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import Observation
 import SilbakEngine
@@ -31,6 +32,11 @@ public final class AppState {
     @ObservationIgnored private let clock: DayClock
     @ObservationIgnored private let seeds: () -> String
     @ObservationIgnored private var dayObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var cloudObserver: AnyObject?
+
+    /// The cloud holds an envelope from a newer build. This device neither
+    /// merges nor overwrites it until the app is updated (IOS-PLAN phase 5).
+    public private(set) var cloudIsAhead = false
 
     /// `seeds` makes each new forage troop's seed key; tests pass fixed ones.
     public init(store: any PersistenceStore, clock: DayClock = .system, catalog: ItemCatalog = .standard, challengeCatalog: ChallengeCatalog = .standard, seeds: @escaping () -> String = AppState.randomSeedKey) {
@@ -39,6 +45,11 @@ public final class AppState {
         self.challengeCatalog = challengeCatalog
         let today = clock.todayKey()
         let player = PlayerRecord(store: store, catalog: catalog)
+        // Launch merge: the cloud's on-device copy is read at once, merged,
+        // and pushed back if this device added anything, before the first
+        // board is built.
+        let read = player.sync()
+        player.refreshRemote()
         player.rollOver(to: today)
         self.player = player
         todayKey = today
@@ -47,6 +58,7 @@ public final class AppState {
         for game in player.challenges.games {
             challengeGames[game.challenge.giver] = .challenge(game, sink: player.challengeSink { [clock] in clock.todayKey() })
         }
+        if case .newer = read { cloudIsAhead = true }
     }
 
     public var todayNumber: Int { puzzleNumber(todayKey) }
@@ -174,6 +186,56 @@ public final class AppState {
         player.putAway(id, now: clock.now())
     }
 
+    /// Picks or changes your ape's build, stamped now.
+    public func chooseBuild(_ build: Build) {
+        player.chooseBuild(build, now: clock.now())
+    }
+
+    // MARK: iCloud (IOS-PLAN phase 5)
+
+    /// Moves to today if the date changed, merges what the cloud holds,
+    /// settles any day the merge brought that is now past, and brings the
+    /// open daily up to date. Call when the scene becomes active and on a
+    /// cloud change (`observeCloudChanges`); `init` does the same at launch.
+    public func syncFromCloud() {
+        refreshDay()
+        let read = player.sync()
+        switch read {
+        case .newer: cloudIsAhead = true
+        case .state: cloudIsAhead = false
+        case .none: break
+        }
+        player.rollOver(to: todayKey)
+        reconcileDaily()
+    }
+
+    /// The open daily writes `current` on every submit, so outside a merge
+    /// the stored game and the board agree. If they differ in history or
+    /// result, another device's game won the merge (further on, or
+    /// finished), and the board resumes from it, the same way midnight swaps
+    /// in a new daily. Only this device's unsubmitted arrangement is lost.
+    /// A board whose day the merge moved past (another time zone) is left
+    /// alone: it plays on and records itself.
+    private func reconcileDaily() {
+        guard let stored = player.current(for: todayKey),
+              stored.history != daily.history || stored.status != daily.status
+        else { return }
+        daily = .daily(todayKey, player: player)
+    }
+
+    /// Merges whenever another device's write arrives. Call once at launch.
+    public func observeCloudChanges() {
+        guard cloudObserver == nil else { return }
+        cloudObserver = player.observeRemoteChanges { [weak self] in
+            guard let self else { return }
+            if MainQueue.isCurrent {
+                MainActor.assumeIsolated { self.syncFromCloud() }
+            } else {
+                Task { @MainActor in self.syncFromCloud() }
+            }
+        }
+    }
+
     public var stats: Stats {
         computeStats(player.played, streak: player.streak, todayKey: todayKey)
     }
@@ -202,4 +264,16 @@ public final class AppState {
         }
         #endif
     }
+}
+
+/// Whether the caller is already on the main queue, so main-actor work can run
+/// at once. `Thread.isMainThread` can't tell on Linux, where the main queue
+/// may be drained by another thread.
+private final class MainQueue: @unchecked Sendable {
+    private static let shared = MainQueue()
+    private let key = DispatchSpecificKey<Bool>()
+
+    private init() { DispatchQueue.main.setSpecific(key: key, value: true) }
+
+    static var isCurrent: Bool { DispatchQueue.getSpecific(key: shared.key) == true }
 }

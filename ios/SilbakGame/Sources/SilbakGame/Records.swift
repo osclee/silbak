@@ -22,6 +22,11 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var lifetime: Lifetime
     /// Your ape's build, picked on first entry to the clearing. Nil until then.
     public var build: Build?
+    /// When `build` was last chosen, in milliseconds since 1970: what the
+    /// iCloud merge orders two devices' choices by (newer wins). Nil reads as
+    /// 0, so a build picked before this field existed loses to any later
+    /// choice and still beats no build.
+    public var buildAt: Int?
     /// Where each item stands in your hut (WORLD-PLAN §5.5, v5). What you
     /// own isn't here: that is the ledger's spends.
     public var hut: HutLayout
@@ -39,20 +44,21 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public static let empty = PersistedState(current: nil, streak: Streak(), played: [:])
 
     /// A nil `lifetime` is counted from `played`, as a migrated record is.
-    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, hut: HutLayout = .empty, forage: ForageGame? = nil, challenges: ChallengeRecord = .empty) {
+    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, buildAt: Int? = nil, hut: HutLayout = .empty, forage: ForageGame? = nil, challenges: ChallengeRecord = .empty) {
         self.current = current
         self.streak = streak
         self.played = played
         self.coins = coins
         self.lifetime = lifetime ?? Lifetime(counting: played)
         self.build = build
+        self.buildAt = buildAt
         self.hut = hut
         self.forage = forage
         self.challenges = challenges
     }
 
     enum CodingKeys: String, CodingKey {
-        case v, current, streak, played, coins, lifetime, build, hut, forage, challenges
+        case v, current, streak, played, coins, lifetime, build, buildAt, hut, forage, challenges
     }
 
     /// The ledger, the lifetime counters, the build, the hut, the forage
@@ -72,6 +78,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         coins = ((try? c.decodeIfPresent(CoinLedger.self, forKey: .coins)) ?? nil) ?? CoinLedger()
         lifetime = ((try? c.decodeIfPresent(Lifetime.self, forKey: .lifetime)) ?? nil) ?? Lifetime(counting: played)
         build = (try? c.decodeIfPresent(Build.self, forKey: .build)) ?? nil
+        buildAt = ((try? c.decodeIfPresent(Int.self, forKey: .buildAt)) ?? nil).flatMap { $0 >= 0 ? $0 : nil }
         hut = ((try? c.decodeIfPresent(HutLayout.self, forKey: .hut)) ?? nil) ?? .empty
         forage = ((try? c.decodeIfPresent(ForageGame.self, forKey: .forage)) ?? nil).flatMap { $0.isWellFormed ? $0 : nil }
         challenges = ((try? c.decodeIfPresent(ChallengeRecord.self, forKey: .challenges)) ?? nil) ?? .empty
@@ -257,25 +264,48 @@ func nextStreak(_ streak: Streak, dateKey: String, solved: Bool) -> Streak {
 
 /// Records a finished daily. Called at the terminal submit, the one moment
 /// the day's outcome is knowable (DESIGN.md v0.10).
+///
+/// Normally the day is new and the newest, and the streak steps on with
+/// `nextStreak`. After an iCloud merge it may be neither: another device may
+/// already have recorded it, or recorded a later day. Then the better of the
+/// two results is kept and the streak is the live one over `played`
+/// (`Sync.swift`), so finishing a day here never costs what the other
+/// device earned.
 func recordResult(_ state: PersistedState, puzzle: Puzzle, guesses: Int, solved: Bool) -> PersistedState {
     var next = state
-    if state.played[puzzle.number] == nil {
+    let entry = PlayedEntry(guesses: guesses, solved: solved, par: puzzle.par)
+    let already = state.played[puzzle.number]
+    if already == nil {
         next.lifetime.record(guesses: guesses, solved: solved, par: puzzle.par)
     }
-    next.played = capPlayed(next.played.merging([puzzle.number: PlayedEntry(guesses: guesses, solved: solved, par: puzzle.par)]) { _, new in new })
-    next.streak = nextStreak(state.streak, dateKey: puzzle.dateKey, solved: solved)
+    next.played = capPlayed(next.played.merging([puzzle.number: already.map { $0.better(entry) } ?? entry]) { _, new in new })
+    next.streak = settledStreak(state.streak, dateKey: puzzle.dateKey, solved: solved, alreadyPlayed: already != nil, played: next.played)
     return next
 }
 
-/// Safety net for a `current` from a day other than `today`. A day opened
+/// The streak once a day on `dateKey` has ended. A new, newest day steps it
+/// on. A day another device already recorded, or one older than the
+/// streak's last (both only after a merge), leaves it to the live streak
+/// over `played`, which counts every device's days.
+func settledStreak(_ streak: Streak, dateKey: String, solved: Bool, alreadyPlayed: Bool, played: [Int: PlayedEntry]) -> Streak {
+    let isOlder = dayNumber(streak.lastPlayedKey).flatMap { last in dayNumber(dateKey).map { $0 < last } } ?? false
+    if !alreadyPlayed && !isOlder { return nextStreak(streak, dateKey: dateKey, solved: solved) }
+    return mergedStreak(streak, streak, played: played)
+}
+
+/// Safety net for a `current` from a day before `today`. A day opened
 /// but never played leaves no trace (submit is the only writer of
 /// `current`, and an empty history is dropped). A day whose terminal submit
 /// already recorded itself is a no-op, so nothing double-counts. What's
 /// left — guesses made but the day never finished, or a record missing its
 /// `played` entry — is settled here the way the web does it: an unfinished
 /// day counts as a loss.
+///
+/// A `current` from a later day is left alone. Only an iCloud merge brings
+/// one (another device, in a time zone already past midnight, still playing
+/// it) or a clock set back; neither is a day this device has seen end.
 public func applyRollover(_ state: PersistedState, today: String) -> PersistedState {
-    guard let current = state.current, current.dateKey != today else { return state }
+    guard let current = state.current, current.dateKey < today else { return state }
     var next = state
     next.current = nil
     guard !current.history.isEmpty else { return next }
@@ -287,6 +317,6 @@ public func applyRollover(_ state: PersistedState, today: String) -> PersistedSt
     let par = parForDateKey(current.dateKey)
     next.lifetime.record(guesses: current.history.count, solved: solved, par: par)
     next.played = capPlayed(next.played.merging([number: PlayedEntry(guesses: current.history.count, solved: solved, par: par)]) { _, new in new })
-    next.streak = nextStreak(state.streak, dateKey: current.dateKey, solved: solved)
+    next.streak = settledStreak(state.streak, dateKey: current.dateKey, solved: solved, alreadyPlayed: false, played: next.played)
     return next
 }
