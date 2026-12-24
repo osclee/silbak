@@ -4,7 +4,7 @@
 
 Status: draft v0.23 · Owner: Oz · Last updated: 2026-12-24
 
-> **v0.23 changelog:** on iOS a new player now lands in the clearing instead of on the board, with an arrow and a sign pointing at today's troop. After their first daily, signs walk them round the other places. For everyone, a signboard says what a place is when your ape comes close. See §7, "iOS", and `WORLD-PLAN.md` W15.
+> **v0.23 changelog:** on iOS a new player now lands in the clearing instead of on the board, with an arrow and a signboard pointing at today's troop. After their first daily, the signboard walks them round the other places. Everyone else gets a small wooden tag over a place when their ape comes close, and one tap on the place opens it. See §7, "iOS", and `WORLD-PLAN.md` W15.
 
 > **v0.22 changelog:** on iOS two primates visit the clearing every day, each with a challenge (`WORLD-PLAN.md` phase 6, §5.6).
 >
@@ -722,7 +722,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - **What's in it.** A rainforest clearing (v0.19): thick forest at the edges, a mud path, a jungle pool. Your ape stands beside **today's troop**. The **research tent** is on the left and the **tally tree** on the right. **Your hut** sits at the top of the path and the pond below. The trader's stall, the trailhead where the path leaves into the trees, and the two visitors are up a scroll.
   - **Getting around.** The camera follows your ape vertically and never scrolls sideways. Tapping open ground walks your ape there, and dragging steers it. Lower on screen draws in front.
   - **Today's troop.** Before you play, the troop mills about the gathering spot. Once the daily is over, the six sit on a fallen log in their true order until midnight.
-- **The places.** Tapping one walks your ape to it (under Reduce Motion, your ape is there at once). When your ape stands in a place's zone, however it got there, the place is highlighted: a flat `--paper` ring on the ground around it and a slow swell (not under Reduce Motion), never in banana. A second tap on the place opens it; there is no separate button. Walking past never opens anything. Your ape starts beside today's troop, so the troop starts highlighted and the daily is one tap from launch.
+- **The places.** Tapping one walks your ape to it (under Reduce Motion, your ape is there at once). When your ape is close to a place, however it got there, the place is highlighted: a flat `--paper` ring on the ground around it and a slow swell (not under Reduce Motion), never in banana. A tap on a highlighted place opens it; there is no separate button. Walking past never opens anything. Your ape starts beside today's troop, so the troop starts highlighted and the daily is one tap from launch.
   - The troop opens the board.
   - The tent opens Archive, grouped by month, each row reading "#81 · Sat 5 Dec".
   - The tally tree opens Stats: tiles, the guess distribution with today's result highlighted, and vs par this month.
@@ -762,10 +762,12 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
 
     It has no share line, streak, countdown or "Another troop". Its one button is "Back to the clearing".
 - **Launch.** The app opens in the clearing, for a new player too. Reminder taps open the board.
-- **Signs** (v0.23, `WORLD-PLAN.md` §5.2, W15). When your ape is close to a place, a `--rock` relief signboard rises at the foot of the screen: the place's name, a line on what it does, and a `--bark` button that opens it. One board, always in the same spot, never a modal, never banana.
-  - **A new player** gets an arrow (`--paper`, inked in `--fur-deep`) over today's troop and "Meet today's troop", with Play. If they wander off, the sign offers to walk them back. On the board, the four tips teach the game.
-  - **After the first daily** they pick a build, then "That's your first troop" offers "Show me round" or "Skip tour". Each of six stops shows its sign with "1 of 6", a quiet Open and "Next: tally tree", which walks your ape on. The last says "That's everything".
-  - **Accessibility.** VoiceOver and Switch Control keep the plain place buttons instead, and each now carries its sign's line as its hint. Under Reduce Motion the arrow is still and the sign fades instead of sliding.
+- **Signs** (v0.23, `WORLD-PLAN.md` §5.2, W15). Being close to a place highlights it, and one tap on it then opens it: the place is the button, so no sign has an Open button. Signs are `--rock` relief with `--forest` text, never banana.
+  - **The tag** is the everyday sign: a small one over the place with its name and a few words, saying how things stand where there is something to say ("2 guesses in", "2 of 5 paid today", "Open · pays 10"). It fades in and out, and stays clear of the top bar and the sides.
+  - **The signboard** is for a new player only: at the foot of the screen, with a line on what the place does and how to open it ("Tap the tent to look inside."). Never a modal.
+  - **A new player** gets an arrow (`--paper`, inked in `--fur-deep`) over today's troop and "Meet today's troop", ending "Tap the troop to play." If they wander off, the sign offers to walk them back. On the board, the four tips teach the game.
+  - **After the first daily** they pick a build, then "That's your first troop" offers "Show me round" or "Skip tour". Each of six stops shows its sign with "1 of 6" and "Next: tally tree", which walks your ape on. The last says "That's everything".
+  - **Accessibility.** VoiceOver and Switch Control keep the plain place buttons instead, and each now carries its sign's line as its hint. Under Reduce Motion the arrow is still and the signboard fades instead of sliding.
 - **Your ape** (`WORLD-PLAN.md` §5.3). You choose its build. Its age follows the dailies you've played, its silver your solves at or under par, and a sixth-guess solve leaves a scar. Nothing you lose takes any of that away.
 - **The top bar** is the clearing's only chrome, a thin `--paper` relief bar. It holds the coin count (tap it for how coins are earned) and a gear. The gear opens a sheet with the reminder and How to play.
 - **Accessibility.** The scene is hidden from VoiceOver. While VoiceOver or Switch Control runs, a column of plain buttons stands in for it, in this order:

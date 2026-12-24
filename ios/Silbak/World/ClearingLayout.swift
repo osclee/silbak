@@ -131,9 +131,9 @@ struct ClearingLayout: Equatable {
         }
     }
 
-    /// How close to a place, or to where you stand for it, brings up its
-    /// sign: wider than the highlight's zone, so the sign comes first.
-    static let signRadius: CGFloat = 64
+    /// How close to a place, or to where you stand for it, highlights it,
+    /// brings up its sign and lets a tap open it.
+    static let nearRadius: CGFloat = 64
 
     /// The place `p` is close to, if any. `current`, the one already
     /// showing, holds on a little further, so its sign doesn't flicker at
@@ -145,7 +145,7 @@ struct ClearingLayout: Equatable {
         }
         return Place.allCases
             .map { ($0, distance($0)) }
-            .filter { $0.1 < Self.signRadius + ($0.0 == current ? 12 : 0) }
+            .filter { $0.1 < Self.nearRadius + ($0.0 == current ? 12 : 0) }
             .min { $0.1 < $1.1 }?.0
     }
 

@@ -15,6 +15,7 @@ struct ClearingView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var scene: ClearingScene?
 
     var body: some View {
@@ -39,9 +40,8 @@ struct ClearingView: View {
                              hint: { $0.blurb(app) }) { open($0) }
                     .padding(.horizontal, Theme.space4)
                     .padding(.bottom, Theme.space2)
-            } else if let scene, scene.whereabouts.heading == nil, !needsBuild {
-                ClearingSign(near: scene.whereabouts.near, guide: app.player.guide) { open($0) }
-                    walk: { scene.lead(to: $0) }
+            } else if let scene, let guide = app.player.guide, scene.whereabouts.heading == nil, !needsBuild {
+                ClearingSign(near: scene.whereabouts.near, guide: guide) { scene.lead(to: $0) }
                     .padding(.horizontal, Theme.space4)
                     .padding(.bottom, Theme.space2)
                     .id(scene.whereabouts.near)
@@ -56,10 +56,12 @@ struct ClearingView: View {
                 let s = ClearingScene(model: model, scale: displayScale)
                 s.onOpen = { place in open(place) }
                 s.pointed = pointed
+                s.tags = tags
                 scene = s
             }
         }
         .onChange(of: model) { _, next in scene?.apply(next) }
+        .onChange(of: tags) { _, next in scene?.tags = next }
         .onChange(of: pointed) { _, place in scene?.pointed = place }
         // SpriteView's own `isPaused` is only read when the view is made, so
         // the pause is driven here: covered by a screen or in the
@@ -102,6 +104,13 @@ struct ClearingView: View {
 
     /// The scene runs only while nothing covers it and the app is active.
     private var paused: Bool { !navigator.path.isEmpty || scenePhase != .active }
+
+    /// The places' name tags, once nobody is being shown round.
+    private var tags: ClearingScene.Tags? {
+        guard app.player.guide == nil, !needsBuild, !showsPlaceButtons else { return nil }
+        return ClearingScene.Tags(lines: Dictionary(uniqueKeysWithValues: Place.allCases.map { ($0, $0.tagLine(app)) }),
+                                  typeSize: typeSize)
+    }
 
     /// The place the arrow stands over (W15): today's troop until the first
     /// daily ends, then the tour's next stop until your ape is at it.

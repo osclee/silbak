@@ -77,17 +77,76 @@ extension Place {
         case .chimp, .bonobo: return "Sets one challenge a day, for extra coins, once today's troop is done."
         }
     }
+
+    /// How to open it: the place itself is the button (W14).
+    @MainActor
+    func prompt(_ app: AppState) -> String {
+        switch self {
+        case .troop:
+            if app.daily.isOver { return "Tap the troop to look back." }
+            return app.daily.history.isEmpty ? "Tap the troop to play." : "Tap the troop to carry on."
+        case .tent: return "Tap the tent to look inside."
+        case .tallyTree: return "Tap the tree to see your stats."
+        case .hut: return "Tap the hut to go in."
+        case .trader: return "Tap the stall to see what's for sale."
+        case .trail: return "Tap the basket to pick a troop."
+        case .chimp: return "Tap the chimp to hear its challenge."
+        case .bonobo: return "Tap the bonobo to hear its challenge."
+        }
+    }
+
+    /// The name tag's second line: how things stand there, or what it's for.
+    @MainActor
+    func tagLine(_ app: AppState) -> String {
+        switch self {
+        case .troop:
+            if app.daily.isOver { return "Seated until midnight" }
+            let n = app.daily.history.count
+            return n == 0 ? "Waiting to be ranked" : n == 1 ? "1 guess in" : "\(n) guesses in"
+        case .tent: return "Past troops"
+        case .tallyTree: return "Your stats"
+        case .hut: return "Furnish it"
+        case .trader: return "Things for your hut"
+        case .trail: return ForageSheet.summary(app)
+        case .chimp: return ChallengeSheet.summary(app, .chimp)
+        case .bonobo: return ChallengeSheet.summary(app, .bonobo)
+        }
+    }
 }
 
-/// The signboard that comes up at the foot of the clearing when your ape is
-/// close to a place, saying what is there (WORLD-PLAN §5.2). It is also how
-/// a new player is shown round (W15): to today's troop first, then, once
-/// that is over, from place to place. One board, one spot, never a modal:
-/// the clearing behind it stays live.
+/// The small wooden tag over a place your ape is close to: its name and a
+/// few words. Baked into the scene by `WorldAtlas.tag`, with nothing on it
+/// to press.
+struct PlaceTag: View {
+    let title: String
+    let line: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(.silbak(.display, 15, relativeTo: .subheadline))
+                .foregroundStyle(Theme.forest)
+            Text(line)
+                .font(.silbak(.mono, 11, relativeTo: .caption))
+                .foregroundStyle(Theme.moss)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, Theme.space2)
+        .padding(.vertical, Theme.space1)
+        .relief(Theme.rock, edge: Theme.reliefEdgeMoss, radius: 8, lift: Theme.reliefLiftSmall)
+        .padding(.bottom, Theme.reliefLiftSmall)
+    }
+}
+
+/// The signboard at the foot of the clearing that shows a new player round
+/// (WORLD-PLAN W15): to today's troop first, then, once that is over, from
+/// place to place, saying what each is and how to open it. Once they know
+/// the way, the places' tags take over (`PlaceTag`). One board, one spot,
+/// never a modal: the clearing behind it stays live.
 struct ClearingSign: View {
     let near: Place?
-    let guide: Guide?
-    var open: (Place) -> Void
+    let guide: Guide
     /// Walk your ape to a place.
     var walk: (Place) -> Void
     @Environment(AppState.self) private var app
@@ -107,6 +166,12 @@ struct ClearingSign: View {
                     .font(.silbak(.body, 15))
                     .foregroundStyle(Theme.forest)
                     .fixedSize(horizontal: false, vertical: true)
+                if let prompt = text.prompt {
+                    Text(prompt)
+                        .font(.silbak(.bodyMedium, 15))
+                        .foregroundStyle(Theme.forest)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 buttons
             }
             .padding(Theme.space3)
@@ -123,11 +188,12 @@ struct ClearingSign: View {
     private struct Words {
         var title: String
         var body: String
+        var prompt: String?
         var step: String?
     }
 
     private var tour: Tour? {
-        if case .tour(let tour)? = guide { tour } else { nil }
+        if case .tour(let tour) = guide { tour } else { nil }
     }
 
     /// The tour's stop your ape is standing at, seen or not.
@@ -145,7 +211,7 @@ struct ClearingSign: View {
             if let near {
                 var body = near.blurb(app)
                 if near == .chimp { body += " So does the bonobo down the path." }
-                return Words(title: near.title, body: body, step: stop.map(Self.step))
+                return Words(title: near.title, body: body, prompt: near.prompt(app), step: stop.map(Self.step))
             }
             return tour.next().map {
                 Words(title: "Next: \($0.place.title.lowercasedFirst)", body: "Your ape can lead the way.", step: Self.step($0))
@@ -153,13 +219,11 @@ struct ClearingSign: View {
         }
         if guide == .daily, near == .troop, app.daily.history.isEmpty {
             return Words(title: "Meet today's troop",
-                         body: "Six gorillas with a pecking order, and a few clues to it. Work out who ranks where. You'll learn as you play.")
+                         body: "Six gorillas with a pecking order, and a few clues to it. Work out who ranks where. You'll learn as you play.",
+                         prompt: near?.prompt(app))
         }
-        if let near { return Words(title: near.title, body: near.blurb(app)) }
-        if guide == .daily {
-            return Words(title: "Today's troop is waiting", body: "Your ape can lead the way back.")
-        }
-        return nil
+        if let near { return Words(title: near.title, body: near.blurb(app), prompt: near.prompt(app)) }
+        return Words(title: "Today's troop is waiting", body: "Your ape can lead the way back.")
     }
 
     private static func step(_ stop: TourStop) -> String {
@@ -168,13 +232,13 @@ struct ClearingSign: View {
 
     // MARK: Buttons
 
+    /// Only what the clearing itself has no place for: moving the tour on,
+    /// leaving it, and being walked somewhere.
     @ViewBuilder
     private var buttons: some View {
-        HStack(spacing: Theme.space2) {
-            if let tour {
-                if let near, !opening {
-                    button("Open", quiet: true) { open(near) }
-                } else {
+        if let tour {
+            HStack(spacing: Theme.space2) {
+                if near == nil || opening {
                     button("Skip tour", quiet: true) { app.player.skipTour() }
                 }
                 if let next = tour.next(excluding: stop) {
@@ -185,17 +249,10 @@ struct ClearingSign: View {
                 } else {
                     button("That's everything") { if let stop { app.player.see(stop) } }
                 }
-            } else if let near {
-                button(near == .troop ? troopVerb : "Open") { open(near) }
-            } else {
-                button("Walk there") { walk(.troop) }
             }
+        } else if near == nil {
+            button("Walk there") { walk(.troop) }
         }
-    }
-
-    private var troopVerb: String {
-        if app.daily.isOver { return "Look back" }
-        return app.daily.history.isEmpty ? "Play" : "Resume"
     }
 
     private func button(_ title: String, quiet: Bool = false, action: @escaping () -> Void) -> some View {

@@ -123,6 +123,15 @@ final class WorldAtlas {
         }
     }
 
+    /// A place's name tag. Not cached: one shows at a time.
+    func tag(_ tag: PlaceTag, typeSize: DynamicTypeSize, scale: CGFloat) -> (texture: SKTexture, size: CGSize) {
+        let renderer = ImageRenderer(content: tag.environment(\.dynamicTypeSize, min(typeSize, .xxLarge)))
+        renderer.scale = scale
+        renderer.isOpaque = false
+        guard let image = renderer.cgImage else { return (SKTexture(), .zero) }
+        return (SKTexture(cgImage: image), CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale))
+    }
+
     /// A figure's contact shadow (`FigureShadow`), in the same 48pt box as
     /// its frames, so it sits under the feet with the same anchor.
     func figureShadow(_ key: FigureKey, scale: CGFloat) -> SKTexture {

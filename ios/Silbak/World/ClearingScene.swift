@@ -15,8 +15,8 @@ enum ClearingDepth {
 /// screens tall, three-quarter top-down, upright only. The camera follows
 /// your ape vertically and never scrolls sideways; things lower on screen
 /// draw in front; tap the ground to walk there, hold and drag to steer, tap
-/// a place to walk to it. Standing in a place's zone highlights it, and a
-/// second tap on the highlighted place opens it.
+/// a place to walk to it. Being close to a place highlights it and shows its
+/// tag, and a tap on it then opens it.
 ///
 /// Everything is a sprite: the ground, props and apes are baked to textures
 /// by `WorldAtlas` and `FigureAtlas`.
@@ -43,7 +43,7 @@ final class ClearingScene: SKScene {
         var traits: FigureTraits
     }
 
-    /// A highlighted place was tapped again: open it (W14).
+    /// A highlighted place was tapped: open it (W14).
     var onOpen: ((Place) -> Void)?
 
     /// Where your ape is, for the signs.
@@ -51,8 +51,15 @@ final class ClearingScene: SKScene {
     /// The place the arrow stands over, if the player is being pointed to one.
     var pointed: Place? { didSet { if pointed != oldValue { placePointer() } } }
 
-    /// How close to a place's stand point counts as being at it.
-    static let focusRadius: CGFloat = 34
+    /// What the name tag over each place says (WORLD-PLAN §5.2).
+    struct Tags: Equatable {
+        var lines: [Place: String]
+        var typeSize: DynamicTypeSize
+    }
+    /// Nil while there are no tags to show: a new player reads the signboard
+    /// instead, and VoiceOver the place buttons.
+    var tags: Tags? { didSet { if tags != oldValue { placeTag() } } }
+
     /// Points per second. The walk is 4 frames at 8fps.
     static let walkSpeed: CGFloat = 105
     static let millSpeed: CGFloat = 32
@@ -86,6 +93,9 @@ final class ClearingScene: SKScene {
     private(set) var focused: Place?
     private let focusRing = SKSpriteNode()
     private let pointer = SKSpriteNode()
+    private let tag = SKSpriteNode()
+    /// What `tag` is showing, so it is only redrawn for something new.
+    private var tagged: (place: Place, line: String, typeSize: DynamicTypeSize)?
     /// Where a sign is walking your ape. Any touch takes over.
     private var escort: Place?
     private var now: TimeInterval = 0
@@ -96,6 +106,8 @@ final class ClearingScene: SKScene {
     private var touchStart: CGPoint = .zero
     private var steering = false
     private var touchPlace: Place?
+    /// The touched place was highlighted when the finger came down.
+    private var touchOpens = false
 
     init(model: Model, scale: CGFloat) {
         self.model = model
@@ -357,10 +369,11 @@ final class ClearingScene: SKScene {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard touch == nil, let t = touches.first else { return }
         touch = t
-        escort = nil
         touchStart = t.location(in: self)
         steering = false
         touchPlace = place(at: touchStart)
+        touchOpens = touchPlace != nil && touchPlace == focused
+        escort = nil
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -381,7 +394,7 @@ final class ClearingScene: SKScene {
             target = layout.walkable(t.location(in: self))
             steering = false
         } else if let place = touchPlace {
-            if place == focused { open(place) } else { go(to: place) }
+            if touchOpens { open(place) } else { go(to: place) }
         } else {
             target = layout.walkable(t.location(in: self))
         }
@@ -416,7 +429,7 @@ final class ClearingScene: SKScene {
     }
 
     private func open(_ place: Place) {
-        WorldAtlas.log.info("Opened \(String(describing: place), privacy: .public) on a confirming tap")
+        WorldAtlas.log.info("Opened \(String(describing: place), privacy: .public) on a tap")
         onOpen?(place)
     }
 
@@ -432,10 +445,7 @@ final class ClearingScene: SKScene {
         pointer.size = size
         pointer.zPosition = ClearingDepth.overlay + 1
         let foot = layout.foot(place)
-        // The milling troop has no prop: clear their heads instead. A tall
-        // tally tree would put the arrow under the top bar, so it's capped.
-        let top = places[place].map { min($0.calculateAccumulatedFrame().maxY, foot.y + 130) } ?? layout.gathering.maxY + 44
-        pointer.position = CGPoint(x: foot.x, y: top + size.height / 2 + 4)
+        pointer.position = CGPoint(x: foot.x, y: top(of: place, layout) + size.height / 2 + 4)
         content.addChild(pointer)
         guard !model.reduceMotion else { return }
         let bob = SKAction.sequence([.moveBy(x: 0, y: 7, duration: 0.5), .moveBy(x: 0, y: -7, duration: 0.5)])
@@ -443,14 +453,56 @@ final class ClearingScene: SKScene {
         pointer.run(.repeatForever(bob))
     }
 
+    /// Where something standing over a place starts. The troop, milling or
+    /// seated, is measured by its apes' heads. A tall tally tree is capped,
+    /// or it would push things under the top bar.
+    private func top(of place: Place, _ layout: ClearingLayout) -> CGFloat {
+        guard place != .troop, let node = places[place] else { return layout.gathering.maxY + 44 }
+        return min(node.calculateAccumulatedFrame().maxY, layout.foot(place).y + 130)
+    }
+
+    // MARK: The tag
+
+    /// Puts the highlighted place's name tag over it, fading in and out.
+    private func placeTag() {
+        guard let place = focused, let tags, let line = tags.lines[place], layout != nil else {
+            if tagged != nil { tag.run(.fadeOut(withDuration: 0.15), withKey: "fade") }
+            tagged = nil
+            return
+        }
+        if let t = tagged, t == (place, line, tags.typeSize), tag.parent != nil { return }
+        let moved = tagged?.place != place
+        tagged = (place, line, tags.typeSize)
+        let image = WorldAtlas.shared.tag(PlaceTag(title: place.title, line: line), typeSize: tags.typeSize, scale: renderScale)
+        tag.texture = image.texture
+        tag.size = image.size
+        tag.zPosition = ClearingDepth.overlay + 1
+        if tag.parent == nil { content.addChild(tag) }
+        if moved {
+            tag.alpha = 0
+            tag.run(.fadeIn(withDuration: 0.15), withKey: "fade")
+        }
+        if let layout { holdTag(layout) }
+    }
+
+    /// Keeps the tag over its place, but on screen: clear of the top bar and
+    /// the sides, wherever the camera is.
+    private func holdTag(_ layout: ClearingLayout) {
+        guard let place = tagged?.place else { return }
+        let half = CGSize(width: tag.size.width / 2, height: tag.size.height / 2)
+        let bar = (view?.safeAreaInsets.top ?? 0) + 58
+        let ceiling = cam.position.y + layout.view.height / 2 - bar - half.height
+        tag.position = CGPoint(x: min(max(layout.foot(place).x, half.width + 10), layout.view.width - half.width - 10),
+                               y: min(top(of: place, layout) + half.height + 4, ceiling))
+    }
+
     // MARK: Focus
 
-    /// The place whose stand point your ape is nearest, within the zone.
+    /// The place your ape is close to. While a sign walks it somewhere, only
+    /// that place counts, so the ones it passes don't light up.
     private func updateFocus(_ layout: ClearingLayout) {
-        let near = Place.allCases
-            .map { ($0, hypot(player.position.x - layout.standPoint($0).x, player.position.y - layout.standPoint($0).y)) }
-            .filter { $0.1 < Self.focusRadius }
-            .min { $0.1 < $1.1 }?.0
+        var near = layout.placeNear(player.position, current: focused)
+        if let escort, near != escort { near = nil }
         if near != focused { setFocus(near) }
     }
 
@@ -462,6 +514,7 @@ final class ClearingScene: SKScene {
             node.setScale(1)
         }
         focused = place
+        placeTag()
         guard let place, let layout else {
             focusRing.isHidden = true
             return
@@ -488,6 +541,8 @@ final class ClearingScene: SKScene {
 
     private func place(at p: CGPoint) -> Place? {
         guard let layout else { return nil }
+        // A tag stands for its place.
+        if let tagged, tag.frame.contains(p) { return tagged.place }
         // The troop first: it is what most taps are for. Its patch (or its
         // log), or any one of the apes.
         let patch = model.seated != nil ? (places[.troop]?.calculateAccumulatedFrame() ?? layout.gathering) : layout.gathering
@@ -517,10 +572,10 @@ final class ClearingScene: SKScene {
 
         updateFocus(layout)
         if escort != nil, escort == focused || target == nil { escort = nil }
-        whereabouts.update(near: escort == nil ? layout.placeNear(player.position, current: whereabouts.near) : nil,
-                           heading: escort)
+        whereabouts.update(near: escort == nil ? focused : nil, heading: escort)
 
         cam.position.y = cameraTarget(current: cam.position.y, layout, dt: dt)
+        holdTag(layout)
         player.sortDepth(worldHeight: layout.world.height)
         player.advance(dt)
         marker.position = CGPoint(x: player.position.x, y: player.position.y + 1)
@@ -612,7 +667,9 @@ final class ClearingScene: SKScene {
         let h = layout.view.height
         let y = player.position.y
         var goal = current
-        if y > current + h * 0.2 { goal = y - h * 0.2 }
+        // Tight going up, so what stands above your ape, and its tag, clears
+        // the top bar; the hut's stand point still doesn't scroll.
+        if y > current + h * 0.12 { goal = y - h * 0.12 }
         if y < current - h * 0.28 { goal = y + h * 0.28 }
         goal = min(max(goal, h / 2), layout.world.height - h / 2)
         guard let dt, !model.reduceMotion else { return goal }
