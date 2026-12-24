@@ -51,7 +51,7 @@ The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`.
 
 ### TestFlight
 
-Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 5 of 0.1 were uploaded 2026-12-24; build 5 is the first with iCloud sync. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
+Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 6 of 0.1 were uploaded 2026-12-24; build 5 is the first with iCloud sync. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
 
 ```bash
 xcodebuild archive -project Silbak.xcodeproj -scheme Silbak -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/Silbak.xcarchive CODE_SIGNING_ALLOWED=NO
@@ -199,8 +199,9 @@ Tests inject `InMemoryStore` and a movable clock (`Tests/SilbakGameTests/Support
   - **The hut.** It pushes `Route.hut`, which is `HutView`.
     - `HutGeometry` (in `HutPainter.swift`) lays out the eave, wall, floor, doorway, your ape's spot and the mirror from the view size, in 54 × 40 design-unit tiles. `HutPainter` draws the interior, the grid and the mirror, baked through `WorldAtlas.bake`.
     - `HutScene` is SpriteKit (`.resizeFill`, one screen). Item sprites come from `WorldAtlas.item`, anchored at their footprint's front edge, which is also their depth. Floor items carry shadow sprites. Your `ApeNode` is rendered at twice the screen scale, because the hut draws it larger.
-    - Input: tap a spot (`onSelect`). A 0.45s press lifts an item (`onLift`, detected in `update()`). Then a drag or a tap on a free spot moves it (`onDrop`). The mirror calls `onMirror`.
-    - Focus is `HutFocus`: none, a slot, or a lifted item.
+    - Input: pressing an item lifts it at once and moving drags it (`onPick`, `onDrag`, `onRelease`, `onCancel`). A tap on the mirror calls `onMirror`. The scene doesn't draw the held item: it hides it (`held`) and outlines the landing spot (`aim`).
+    - `HutDrag` (`HutDrag.swift`) is the one drag, fed by the scene's touches and by the tray cells' `DragGesture`, in the `HutDrag.space` coordinate space. `HeldItem` draws the item in hand over both and is the only view that reads its position. `HutGeometry.landing` picks the spot. On release the record is written first, then the drawing flies to wherever the record says the item is, and the scene shows its sprite before `HeldItem` goes, so nothing blinks.
+    - `HutTray` lays every stored item out without a `ScrollView`. Keep it that way: a scroll view would compete with the drag.
     - `HutView` holds the tray, the stand-in controls (`HutControls`, under VoiceOver, Switch Control or `-SilbakHutControls`), and the mirror's `BuildPicker(mirror: true)`, which can be dismissed. It drives `setRunning`: the hut pauses off the top of the path, in the background, or under the mirror sheet.
   - **Item drawings.** `ItemPainter.swift`: `ItemArt` (boxes and footprints), `ItemDrawing` (keyed by the catalog's `drawing` string, where an unknown key draws a crate), and one `ItemPainter` function per drawing. They follow the figure's rules and never use banana. `DevItemsView`, debug only, is the Items sheet behind the gear or `-SilbakOpen items`. It shows every item at hut size and 3× on its footprint, and it is the only test the drawings have. The picker appears once a returning player has no build. It can't be dismissed until you choose, and it writes `PlayerRecord.chooseBuild`.
 
