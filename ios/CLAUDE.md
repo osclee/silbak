@@ -47,6 +47,19 @@ The tests use only the public API (no `@testable import`), which is why release-
 
 The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`. For parallel blind playtests, build once and hand agents the binary's absolute path — `swift run` locks `.build/` and parallel callers stall on it. See the `playtest-puzzles` skill.
 
+### TestFlight
+
+Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Build 1 of 0.1 was uploaded 2026-12-24. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
+
+```bash
+xcodebuild archive -project Silbak.xcodeproj -scheme Silbak -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/Silbak.xcarchive CODE_SIGNING_ALLOWED=NO
+xcodebuild -exportArchive -archivePath /tmp/Silbak.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath /tmp/SilbakExport -allowProvisioningUpdates
+```
+
+The second command signs **and uploads** (`destination` is `upload`; use `export` to only write the `.ipa`). The archive is unsigned because automatic development signing needs a registered device and the team has none; export applies the distribution signature. An unsigned archive carries no entitlements, so once iCloud or Game Center is added, archive signed instead and check the entitlements in the `.ipa` with `codesign -d --entitlements -`.
+
+`PrivacyInfo.xcprivacy` declares no tracking, no collected data, and UserDefaults (CA92.1). Update it if the app starts using another required-reason API.
+
 ## The engine port
 
 `SilbakEngine` is a line-for-line port of `packages/engine/src` at engine v3, one Swift file per TS file (`classes.ts` → `TraitClasses.swift`, `index.ts` → `Generate.swift`; `CivilDate.swift` replaces JS `Date` with integer calendar math). Things that must stay exact for the golden test to hold:
