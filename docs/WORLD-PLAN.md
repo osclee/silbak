@@ -322,12 +322,13 @@ One screen, seen the same way as the clearing (built in phase 4):
   hanging, a lantern, a gourd shelf, a canopy window, a waterfall view.
 - **The floor** is split bamboo, 6 columns × 7 rows of tiles. Placement snaps to whole
   tiles and slots, and items never overlap.
-- **Placing.** Tap a free tile or wall slot, and the tray offers your stored items.
-  Those too big for that spot are dimmed ("Too big here").
-- **Moving.** Long-press (0.45s) a placed item to lift it. Then drag it, and a ghost
-  outline snaps to the spot: `paper` where the item fits, mist and dashed where it
-  doesn't. Or tap a free spot. Letting go anywhere else springs it back. While an
-  item is lifted, the tray offers Put away and Done.
+- **Dragging** (changed 2026-12-24; it was tap a spot then pick from the tray, and
+  long-press to move). Press an item and drag it: around the hut, from the tray into
+  the hut, or back to the tray. Nothing is selected first and there are no buttons. An
+  outline snaps to the nearest spot it fits: `paper` where it fits, mist and dashed
+  where it doesn't. Letting go anywhere else sends it back.
+- **The tray** shows every stored item at once, in one row or two, and doesn't scroll,
+  so a drag can start in any direction.
 - **Your ape** stands in the doorway below the grid, so every tile can be placed on.
 - **The mirror** is a field-station mirror in a bamboo frame, left of the door. It
   opens the build picker, which here can be dismissed.

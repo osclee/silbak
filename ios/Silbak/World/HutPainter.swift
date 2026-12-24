@@ -71,23 +71,32 @@ struct HutGeometry: Equatable {
         }
     }
 
-    /// The tile or wall slot under a point, if any.
-    func slot(at p: CGPoint) -> HutSlot? {
-        let col = Int(((p.x - floor.minX) / tileWidth).rounded(.down))
-        guard (0..<HutGrid.columns).contains(col) else { return nil }
-        if floor.contains(p) {
-            return .floor(col: col, row: min(HutGrid.rows - 1, Int(((p.y - floor.minY) / tileDepth).rounded(.down))))
-        }
-        if wall.contains(p) { return .wall(col: col) }
-        return nil
+    /// Where an item standing at `slot` has its foot: the middle of its
+    /// footprint's front edge, which its drawing is anchored at.
+    func foot(_ item: CatalogItem, at slot: HutSlot) -> CGPoint {
+        let r = rect(slot, size: item.size)
+        return CGPoint(x: r.midX, y: r.maxY)
     }
 
-    /// The column and row under a point, unclamped (row -1 is the wall):
-    /// what a drag aims at.
-    func cell(at p: CGPoint) -> (col: Int, row: Int) {
-        let col = Int(((p.x - floor.minX) / tileWidth).rounded(.down))
-        let row = p.y < floor.minY ? -1 : Int(((p.y - floor.minY) / tileDepth).rounded(.down))
-        return (col, row)
+    /// Where an item held with its foot at `foot` would land: the nearest
+    /// spot it fits, if one is within about a tile, or else the spot it is
+    /// over and doesn't fit. Nil when it isn't over its part of the hut.
+    func landing(_ item: CatalogItem, foot: CGPoint, in arrangement: HutArrangement) -> (slot: HutSlot, fits: Bool)? {
+        let area = item.placement == .floor ? floor : wall
+        let height = item.placement == .floor ? CGFloat(item.size.d) * tileDepth : ItemArt.wallHeight * k
+        let centre = CGPoint(x: foot.x, y: foot.y - height / 2)
+        guard area.insetBy(dx: -tileWidth, dy: -tileDepth).contains(centre) else { return nil }
+
+        let maxCol = HutGrid.columns - item.size.w
+        let col = min(max(0, (foot.x - CGFloat(item.size.w) * tileWidth / 2 - floor.minX) / tileWidth), CGFloat(maxCol))
+        let row = item.placement == .wall ? -1
+            : min(max(0, (foot.y - height - floor.minY) / tileDepth), CGFloat(HutGrid.rows - item.size.d))
+        func away(_ s: HutSlot) -> CGFloat { hypot(CGFloat(s.col) - col, CGFloat(s.row) - row) }
+        if let nearest = arrangement.slots(for: item).min(by: { away($0) < away($1) }), away(nearest) <= 0.95 {
+            return (nearest, true)
+        }
+        let c = Int(col.rounded())
+        return (item.placement == .wall ? .wall(col: c) : .floor(col: c, row: Int(row.rounded())), false)
     }
 }
 

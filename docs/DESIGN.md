@@ -2,7 +2,9 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.24 · Owner: Oz · Last updated: 2026-12-24
+Status: draft v0.25 · Owner: Oz · Last updated: 2026-12-24
+
+> **v0.25 changelog:** on iOS, furnishing the hut is one gesture: press an item and drag it, around the hut or between the hut and the tray. Picking a spot first, the long press, and the Put away and Done buttons are gone. A visitor's tag no longer says "open". See §6, "The hut and its items", and §7, "iOS".
 
 > **v0.24 changelog:** the iOS app has music and sound effects, a small wooden jungle band. See §6, "Sound", and `SOUND-PLAN.md`. The web app stays silent.
 
@@ -527,7 +529,7 @@ The clearing is a gorilla's rainforest: a light, trodden place cut out of thick 
 The hut's inside is seen from the clearing's three-quarter angle, on one screen (`ios/Silbak/World/HutPainter.swift`). It is drawn by the same rules as the clearing's objects, baked once per size:
 
 - **The room.** A leaf eave hangs across the top. Under it is a woven back wall between bamboo posts, then a split-bamboo floor of three slats to a tile, in deeper shade at the back and the right. A deck, a threshold beam and two posts frame the open doorway at the bottom, with a light wooden step in the gap.
-- **The grid.** Tile seams show only while you're placing something. Each line is a `--paper` rule over a dark underline, so the rows read against the slat seams. The selected spot gets a `--paper` outline. A spot an item doesn't fit gets a dashed mist outline. Neither is ever banana.
+- **The grid.** Tile seams show only while an item is in hand. Each line is a `--paper` rule over a dark underline, so the rows read against the slat seams. Where the item would land gets a `--paper` outline, and so does the tray when letting go would put it away. A spot it doesn't fit gets a dashed mist outline. Neither is ever banana.
 - **Your ape** stands in the doorway below the floor, drawn larger than in the clearing to match the closer view.
 - **The mirror** stands left of the door, a field-station mirror in a bamboo frame.
 
@@ -749,10 +751,10 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - **States.** Owned items read "Owned". Prices you can't afford are dimmed. A negative balance after a sync shows why buying is closed.
   - **Colour.** Nothing is banana, the coins included.
 - **The hut** (v0.20, §6 "The hut and its items"). The tray is a relief card under the scene:
-  - **Placing.** Tap a free tile or wall slot, and the tray shows that spot's name ("Floor, row 4, column 3") and the items you own that fit there. Those too big are dimmed, reading "Too big here".
-  - **Moving.** Long-press an item to lift it: it swells 4% and its shadow lifts. Drag it, or tap a free spot. Letting go anywhere else springs it back. The tray offers Put away and Done.
+  - **The tray** shows everything you own that isn't in the hut, in one row or two. It never scrolls, so a press on an item can drag it in any direction.
+  - **Dragging** (v0.25). Press an item and it lifts at once, swelling 4%, and follows the finger from where it was grabbed. The same drag moves it around the hut, takes it from the tray into the hut, or puts it back in the tray. There is nothing to select first and no button. It lands on the nearest spot it fits, within about a tile. Let go anywhere else and it flies back to where it was.
   - **The mirror** opens the build picker, which here can be closed.
-  - **Haptics.** A selection tick on each pick and a light tap when an item lands.
+  - **Haptics.** A selection tick when an item lifts and a light tap when an item lands.
 - **Forage** (v0.21, `WORLD-PLAN.md` §4). Practice troops, as many as you like:
   - **The picker.** A sheet headed "Forage" with your balance, a line saying practice never touches your streak, and today's pay in a mono label: "2 of 5 paid today · 2 coins a solve", or "Today's 5 are paid · troops still play, for practice". Then a relief card per difficulty with its name, a line ("Nearly deducible, like a Monday") and its par. Nothing is greyed once the cap is reached.
   - **One troop at a time.** An unfinished troop gets a bark Resume card at the top ("1 guess in · par 4"). Choosing a difficulty over a troop you've guessed on asks "Leave this troop? It pays nothing."; an untouched troop is just replaced.
@@ -778,7 +780,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
     It has no share line, streak, countdown or "Another troop". Its one button is "Back to the clearing".
 - **Launch.** The app opens in the clearing, for a new player too. Reminder taps open the board.
 - **Signs** (v0.23, `WORLD-PLAN.md` §5.2, W15). Being close to a place highlights it, and one tap on it then opens it: the place is the button, so no sign has an Open button. Signs are `--rock` relief with `--forest` text, never banana.
-  - **The tag** is the everyday sign: a small one over the place with its name and a few words, saying how things stand where there is something to say ("2 guesses in", "2 of 5 paid today", "Open · pays 10"). It fades in and out, and stays clear of the top bar and the sides.
+  - **The tag** is the everyday sign: a small one over the place with its name and a few words, saying how things stand where there is something to say ("2 guesses in", "2 of 5 paid today", "Pays 10"). It fades in and out, and stays clear of the top bar and the sides.
   - **The signboard** is for a new player only: at the foot of the screen, with a line on what the place does and how to open it ("Tap the tent to look inside."). Never a modal.
   - **A new player** gets an arrow (`--paper`, inked in `--fur-deep`) over today's troop and "Meet today's troop", ending "Tap the troop to play." If they wander off, the sign offers to walk them back. On the board, the four tips teach the game.
   - **After the first daily** they pick a build, then "That's your first troop" offers "Show me round" or "Skip tour". Each of six stops shows its sign with "1 of 6" and "Next: tally tree", which walks your ape on. The last says "That's everything".
@@ -793,8 +795,8 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - Trader.
   - Foraging trail, whose value is today's pay ("2 of 5 paid today", "Today's 5 paid") or the troop to resume ("Resume medium").
   - Chimp, then Bonobo, whose values are the challenge's state:
-    - "Opens after today's troop";
-    - "Open · pays 15";
+    - "After today's troop";
+    - "Pays 15";
     - "1 guess in", or "Missed · practice" after a first guess that missed;
     - "Done";
     - "Missed".

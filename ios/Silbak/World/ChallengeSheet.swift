@@ -112,8 +112,8 @@ struct ChallengeSheet: View {
     static func summary(_ app: AppState, _ giver: Giver) -> String {
         guard let c = app.challenge(giver) else { return "Nothing today" }
         switch app.challengeStatus(giver) {
-        case .waiting?: return "Opens after today's troop"
-        case .open?: return "Open · pays \(c.reward)"
+        case .waiting?: return "After today's troop"
+        case .open?: return "Pays \(c.reward)"
         case .playing? where app.challengeGames[giver]?.challengeMissed == true: return "Missed · practice"
         case let .playing(guesses)?: return guesses == 1 ? "1 guess in" : "\(guesses) guesses in"
         case .completed?: return "Done"

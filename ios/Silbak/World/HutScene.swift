@@ -2,43 +2,38 @@ import SpriteKit
 import SwiftUI
 import SilbakGame
 
-/// What the hut is doing: nothing, a spot picked for the tray to fill, or an
-/// item lifted to move or put away.
-enum HutFocus: Equatable {
-    case none
-    case slot(HutSlot)
-    case lifted(String)
-}
-
 /// Your hut (WORLD-PLAN §5.5): one screen, three-quarter top-down like the
 /// clearing, no camera. The interior is one baked texture (`HutPainter`),
 /// each item a sprite (`WorldAtlas.item`) with its own flat contact shadow,
 /// and your ape stands in the doorway. Lower on screen draws in front.
 ///
-/// Input, reported to `HutView`, which owns the record:
-/// - a tap on an empty tile or wall slot picks it (`onSelect`);
-/// - holding an item (0.45 s) lifts it (`onLift`); dragging it shows where
-///   it would land, and letting go there moves it (`onDrop`); a tap on a
-///   free spot moves a lifted item too;
-/// - a tap on the mirror opens it (`onMirror`); a tap on an item says how
-///   to move it (`onHint`); anywhere else clears (`onClear`).
+/// Input: pressing an item lifts it at once (`onPick`), and moving drags it
+/// (`onDrag`, then `onRelease`; or `onCancel` if it never moved). The held item is drawn by
+/// `HutView` over the hut and the tray both, so here it is only hidden and
+/// its landing spot outlined (`held`, `aim`). A tap on the mirror opens it
+/// (`onMirror`). Points handed out are the view's: top-left origin, y down.
 @MainActor
 final class HutScene: SKScene {
     struct Model: Equatable {
         var arrangement: HutArrangement
         var player: FigureTraits
-        var focus: HutFocus
         var reduceMotion: Bool
     }
 
-    var onSelect: ((HutSlot) -> Void)?
-    var onLift: ((String) -> Void)?
-    var onDrop: ((String, HutSlot) -> Void)?
+    /// An item picked up: its id, and where the press began.
+    var onPick: ((String, CGPoint) -> Void)?
+    var onDrag: ((CGPoint) -> Void)?
+    var onRelease: ((CGPoint) -> Void)?
+    var onCancel: (() -> Void)?
     var onMirror: (() -> Void)?
-    var onHint: (() -> Void)?
-    var onClear: (() -> Void)?
 
-    static let liftDelay: TimeInterval = 0.45
+    /// The item in the player's hand, from the hut or the tray.
+    var held: String? {
+        didSet { if held != oldValue { showHeld() } }
+    }
+
+    /// How far a press moves before it is a drag and not a tap.
+    static let slop: CGFloat = 4
 
     private(set) var model: Model
     private let renderScale: CGFloat
@@ -48,21 +43,15 @@ final class HutScene: SKScene {
     private let grid = SKSpriteNode()
     private let mirror = SKSpriteNode()
     private let player: ApeNode
-    private let selection = SKSpriteNode()
     private let ghost = SKSpriteNode()
     private var items: [String: (body: SKSpriteNode, shadow: SKSpriteNode)] = [:]
     private var outlines: [String: SKTexture] = [:]
 
     private var touch: UITouch?
     private var touchStart: CGPoint = .zero
-    private var touchBegan: TimeInterval = 0
-    private var moved = false
+    /// The item under the press, and whether it has been picked up.
     private var pressed: String?
-    /// The item being dragged, and which of its tiles the finger holds.
-    private var dragging: String?
-    private var grab = (col: 0, row: 0)
-    private var aim: HutSlot?
-    private var now: TimeInterval = 0
+    private var moved = false
     private var lastUpdate: TimeInterval?
 
     init(model: Model, scale: CGFloat) {
@@ -86,12 +75,9 @@ final class HutScene: SKScene {
         addChild(mirror)
         addChild(player)
         player.view = .front
-        for node in [selection, ghost] {
-            node.anchorPoint = .zero
-            node.isHidden = true
-            addChild(node)
-        }
-        selection.zPosition = ClearingDepth.shadows - 1
+        ghost.anchorPoint = .zero
+        ghost.isHidden = true
+        addChild(ghost)
         ghost.zPosition = ClearingDepth.overlay
     }
 
@@ -128,7 +114,6 @@ final class HutScene: SKScene {
         player.position = sk(g.apeFoot)
         player.sortDepth(worldHeight: size.height)
         placeItems()
-        showFocus()
     }
 
     /// Top-left points (the painters' space) to the scene's, y up.
@@ -148,9 +133,9 @@ final class HutScene: SKScene {
             body.anchorPoint = CGPoint(x: 0.5, y: 0)
             let shadow = SKSpriteNode()
             let r = g.rect(p.slot, size: p.item.size)
+            body.position = sk(g.foot(p.item, at: p.slot))
             switch p.slot {
             case .floor:
-                body.position = sk(CGPoint(x: r.midX, y: r.maxY))
                 body.zPosition = depth(r.maxY)
                 let s = CGSize(width: r.width * 0.86, height: min(r.height * 0.7, g.tileDepth * 1.2))
                 shadow.texture = WorldAtlas.shared.shadow(size: s, scale: renderScale)
@@ -159,7 +144,6 @@ final class HutScene: SKScene {
                 shadow.position = sk(CGPoint(x: r.midX + r.width * 0.04, y: r.maxY - r.height * 0.42))
                 shadow.zPosition = ClearingDepth.shadows
             case .wall:
-                body.position = sk(CGPoint(x: r.midX, y: r.maxY))
                 body.zPosition = depth(g.wall.minY)
                 shadow.isHidden = true
             }
@@ -167,6 +151,7 @@ final class HutScene: SKScene {
             addChild(body)
             items[p.item.id] = (body, shadow)
         }
+        showHeld()
     }
 
     // MARK: Model
@@ -185,40 +170,28 @@ final class HutScene: SKScene {
         player.animatesIdle = !next.reduceMotion
         guard geometry != nil else { return }
         if next.arrangement != old.arrangement { placeItems() }
-        if next.arrangement != old.arrangement || next.focus != old.focus || next.reduceMotion != old.reduceMotion {
-            showFocus()
-        }
     }
 
-    /// The grid, the picked spot's outline and the lifted item's lift.
-    private func showFocus() {
-        guard let g = geometry else { return }
+    /// The grid shows while something is in hand, and the hand's item
+    /// doesn't show here: `HutView` is drawing it.
+    private func showHeld() {
         for (id, n) in items {
-            let lifted = model.focus == .lifted(id)
-            let scale: CGFloat = lifted && !model.reduceMotion ? 1.04 : 1
-            n.body.removeAction(forKey: "lift")
-            if model.reduceMotion {
-                n.body.setScale(scale)
-            } else {
-                n.body.run(.scale(to: scale, duration: 0.12), withKey: "lift")
-            }
-            n.body.alpha = lifted ? 0.92 : 1
-            // Lifted, its shadow shrinks and pales: it's off the floor.
-            n.shadow.alpha = lifted ? 0.5 : 1
-            n.shadow.setScale(lifted ? 0.88 : 1)
+            n.body.alpha = id == held ? 0 : 1
+            n.shadow.alpha = id == held ? 0 : 1
         }
-        grid.isHidden = model.focus == .none
-        if case .slot(let slot) = model.focus {
-            let r = g.rect(slot)
-            let rect = slot.placement == .wall ? r.insetBy(dx: 0, dy: g.tileDepth * 0.15) : r
-            selection.texture = outline(rect.size, fits: true)
-            selection.size = rect.size
-            selection.position = sk(CGPoint(x: rect.minX, y: rect.maxY))
-            selection.isHidden = false
-        } else {
-            selection.isHidden = true
-        }
-        if case .lifted = model.focus {} else { ghost.isHidden = true }
+        grid.isHidden = held == nil
+        if held == nil { ghost.isHidden = true }
+    }
+
+    /// Outlines where the held item would land, or nothing.
+    func aim(_ item: CatalogItem, at landing: (slot: HutSlot, fits: Bool)?) {
+        guard let g = geometry, let landing else { ghost.isHidden = true; return }
+        let r = g.rect(landing.slot, size: item.size)
+        let rect = landing.slot.placement == .wall ? r.insetBy(dx: 0, dy: g.tileDepth * 0.15) : r
+        ghost.texture = outline(rect.size, fits: landing.fits)
+        ghost.size = rect.size
+        ghost.position = sk(CGPoint(x: rect.minX, y: rect.maxY))
+        ghost.isHidden = false
     }
 
     private func outline(_ size: CGSize, fits: Bool) -> SKTexture {
@@ -232,112 +205,49 @@ final class HutScene: SKScene {
     // MARK: Input
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard touch == nil, let t = touches.first, let g = geometry else { return }
+        guard touch == nil, let t = touches.first else { return }
         touch = t
         touchStart = topLeft(t.location(in: self))
-        touchBegan = now
         moved = false
         pressed = item(at: touchStart)
-        if let id = pressed, model.focus == .lifted(id) { startDrag(id, g) }
+        // Lifted on the press, before it moves: the sprite here takes a frame
+        // to hide, and until then the held drawing must be exactly over it.
+        if let pressed { onPick?(pressed, touchStart) }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let t = touch, touches.contains(t), let g = geometry else { return }
+        guard let t = touch, touches.contains(t) else { return }
         let p = topLeft(t.location(in: self))
-        if !moved, hypot(p.x - touchStart.x, p.y - touchStart.y) > 10 { moved = true }
-        if let id = dragging { aimGhost(id, at: p, g) }
+        if !moved {
+            guard hypot(p.x - touchStart.x, p.y - touchStart.y) > Self.slop else { return }
+            moved = true
+        }
+        if pressed != nil { onDrag?(p) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let t = touch, touches.contains(t), let g = geometry else { return }
+        guard let t = touch, touches.contains(t) else { return }
         touch = nil
         let p = topLeft(t.location(in: self))
-        defer { pressed = nil }
-        if let id = dragging {
-            dragging = nil
-            ghost.isHidden = true
-            if moved {
-                if let aim, aim != model.arrangement.slot(of: id), fits(id, at: aim) { onDrop?(id, aim) }
-                return
-            }
-            // Held and let go without moving: it stays lifted.
-            if now - touchBegan >= Self.liftDelay || model.focus == .lifted(id) { return }
-        }
-        guard !moved else { return }
-        if g.mirrorBox.insetBy(dx: -6, dy: -6).contains(p) {
+        if pressed != nil { moved ? onRelease?(p) : onCancel?() }
+        if !moved, let g = geometry, g.mirrorBox.insetBy(dx: -6, dy: -6).contains(p) {
             onMirror?()
-        } else if case .lifted(let id) = model.focus {
-            if let slot = target(for: id, at: p, grab: (0, 0), g), fits(id, at: slot), slot != model.arrangement.slot(of: id) {
-                onDrop?(id, slot)
-            } else if item(at: p) == nil {
-                onClear?()
-            }
-        } else if pressed != nil {
-            onHint?()
-        } else if let slot = g.slot(at: p) {
-            if model.arrangement.occupant(of: slot) == nil { onSelect?(slot) } else { onHint?() }
-        } else {
-            onClear?()
         }
+        pressed = nil
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let t = touch, touches.contains(t) else { return }
         touch = nil
-        dragging = nil
+        if pressed != nil { onCancel?() }
         pressed = nil
-        ghost.isHidden = true
-    }
-
-    private func startDrag(_ id: String, _ g: HutGeometry) {
-        guard let slot = model.arrangement.slot(of: id) else { return }
-        dragging = id
-        let cell = g.cell(at: touchStart)
-        let item = model.arrangement.placements.first { $0.item.id == id }!.item
-        grab = (min(max(0, cell.col - slot.col), item.size.w - 1),
-                slot.placement == .wall ? 0 : min(max(0, cell.row - slot.row), item.size.d - 1))
-        aim = slot
-    }
-
-    /// Where a lifted item would land with the finger at `p`, holding the
-    /// tile it was picked up by: snapped to the grid and kept on it.
-    private func target(for id: String, at p: CGPoint, grab: (col: Int, row: Int), _ g: HutGeometry) -> HutSlot? {
-        guard let item = model.arrangement.placements.first(where: { $0.item.id == id })?.item else { return nil }
-        let cell = g.cell(at: p)
-        let col = min(max(0, cell.col - grab.col), HutGrid.columns - item.size.w)
-        switch item.placement {
-        case .floor:
-            guard p.y >= g.wall.maxY - g.tileDepth * 0.5, p.y <= g.floor.maxY + g.tileDepth else { return nil }
-            let row = min(max(0, cell.row - grab.row), HutGrid.rows - item.size.d)
-            return .floor(col: col, row: row)
-        case .wall:
-            guard p.y >= g.wall.minY - g.tileDepth, p.y <= g.wall.maxY + g.tileDepth * 0.5 else { return nil }
-            return .wall(col: col)
-        }
-    }
-
-    private func aimGhost(_ id: String, at p: CGPoint, _ g: HutGeometry) {
-        guard let item = model.arrangement.placements.first(where: { $0.item.id == id })?.item else { return }
-        aim = target(for: id, at: p, grab: grab, g)
-        guard let aim else { ghost.isHidden = true; return }
-        let r = g.rect(aim, size: item.size)
-        let rect = aim.placement == .wall ? r.insetBy(dx: 0, dy: g.tileDepth * 0.15) : r
-        let ok = fits(id, at: aim)
-        ghost.texture = outline(rect.size, fits: ok)
-        ghost.size = rect.size
-        ghost.position = sk(CGPoint(x: rect.minX, y: rect.maxY))
-        ghost.isHidden = false
-    }
-
-    private func fits(_ id: String, at slot: HutSlot) -> Bool {
-        guard let item = model.arrangement.placements.first(where: { $0.item.id == id })?.item else { return false }
-        return model.arrangement.fits(item, at: slot)
     }
 
     /// The front-most item under a point.
     private func item(at p: CGPoint) -> String? {
         let point = sk(p)
         return items
-            .filter { $0.value.body.frame.contains(point) }
+            .filter { $0.key != held && $0.value.body.frame.contains(point) }
             .max { $0.value.body.zPosition < $1.value.body.zPosition }?
             .key
     }
@@ -347,12 +257,6 @@ final class HutScene: SKScene {
     override func update(_ currentTime: TimeInterval) {
         let dt = min(1.0 / 20, lastUpdate.map { currentTime - $0 } ?? 0)
         lastUpdate = currentTime
-        now += dt
-        if touch != nil, !moved, dragging == nil, let id = pressed, model.focus != .lifted(id),
-           now - touchBegan >= Self.liftDelay, let g = geometry {
-            onLift?(id)
-            startDrag(id, g)
-        }
         player.advance(dt)
     }
 }
