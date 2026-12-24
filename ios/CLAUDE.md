@@ -51,7 +51,7 @@ The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`.
 
 ### TestFlight
 
-Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 7 of 0.1 were uploaded 2026-12-24; build 5 is the first with iCloud sync. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
+Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 8 of 0.1 were uploaded 2026-12-24; build 5 is the first with iCloud sync and build 8 the first with Game Center. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
 
 ```bash
 xcodebuild archive -project Silbak.xcodeproj -scheme Silbak -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/Silbak.xcarchive CODE_SIGNING_ALLOWED=NO
@@ -143,8 +143,13 @@ Semantics follow DESIGN.md v0.10 exactly: opening a day writes nothing; `submit(
   - Under `noLedger`, `showsLedger` is false, `cycleMark` does nothing and the automatic marks are skipped.
   - `challengeMissed` flags a first guess under k.
   - `challengeOutcome` is the result.
-- **`AppState`** has `challenges`, `challenge(_:)`, `visitor(_:)`, `challengeStatus(_:)` (completed if the ledger holds the id, from any device; missed; playing; open once the daily is over; otherwise waiting) and `startChallenge(_:)` (nil while waiting, completed or missed). It also has `challengeGames`, restored at launch and kept for the result sheet, and `challengeAchievements`.
+- **`AppState`** has `challenges`, `challenge(_:)`, `visitor(_:)`, `challengeStatus(_:)` (completed if the ledger holds the id, from any device; missed; playing; open once the daily is over; otherwise waiting) and `startChallenge(_:)` (nil while waiting, completed or missed). It also has `challengeGames`, restored at launch and kept for the result sheet.
 - **Achievements.** `ChallengeAchievements` returns the five `app.silbak.challenge.*` ids (IOS-PLAN §4.2) from the ledger.
+
+**Game Center** (IOS-PLAN phase 5, §4.1 and §4.2):
+- **What is earned.** `GameCenterReport(state:now:catalog:)` is pure and remembers nothing: scores and percentages come from the record each time, using the ledger where `played`'s 60 days run out. `AppState.gameCenterReport` builds it. A new achievement needs a constant, a line there, an entry in `ios/GameCenter/game-center.json` (in the same order; a test compares them) and an image from `pnpm --filter @silbak/web achievements` (set `CHROMIUM_PATH` if Playwright's browser isn't downloaded).
+- **Sending.** `Silbak/GameCenter.swift` is the only GameKit code. It reads the player's achievements after sign-in, then sends only what is new; a failed send is retried with the next report. `celebrate: true` (Apple's banner) is only for the result sheet's `onAppear`. The app never opens a sign-in screen by itself: Stats' Game Center row does.
+- **Debug builds** stay away from Game Center unless launched with `-SilbakGameCenter`, because testing uses the live servers; it stops at launch with `-SilbakDayOffset`. The Simulator has no sign-in service, so sign-in, sending and the dashboard need a TestFlight build. Log category: `gamecenter`.
 
 **Sync** (IOS-PLAN phase 5; `Sync.swift`, `Cloud.swift`):
 - **The merge.** `PersistedState.merged(with:)` is pure: `played` best-per-day then capped, the live streak (D7), `current` by a total order (later day, then result, then progress), coins unioned with refunds, `Lifetime.merged`, `HutLayout.merged`, `build` last-writer-wins on `buildAt`. `forage` and `challenges` are device-local: `cloudCopy` strips them and the merge keeps the receiver's. The field table and the laws are in IOS-PLAN §3, phase 5.

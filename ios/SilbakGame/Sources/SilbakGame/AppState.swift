@@ -37,6 +37,9 @@ public final class AppState {
     /// The cloud holds an envelope from a newer build. This device neither
     /// merges nor overwrites it until the app is updated (IOS-PLAN phase 5).
     public private(set) var cloudIsAhead = false
+    /// Goes up whenever a sync after launch changed the record, so the app
+    /// can report what another device earned to Game Center.
+    public private(set) var cloudMerges = 0
 
     /// `seeds` makes each new forage troop's seed key; tests pass fixed ones.
     public init(store: any PersistenceStore, clock: DayClock = .system, catalog: ItemCatalog = .standard, challengeCatalog: ChallengeCatalog = .standard, seeds: @escaping () -> String = AppState.randomSeedKey) {
@@ -153,10 +156,11 @@ public final class AppState {
         return model
     }
 
-    /// The challenge achievements the record has earned (IOS-PLAN §4.2),
-    /// for Game Center once it is wired (IOS-PLAN phase 5).
-    public func challengeAchievements(completing challenge: Challenge? = nil) -> Set<String> {
-        ChallengeAchievements.unlocked(ledger: player.coins, completing: challenge)
+    // MARK: Game Center (IOS-PLAN phase 5)
+
+    /// What the record is worth on Game Center now.
+    public var gameCenterReport: GameCenterReport {
+        GameCenterReport(state: player.state, now: clock.now(), catalog: challengeCatalog)
     }
 
     /// 16 random hex digits.
@@ -199,7 +203,9 @@ public final class AppState {
     /// cloud change (`observeCloudChanges`); `init` does the same at launch.
     public func syncFromCloud() {
         refreshDay()
+        let before = player.state
         let read = player.sync()
+        if player.state != before { cloudMerges += 1 }
         switch read {
         case .newer: cloudIsAhead = true
         case .state: cloudIsAhead = false

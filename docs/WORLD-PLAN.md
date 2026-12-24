@@ -418,7 +418,7 @@ struct Challenge { let id /* "<dateKey>:<giver>" */; let giver; let dateKey; let
   through a `ChallengeSink`, which can't reach the streak, `played`, lifetime or
   `current`.
 - **Achievements.** `ChallengeAchievements.unlocked(ledger:completing:)` returns the
-  five ids in IOS-PLAN §4.2. It is ready for Game Center, which isn't wired yet.
+  five ids in IOS-PLAN §4.2. `GameCenterReport` sends it to Game Center (IOS-PLAN phase 5).
 - **Not in phase 6** (Later):
   - the mandrill and a keeper for the stall;
   - challenges about the daily ("solve today's troop at or under par") or an
@@ -765,7 +765,7 @@ What the plan called for:
   - `GameModel`: `challenge`, `guessLimit`, `showsLedger`, `challengeMissed` and
     `challengeOutcome`.
   - `AppState`: `challenges`, `challenge(_:)`, `visitor(_:)`, `challengeStatus(_:)`,
-    `startChallenge(_:)`, `challengeGames` and `challengeAchievements`.
+    `startChallenge(_:)`, `challengeGames` and `challengeAchievements` (now part of `gameCenterReport`).
   - Tests:
     - `ChallengeTests.swift`: the schedule, the gate, each rule, no double payout,
       windows closing, one try, isolation from the daily, persistence and the

@@ -32,6 +32,7 @@ struct StatsView: View {
                     .accessibilityElement(children: .combine)
                 }
 
+                section("Rankings") { GameCenterRow() }
             }
             .padding(Theme.space4)
         }

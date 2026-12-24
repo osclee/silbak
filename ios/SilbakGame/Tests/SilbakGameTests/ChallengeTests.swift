@@ -602,11 +602,13 @@ struct ChallengeAchievementTests {
     }
 
     @Test func cleanNotebookNeedsAHardNoLedgerChallengePaid() {
-        let hard = Challenge(giver: .bonobo, dateKey: today, template: template(.bonobo, .noLedger, .hard, reward: 25))
-        let easy = Challenge(giver: .bonobo, dateKey: today, template: template(.bonobo, .noLedger, .easy, reward: 10))
+        // A one-template catalog, so every day offers it.
+        let hard = ChallengeCatalog(templates: [template(.bonobo, .noLedger, .hard, reward: 25)])
+        let easy = ChallengeCatalog(templates: [template(.bonobo, .noLedger, .easy, reward: 10)])
         let paid = ledger(["c:\(today):bonobo"])
-        #expect(ChallengeAchievements.unlocked(ledger: paid, completing: hard).contains(ChallengeAchievements.noLedger))
-        #expect(!ChallengeAchievements.unlocked(ledger: paid, completing: easy).contains(ChallengeAchievements.noLedger))
-        #expect(!ChallengeAchievements.unlocked(ledger: CoinLedger(), completing: hard).contains(ChallengeAchievements.noLedger))
+        #expect(ChallengeAchievements.unlocked(ledger: paid, catalog: hard).contains(ChallengeAchievements.noLedger))
+        #expect(!ChallengeAchievements.unlocked(ledger: paid, catalog: easy).contains(ChallengeAchievements.noLedger))
+        #expect(!ChallengeAchievements.unlocked(ledger: CoinLedger(), catalog: hard).contains(ChallengeAchievements.noLedger))
+        #expect(!ChallengeAchievements.unlocked(ledger: ledger(["c:\(today):chimp"]), catalog: hard).contains(ChallengeAchievements.noLedger))
     }
 }

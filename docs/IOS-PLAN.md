@@ -113,7 +113,8 @@ The merge is commutative, associative and idempotent, with empty as its identity
 - **The KVS budget.** One key, `"state"`, holds the JSON `cloudCopy`. `CloudMirror` refuses to push over 900 KB (about three heavy years of ledger) and keeps the local file; compression or splitting keys is a later follow-up. A quota violation suspends pushing until the next launch.
 - **Versions.** `readRemote` peeks at `v` before decoding. A newer version from another device is neither merged nor overwritten, and `AppState.cloudIsAhead` is set until the app is updated. Garbage reads as empty and is replaced on the next push. **Rule:** a version bump must keep `merged(with:)` able to read the previous version, and a shipped version's merge semantics never change in place.
 - **Part 2, started 2026-12-24.** The app has the `ubiquity-kvstore-identifier` entitlement, and release builds mirror to `UbiquitousCloud`. Debug builds do so only with `-SilbakCloud`, because the store has no test environment and test coins would reach a real record. Checked in a signed-out Simulator: a guess written through the real store came back after a relaunch with an empty device record. That proves the on-device half only. The App ID has the iCloud capability, and a locally exported, distribution-signed build carries the entitlement (`ios/CLAUDE.md`, TestFlight).
-- **Still to do.** Build 5 (uploaded 2026-12-24) is the first to try these on: real KVS propagation, conflict choice, change reasons (`InitialSyncChange` on a fresh install), quota enforcement and signed-out/account-change behaviour; two real devices with airplane-mode divergence; Game Center; TestFlight, the listing and the privacy label. Moving to the paid team changes the signing team, so test installs may need deleting (test data only).
+- **Game Center, built and set up in App Store Connect 2026-12-24.** `GameCenterReport` (`SilbakGame`) works out scores and achievements from the record; `GameCenter.swift` signs in and sends what is new at launch, on returning to the app, when a result sheet opens and after an iCloud merge. The way in is a row on Stats. Checked only signed out: the Simulator has no Game Center sign-in service. The four leaderboards and 18 achievements exist in App Store Connect and match `ios/GameCenter/game-center.json`; none is hidden or repeatable, and none has been submitted for review. The weekly board's first week opens on Wednesday 2026-12-30 00:00 UTC.
+- **Still to do.** Try Game Center sign-in, scores, banners and the dashboard on TestFlight build 8 (uploaded 2026-12-24), the first with Game Center. Add the leaderboards and achievements for review with the app version that ships them. Build 5 (uploaded 2026-12-24) is the first to try these on: real KVS propagation, conflict choice, change reasons (`InitialSyncChange` on a fresh install), quota enforcement and signed-out/account-change behaviour; two real devices with airplane-mode divergence; TestFlight, the listing and the privacy label. Moving to the paid team changes the signing team, so test installs may need deleting (test data only).
 
 ### Later
 - ~~The canopy backdrop (DESIGN.md §6), ported from `CanopyScene.tsx`.~~ Dropped 2026-12-06: the clearing (`docs/WORLD-PLAN.md`) is the iOS app's world, drawn in vector rather than the canopy's pixel art.
@@ -130,42 +131,45 @@ The merge is commutative, associative and idempotent, with empty as its identity
 | Leaderboard stats (§4.1) | Game Center leaderboards | Friends + global. Daily puzzles only (D13). |
 | Milestones (§4.2) | Game Center achievements | Daily puzzles unless the entry says archive or challenge. Challenge achievements count practice play (visitors' challenges are forage troops), which D13 allows because they never touch the streak or leaderboards. |
 
-### 4.1 Leaderboards (draft, revise freely)
+### 4.1 Leaderboards (settled 2026-12-24)
 
-| Leaderboard | Type | Score |
-|---|---|---|
-| Longest streak | All-time, higher is better | `streak.max` |
-| Current streak | All-time, higher is better, resubmitted each day | `streak.count` |
-| Daily solves | All-time, higher is better | count of solved daily puzzles |
-| At or under par | All-time, higher is better | count of daily solves with guesses ≤ par |
-| This week's guesses | Recurring weekly (Mon–Sun), lower is better | sum of guesses across the week's daily puzzles; an unsolved day scores 7. Only players who play all 7 days get submitted. |
+| Leaderboard | Id | Type | Score |
+|---|---|---|---|
+| Longest streak | `app.silbak.board.streak` | All-time, higher is better | `streak.max` |
+| Daily solves | `app.silbak.board.solves` | All-time, higher is better | solved dailies: the larger of `lifetime.solved` and the ledger's `ds:` events |
+| At or under par | `app.silbak.board.par` | All-time, higher is better | the same, from `lifetime.atOrUnderPar` and `dp:` |
+| This week's guesses | `app.silbak.board.week` | Recurring, lower is better | guesses over Monday to Sunday's dailies; an unsolved day scores 7. Sent only once all seven have a result. |
 
-### 4.2 Achievements (draft, revise freely)
+**The weekly board resets on Wednesday 00:00 UTC, not Monday.** Game Center resets at one instant, but days here are local: across time zones a Sunday lasts from Saturday 10:00 to Monday 12:00 UTC. A Monday reset would split one Sunday's players over two boards. The board open from a Wednesday takes the week that Wednesday is in, and `GameCenterReport.week(at:)` depends on that, so the two must change together.
 
-| Achievement | Condition |
-|---|---|
-| First Rung | Solve your first daily puzzle |
-| Troop Regular / Keeper / Elder / Silverback | Streak of 7 / 30 / 100 / 365 |
-| One Look | Solve a daily puzzle in one guess (the share line's 🥇) |
-| Under Par ×10 / ×50 | Solve 10 / 50 daily puzzles under par (strictly fewer guesses than par) |
-| Perfect Week | Solve every daily puzzle Monday–Sunday, each at or under par |
-| Saturday Solver | Solve a Saturday puzzle (the hardest band) at or under par |
-| Last Banana | Solve a daily puzzle on the sixth guess |
-| Field Historian / Archivist | Solve 10 / 50 archive puzzles (the only archive-earned achievements, per D13) |
+**Dropped: current streak.** A board keeps the last score it was sent, so someone who stopped playing would hold an old streak for ever.
 
-**Challenges** (`WORLD-PLAN.md` phase 6). Their ids and conditions are fixed already. `ChallengeAchievements.unlocked(ledger:completing:)` in `SilbakGame` computes them from the coin ledger, so they read the same on every device. Phase 5 only has to report them.
+### 4.2 Achievements (settled 2026-12-24)
 
-| Achievement | Id | Condition |
-|---|---|---|
-| Good Company | `app.silbak.challenge.first` | Complete a visitor's challenge |
-| Regular Visitors | `app.silbak.challenge.ten` | Complete 10 (counted from `c:` ledger events) |
-| Old Friends | `app.silbak.challenge.fifty` | Complete 50 |
-| Full House | `app.silbak.challenge.both` | Complete both visitors' challenges on one day |
-| Clean Notebook | `app.silbak.challenge.noledger` | Complete a hard no-ledger challenge |
+`ios/GameCenter/game-center.json` holds the names, points, descriptions and badge text that App Store Connect is set up from, and a test checks its ids against the code. Points total 895 of Apple's 1,000, leaving room for more. Points can't change, and an achievement can't be removed, once players can earn it.
 
-The ids follow `app.silbak.<area>.<name>`. Phase 5 should give the daily and archive achievements above ids in the same scheme (for example `app.silbak.daily.first-rung`, `app.silbak.archive.historian`).
+| Achievement | Id (after `app.silbak.`) | Points | Condition |
+|---|---|---|---|
+| First Rung | `daily.firstrung` | 10 | Solve your first daily troop |
+| Troop Regular | `daily.streak7` | 25 | Reach a 7-day streak |
+| Troop Keeper | `daily.streak30` | 50 | Reach a 30-day streak |
+| Troop Elder | `daily.streak100` | 100 | Reach a 100-day streak |
+| Silverback | `daily.streak365` | 100 | Reach a 365-day streak |
+| One Look | `daily.onelook` | 50 | Solve a daily troop on the first guess |
+| Steady Hand | `daily.par10` | 25 | Solve 10 daily troops at or under par |
+| Old Hand | `daily.par50` | 75 | Solve 50 daily troops at or under par |
+| Perfect Week | `daily.perfectweek` | 75 | Solve every daily from Monday to Sunday at or under par |
+| Saturday Solver | `daily.saturday` | 50 | Solve a Saturday troop at or under par |
+| Last Banana | `daily.lastbanana` | 25 | Solve a daily troop on the sixth guess |
+| Field Historian | `archive.historian` | 25 | Solve 10 archive troops |
+| Archivist | `archive.archivist` | 75 | Solve 50 archive troops |
+| Good Company | `challenge.first` | 10 | Complete a visitor's challenge |
+| Regular Visitors | `challenge.ten` | 25 | Complete 10 visitors' challenges |
+| Old Friends | `challenge.fifty` | 75 | Complete 50 visitors' challenges |
+| Full House | `challenge.both` | 50 | Complete both visitors' challenges on one day |
+| Clean Notebook | `challenge.noledger` | 50 | Complete a hard challenge without the ledger |
 
-Exact thresholds and names are decided in phase 5. Achievements cost nothing to add later, but an achievement that is removed stays visible to players who earned it.
+Streaks and counts report progress; the rest are all or nothing. Every one is worked out from the saved record, so nothing earned offline or signed out is lost. The two par achievements count at or under par, not strictly under as first drafted: only 60 days of the detail that would need is kept, and the ledger's `dp:` events are kept for good. Clean Notebook looks its challenge's terms up again from the ledger id's day and giver.
 
 ## 5. Resolved questions
 
@@ -175,5 +179,5 @@ All resolved on 2026-12-06:
 2. **DESIGN.md non-goals:** updated now rather than at phase 1 (DESIGN.md v0.14). A native iOS app and Game Center leaderboards are no longer non-goals. Accounts, multiplayer, endless mode and monetization still are.
 3. **Enrollment type:** Individual (D10).
 4. **Engine evolution:** Swift leads after the port, TS frozen (D12).
-5. **Achievements and leaderboards:** draft lists in §4.1 and §4.2. Final names and thresholds are set in phase 5.
+5. **Achievements and leaderboards:** drafted then, settled 2026-12-24 (§4.1, §4.2).
 6. **Archive on iOS:** full archive from day one, no effect on streak or leaderboards, archive-only achievements allowed (D13).
