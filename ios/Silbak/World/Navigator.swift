@@ -46,10 +46,6 @@ final class Navigator {
     /// Bumped each time the stack empties: the clearing's cue to put your ape
     /// at `lastPlace`.
     private(set) var returned = 0
-    /// A new player's board has no way back to the clearing until today's
-    /// daily ends; the result sheet's "Back to the clearing" is the way in
-    /// (W15).
-    var firstVisit = false
     /// Sheets over the clearing (the gear, the trader's shop) close when
     /// something else opens.
     var settingsOpen = false
@@ -72,8 +68,7 @@ final class Navigator {
         path = [route]
     }
 
-    /// Straight to today's board, from anywhere: a notification tap, or the
-    /// first launch.
+    /// Straight to today's board, from anywhere: a notification tap.
     func showToday() {
         settingsOpen = false
         shopOpen = false
@@ -146,48 +141,36 @@ extension NotificationRouter: @MainActor UNUserNotificationCenterDelegate {
 /// The "Clearing" back button on a place's screen (W14). The system's own
 /// back button is a bare chevron on iOS 26, so the screen hides it and draws
 /// a labelled one; the edge swipe still pops (see the extension below).
-/// `hidden` keeps a new player on today's board until it ends (W15).
 struct ClearingBackButton: ViewModifier {
-    var hidden = false
     @Environment(Navigator.self) private var navigator
 
     func body(content: Content) -> some View {
         content
             .navigationBarBackButtonHidden(true)
             .toolbar {
-                if !hidden {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { navigator.backToClearing() } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold))
-                                Text("Clearing").font(.silbak(.bodyMedium, 16))
-                            }
-                            .foregroundStyle(Theme.forest)
-                            .padding(.horizontal, 4)
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { navigator.backToClearing() } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold))
+                            Text("Clearing").font(.silbak(.bodyMedium, 16))
                         }
-                        .accessibilityLabel("Back to the clearing")
+                        .foregroundStyle(Theme.forest)
+                        .padding(.horizontal, 4)
                     }
+                    .accessibilityLabel("Back to the clearing")
                 }
             }
-            .onChange(of: hidden, initial: true) { _, h in Navigator.backLocked = h }
-            .onDisappear { Navigator.backLocked = false }
     }
 }
 
 extension View {
-    func clearingBackButton(hidden: Bool = false) -> some View {
-        modifier(ClearingBackButton(hidden: hidden))
+    func clearingBackButton() -> some View {
+        modifier(ClearingBackButton())
     }
 }
 
-extension Navigator {
-    /// While set, the edge swipe can't pop: a new player's first board.
-    static var backLocked = false
-}
-
 /// Hiding the system back button also turns off the edge swipe that pops a
-/// screen. This puts it back for every stack with something to pop, unless
-/// `Navigator.backLocked`.
+/// screen. This puts it back for every stack with something to pop.
 extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     override open func viewDidLoad() {
         super.viewDidLoad()
@@ -195,6 +178,6 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     }
 
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        viewControllers.count > 1 && !Navigator.backLocked
+        viewControllers.count > 1
     }
 }

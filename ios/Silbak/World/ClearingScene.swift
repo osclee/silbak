@@ -46,6 +46,11 @@ final class ClearingScene: SKScene {
     /// A highlighted place was tapped again: open it (W14).
     var onOpen: ((Place) -> Void)?
 
+    /// Where your ape is, for the signs.
+    let whereabouts = ClearingWhereabouts()
+    /// The place the arrow stands over, if the player is being pointed to one.
+    var pointed: Place? { didSet { if pointed != oldValue { placePointer() } } }
+
     /// How close to a place's stand point counts as being at it.
     static let focusRadius: CGFloat = 34
     /// Points per second. The walk is 4 frames at 8fps.
@@ -80,6 +85,9 @@ final class ClearingScene: SKScene {
     /// The highlighted place, and the flat ring on the ground that marks it.
     private(set) var focused: Place?
     private let focusRing = SKSpriteNode()
+    private let pointer = SKSpriteNode()
+    /// Where a sign is walking your ape. Any touch takes over.
+    private var escort: Place?
     private var now: TimeInterval = 0
     private var lastUpdate: TimeInterval?
     private var rng = SystemRandomNumberGenerator()
@@ -169,10 +177,12 @@ final class ClearingScene: SKScene {
         focusRing.removeFromParent()
         content.addChild(focusRing)
         target = nil
+        escort = nil
         setFocus(nil)
 
         placeTroop()
         placeVisitors()
+        placePointer()
         cam.position = CGPoint(x: layout.view.width / 2, y: cameraTarget(current: layout.view.height / 2, layout))
     }
 
@@ -325,6 +335,7 @@ final class ClearingScene: SKScene {
         if next.visitors != old.visitors || next.reduceMotion != old.reduceMotion {
             placeVisitors()
         }
+        placePointer()
         // A rebuilt troop or tree is a new node: highlight it again.
         if let f = focused { focused = nil; setFocus(f) }
     }
@@ -337,6 +348,7 @@ final class ClearingScene: SKScene {
         player.view = .front
         player.activity = .idle
         target = nil
+        escort = nil
         cam.position.y = cameraTarget(current: cam.position.y, layout)
     }
 
@@ -345,6 +357,7 @@ final class ClearingScene: SKScene {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard touch == nil, let t = touches.first else { return }
         touch = t
+        escort = nil
         touchStart = t.location(in: self)
         steering = false
         touchPlace = place(at: touchStart)
@@ -395,9 +408,39 @@ final class ClearingScene: SKScene {
         }
     }
 
+    /// Walks to a place at a sign's word, keeping the signs on the way quiet
+    /// until your ape is there.
+    func lead(to place: Place) {
+        escort = place
+        go(to: place)
+    }
+
     private func open(_ place: Place) {
         WorldAtlas.log.info("Opened \(String(describing: place), privacy: .public) on a confirming tap")
         onOpen?(place)
+    }
+
+    // MARK: Pointing
+
+    /// Stands the arrow over `pointed`, bobbing unless Reduce Motion is on.
+    private func placePointer() {
+        pointer.removeAllActions()
+        pointer.removeFromParent()
+        guard let place = pointed, let layout else { return }
+        let size = CGSize(width: 34, height: 40)
+        pointer.texture = WorldAtlas.shared.pointer(size: size, scale: renderScale)
+        pointer.size = size
+        pointer.zPosition = ClearingDepth.overlay + 1
+        let foot = layout.foot(place)
+        // The milling troop has no prop: clear their heads instead. A tall
+        // tally tree would put the arrow under the top bar, so it's capped.
+        let top = places[place].map { min($0.calculateAccumulatedFrame().maxY, foot.y + 130) } ?? layout.gathering.maxY + 44
+        pointer.position = CGPoint(x: foot.x, y: top + size.height / 2 + 4)
+        content.addChild(pointer)
+        guard !model.reduceMotion else { return }
+        let bob = SKAction.sequence([.moveBy(x: 0, y: 7, duration: 0.5), .moveBy(x: 0, y: -7, duration: 0.5)])
+        bob.timingMode = .easeInEaseOut
+        pointer.run(.repeatForever(bob))
     }
 
     // MARK: Focus
@@ -473,6 +516,9 @@ final class ClearingScene: SKScene {
         if model.seated == nil, !model.reduceMotion { moveTroop(dt, layout) }
 
         updateFocus(layout)
+        if escort != nil, escort == focused || target == nil { escort = nil }
+        whereabouts.update(near: escort == nil ? layout.placeNear(player.position, current: whereabouts.near) : nil,
+                           heading: escort)
 
         cam.position.y = cameraTarget(current: cam.position.y, layout, dt: dt)
         player.sortDepth(worldHeight: layout.world.height)

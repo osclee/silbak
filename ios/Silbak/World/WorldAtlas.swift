@@ -108,6 +108,21 @@ final class WorldAtlas {
         }
     }
 
+    /// The arrow over the place a new player is pointed to: a flat `paper`
+    /// wedge in the world's ink outline. Never banana.
+    func pointer(size: CGSize, scale: CGFloat) -> SKTexture {
+        bake(size, scale: scale) { ctx in
+            let w = size.width, h = size.height
+            var arrow = Path()
+            arrow.addLines([CGPoint(x: w * 0.34, y: 3), CGPoint(x: w * 0.66, y: 3), CGPoint(x: w * 0.66, y: h * 0.45),
+                            CGPoint(x: w - 3, y: h * 0.45), CGPoint(x: w / 2, y: h - 3), CGPoint(x: 3, y: h * 0.45),
+                            CGPoint(x: w * 0.34, y: h * 0.45)])
+            arrow.closeSubpath()
+            ctx.stroke(arrow, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
+            ctx.fill(arrow, with: .color(Theme.paper))
+        }
+    }
+
     /// A figure's contact shadow (`FigureShadow`), in the same 48pt box as
     /// its frames, so it sits under the feet with the same anchor.
     func figureShadow(_ key: FigureKey, scale: CGFloat) -> SKTexture {

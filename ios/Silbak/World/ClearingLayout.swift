@@ -117,6 +117,38 @@ struct ClearingLayout: Equatable {
         }
     }
 
+    /// Where a place itself is: its foot, or the middle of the gathering spot.
+    func foot(_ place: Place) -> CGPoint {
+        switch place {
+        case .troop: CGPoint(x: gathering.midX, y: gathering.midY)
+        case .tent: tentFoot
+        case .tallyTree: tallyFoot
+        case .hut: hutFoot
+        case .trader: stallFoot
+        case .trail: trailFoot
+        case .chimp: chimpFoot
+        case .bonobo: bonoboFoot
+        }
+    }
+
+    /// How close to a place, or to where you stand for it, brings up its
+    /// sign: wider than the highlight's zone, so the sign comes first.
+    static let signRadius: CGFloat = 64
+
+    /// The place `p` is close to, if any. `current`, the one already
+    /// showing, holds on a little further, so its sign doesn't flicker at
+    /// the edge.
+    func placeNear(_ p: CGPoint, current: Place?) -> Place? {
+        func distance(_ place: Place) -> CGFloat {
+            let a = standPoint(place), b = foot(place)
+            return min(hypot(p.x - a.x, p.y - a.y), hypot(p.x - b.x, p.y - b.y))
+        }
+        return Place.allCases
+            .map { ($0, distance($0)) }
+            .filter { $0.1 < Self.signRadius + ($0.0 == current ? 12 : 0) }
+            .min { $0.1 < $1.1 }?.0
+    }
+
     // MARK: Trees
 
     /// The ring of trees: thick at the sides and across the top, the

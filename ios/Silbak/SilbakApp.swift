@@ -125,8 +125,8 @@ struct SilbakApp: App {
 
 /// The app's one navigation stack, rooted at the clearing (WORLD-PLAN W12,
 /// W14): its places push their screens full screen with a "Clearing" back
-/// button. Launch rules (W15): the clearing by default; today's board for a
-/// new player and from a reminder tap.
+/// button. Launch rules (W15): the clearing, for a new player too; today's
+/// board from a reminder tap.
 struct RootView: View {
     @Environment(AppState.self) private var app
     @Environment(Navigator.self) private var navigator
@@ -188,9 +188,6 @@ struct RootView: View {
             }
         } else if let route = Self.debugRoute() {
             if let route { navigator.path = [route] }
-        } else if app.player.isNewPlayer {
-            navigator.firstVisit = true
-            navigator.path = [.today]
         }
         // After the launch rule, so a reminder tap that launched the app wins.
         NotificationRouter.shared.attach(navigator)
@@ -237,12 +234,10 @@ struct RootView: View {
 /// either gives the board a new identity and a fresh scroll position.
 struct TodayView: View {
     @Environment(AppState.self) private var app
-    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         BoardView(game: app.daily, stats: app.stats)
             .id(ObjectIdentifier(app.daily))
-            // A new player meets the clearing from the result sheet (W15).
-            .clearingBackButton(hidden: navigator.firstVisit && !app.daily.isOver)
+            .clearingBackButton()
     }
 }

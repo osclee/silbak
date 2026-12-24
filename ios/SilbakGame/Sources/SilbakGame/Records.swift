@@ -38,13 +38,17 @@ public struct PersistedState: Codable, Equatable, Sendable {
     /// Device-local like `forage`: the iCloud mirror must not carry or merge
     /// it. A completed challenge's coins travel in the ledger.
     public var challenges: ChallengeRecord
+    /// The walk round the clearing (WORLD-PLAN W15). Nil until it begins,
+    /// and for good for a record that chose its build before there was one.
+    /// Optional, so it needed no new version.
+    public var tour: Tour?
 
     public static let version = 7
     static let readableVersions: Set<Int> = [2, 3, 4, 5, 6, 7]
     public static let empty = PersistedState(current: nil, streak: Streak(), played: [:])
 
     /// A nil `lifetime` is counted from `played`, as a migrated record is.
-    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, buildAt: Int? = nil, hut: HutLayout = .empty, forage: ForageGame? = nil, challenges: ChallengeRecord = .empty) {
+    public init(current: CurrentGame?, streak: Streak, played: [Int: PlayedEntry], coins: CoinLedger = CoinLedger(), lifetime: Lifetime? = nil, build: Build? = nil, buildAt: Int? = nil, hut: HutLayout = .empty, forage: ForageGame? = nil, challenges: ChallengeRecord = .empty, tour: Tour? = nil) {
         self.current = current
         self.streak = streak
         self.played = played
@@ -55,17 +59,18 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.hut = hut
         self.forage = forage
         self.challenges = challenges
+        self.tour = tour
     }
 
     enum CodingKeys: String, CodingKey {
-        case v, current, streak, played, coins, lifetime, build, buildAt, hut, forage, challenges
+        case v, current, streak, played, coins, lifetime, build, buildAt, hut, forage, challenges, tour
     }
 
     /// The ledger, the lifetime counters, the build, the hut, the forage
     /// troop and the challenges each decode on their own terms: missing (an
     /// older or web payload) or unreadable, the ledger starts empty, the
     /// counters are counted from `played`, the build is unpicked, the hut is
-    /// bare, there is no forage troop and no challenge, and the rest of the
+    /// bare, there is no forage troop, challenge or tour, and the rest of the
     /// record is kept. A forage troop or challenge game that parses but can't
     /// be resumed (`isWellFormed`) is dropped too. Everything else fails the
     /// whole envelope, as before.
@@ -82,6 +87,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         hut = ((try? c.decodeIfPresent(HutLayout.self, forKey: .hut)) ?? nil) ?? .empty
         forage = ((try? c.decodeIfPresent(ForageGame.self, forKey: .forage)) ?? nil).flatMap { $0.isWellFormed ? $0 : nil }
         challenges = ((try? c.decodeIfPresent(ChallengeRecord.self, forKey: .challenges)) ?? nil) ?? .empty
+        tour = (try? c.decodeIfPresent(Tour.self, forKey: .tour)) ?? nil
     }
 }
 

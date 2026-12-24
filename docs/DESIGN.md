@@ -2,7 +2,9 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.22 · Owner: Oz · Last updated: 2026-12-08
+Status: draft v0.23 · Owner: Oz · Last updated: 2026-12-24
+
+> **v0.23 changelog:** on iOS a new player now lands in the clearing instead of on the board, with an arrow and a sign pointing at today's troop. After their first daily, signs walk them round the other places. For everyone, a signboard says what a place is when your ape comes close. See §7, "iOS", and `WORLD-PLAN.md` W15.
 
 > **v0.22 changelog:** on iOS two primates visit the clearing every day, each with a challenge (`WORLD-PLAN.md` phase 6, §5.6).
 >
@@ -759,7 +761,11 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
     - "The chimp has gone for the day. This one was for practice." for a board finished after midnight.
 
     It has no share line, streak, countdown or "Another troop". Its one button is "Back to the clearing".
-- **Launch.** The app opens in the clearing. A first launch opens straight onto the board, with no way back until the daily ends, so the first minute is still the puzzle and its four tips. The clearing is introduced from the first result sheet, where you pick your ape's build. Reminder taps open the board too.
+- **Launch.** The app opens in the clearing, for a new player too. Reminder taps open the board.
+- **Signs** (v0.23, `WORLD-PLAN.md` §5.2, W15). When your ape is close to a place, a `--rock` relief signboard rises at the foot of the screen: the place's name, a line on what it does, and a `--bark` button that opens it. One board, always in the same spot, never a modal, never banana.
+  - **A new player** gets an arrow (`--paper`, inked in `--fur-deep`) over today's troop and "Meet today's troop", with Play. If they wander off, the sign offers to walk them back. On the board, the four tips teach the game.
+  - **After the first daily** they pick a build, then "That's your first troop" offers "Show me round" or "Skip tour". Each of six stops shows its sign with "1 of 6", a quiet Open and "Next: tally tree", which walks your ape on. The last says "That's everything".
+  - **Accessibility.** VoiceOver and Switch Control keep the plain place buttons instead, and each now carries its sign's line as its hint. Under Reduce Motion the arrow is still and the sign fades instead of sliding.
 - **Your ape** (`WORLD-PLAN.md` §5.3). You choose its build. Its age follows the dailies you've played, its silver your solves at or under par, and a sixth-guess solve leaves a scar. Nothing you lose takes any of that away.
 - **The top bar** is the clearing's only chrome, a thin `--paper` relief bar. It holds the coin count (tap it for how coins are earned) and a gear. The gear opens a sheet with the reminder and How to play.
 - **Accessibility.** The scene is hidden from VoiceOver. While VoiceOver or Switch Control runs, a column of plain buttons stands in for it, in this order:
