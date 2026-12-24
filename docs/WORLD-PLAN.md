@@ -33,8 +33,8 @@ clearing's art follows) and `docs/IOS-PLAN.md` (the app this is built into).
 | W11 | **Three-quarter top-down everywhere**, the camera of a top-down RPG. The ground is seen from above, and figures and objects stand up off it, showing their front and a little of their top. The clearing scrolls vertically and the hut fits on one screen. Things lower on the screen are drawn in front. | It suits a tall screen, gives the hut a real floor to decorate on a square grid, and needs three views per figure (front, back, side, mirrored for left and right). That costs less than isometric and gives a better decorating floor than side-on. One camera means one depth rule and one art style for every place. |
 | W12 | **The clearing and hut are a SpriteKit scene inside SwiftUI** (`SpriteView`). The figure and object drawings are rendered to textures at the device's scale when the app launches. The board, archive, stats, trader and challenge screens stay SwiftUI. | SpriteKit gives depth sorting, camera follow and cheap sprite animation. Rendering the vector drawings at launch keeps them sharp on every device without the cost of drawing live shape nodes every frame. Menus, lists and VoiceOver are what SwiftUI is good at. |
 | W13 | **Nothing in the clearing can be lost.** Items stay bought and placements stay placed, and a merge that leaves the balance negative takes no items away (§3.2). | Same promise as D7: sync and bugs must never be the reason a player loses something they earned. |
-| W14 | **The tab bar goes.** Today, Archive and Stats become places in the clearing that your ape walks to: today's troop, the research tent, the tally tree (§5.2). Tapping a place walks your ape there and highlights it; a second tap on the place opens it. Your ape starts beside today's troop, so the troop starts highlighted and the daily is still one tap from launch. Every place is also a plain button for VoiceOver and Switch Control. *(Changed 2026-12-06: phase 3 first opened a place on arrival or at a 0.6s cap. In play, screens opened on their own when the ape merely came near a place, so opening now waits for a confirming tap.)* | You asked for navigation to happen through the character. Opening only on a confirming tap means walking around the clearing never throws a screen at you, and the highlight shows what a tap will open. The button list keeps it accessible, the same reasoning as tap-to-swap (IOS-PLAN D11). |
-| W15 | **The first launch opens straight onto today's board.** The clearing is introduced after the first game ends, from the result sheet. Notification taps and the widget also open the board directly. | The "learnable in one turn" pillar (DESIGN.md §1): a new player's first minute is the puzzle and its four tips, not a world to work out. Anyone arriving with a reason to play (a reminder) goes straight to playing. |
+| W14 | **The tab bar goes.** Today, Archive and Stats become places in the clearing that your ape walks to: today's troop, the research tent, the tally tree (§5.2). Tapping a place walks your ape there and highlights it; a second tap on the place opens it. Your ape starts beside today's troop, so the troop starts highlighted and the daily is still one tap from launch. Every place is also a plain button for VoiceOver and Switch Control. *(Changed 2026-12-06: phase 3 first opened a place on arrival or at a 0.6s cap. In play, screens opened on their own when the ape merely came near a place, so opening now waits for a confirming tap. Changed 2026-12-24: the highlight and the sign share one wider zone, so any place whose sign is up opens on one tap.)* | You asked for navigation to happen through the character. Opening only on a confirming tap means walking around the clearing never throws a screen at you, and the highlight shows what a tap will open. The button list keeps it accessible, the same reasoning as tap-to-swap (IOS-PLAN D11). |
+| W15 | **The first launch opens in the clearing, pointed at today's troop, and the first daily is followed by a tour.** A new player lands beside the troop with an arrow over it and a sign that says to tap it; the board's four tips teach the game. After that first daily (won or lost) they pick their ape's build, and signs walk them round six stops: tent, tally tree, hut, trader, trail, visitors. The tour can be skipped, or left and resumed. Notification taps still open the board directly. *(Changed 2026-12-24: the first launch used to open straight onto the board, with no way back until the daily ended.)* | Being dropped onto a board with no context was abrasive, and the clearing's places were never explained. The puzzle still comes first ("learnable in one turn", DESIGN.md §1): the daily is one tap away, and nothing is a modal. Anyone arriving with a reason to play (a reminder) goes straight to playing. |
 
 ## 2. What goes where
 
@@ -229,12 +229,23 @@ single place.
 | **The foraging trail** | Forage | A woven basket of greens and figs on a mossy stump, beside a bamboo marker post carved with a knuckle print, where the path leaves the clearing (top right). §4. |
 | **Visiting primates** | A challenge sheet | A chimp on the left, above the stall's roof, and a bonobo on the right by the path's bend, both every day. Each idles in place and turns its side view toward your ape when it comes within 90pt. §5.6. |
 
-- **Tap a place:** your ape walks to it. Whenever your ape stands in a place's zone
-  (within 34pt of its stand point, however it got there), the place is highlighted:
+- **Tap a place:** your ape walks to it. Whenever your ape is close to a place
+  (within 64pt of its foot or its stand point, however it got there), it is highlighted:
   a flat `--paper` ring on the ground and a slow swell (not under Reduce Motion).
-  A second tap on the place opens it (W14). There is no on-screen button for it:
+  A tap on a highlighted place opens it (W14). There is no on-screen button for it:
   the place itself is the button. Coming back, your ape stands at the place it went to, still
   highlighting it.
+- **Signs** (2026-12-24). A place your ape is close to gets a small wooden tag over it:
+  its name and a few words, or how things stand there ("2 guesses in"). A new player
+  being shown round gets the full signboard at the foot of the screen instead, which
+  says what the place does and what to tap. Neither has an Open button: the place is
+  the button. No tag shows between places.
+- **The guide** (W15). `PlayerRecord.guide` is the one rule for where a new player is
+  pointed: today's troop until a daily has been finished, then the tour's next unseen
+  stop. An arrow bobs over that place, and the sign's button walks your ape there.
+  Opening a place counts as seeing it. The tour begins with the first build pick and
+  is `PersistedState.tour`, which syncs by union; a record that already had a build
+  never gets one.
 - **Tap open ground:** your ape walks there. Holding and dragging steers it.
 - **Accessibility:** the scene is hidden from VoiceOver, and an overlay of plain
   buttons in the order the table lists stands in for it. Reduce Motion opens places
@@ -566,7 +577,8 @@ What the plan called for:
   - Reminders carry a `route` and open today's board when tapped.
   - The result sheet gains "Back to the clearing".
 - **Your ape on a new player's first day.** A new player (no build, nothing
-  played) starts on the board with no back button until the daily ends. A returning
+  played) started on the board with no back button until the daily ended (replaced
+  2026-12-24, W15: they start in the clearing). A returning
   player with no build yet gets the clearing and the build picker.
 - **The top bar.** The coin count, with a popover giving the earning rules, and the
   gear. The gear opens the reminder, How to play and, in debug builds, the Apes and
@@ -599,8 +611,8 @@ What the plan called for:
   pushed over the clearing.
 - **Remove the tab bar.** The board's action bar now sits at the bottom of the
   screen.
-- Launch rules from W1 and W15: the clearing by default, the board on first launch
-  and from notifications. The result sheet gains "Back to the clearing".
+- Launch rules from W1 and W15: the clearing by default, the board from notifications
+  (and, until 2026-12-24, on first launch). The result sheet gains "Back to the clearing".
 - Your ape (§5.3): picking a build on first entry, with age, silver and scar
   following the record.
 - The VoiceOver button overlay, Reduce Motion, and pausing off screen.

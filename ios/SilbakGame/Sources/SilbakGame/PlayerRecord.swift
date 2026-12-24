@@ -40,11 +40,37 @@ public final class PlayerRecord {
         build.map { PlayerApe(build: $0, lifetime: state.lifetime) }
     }
 
-    /// Someone who has never finished a daily nor met the clearing: the app
-    /// opens on the board for them (WORLD-PLAN W15).
+    /// Someone who has never finished a daily nor picked a build. They walk
+    /// the clearing with a stand-in ape until their first daily ends, and
+    /// aren't asked for a build before that (WORLD-PLAN W15).
     public var isNewPlayer: Bool { state.build == nil && state.lifetime.played == 0 }
 
-    /// Picks (or, later, changes at the hut) your ape's build.
+    /// Where the clearing points you, if you still need pointing: today's
+    /// troop until your first daily ends, then round the places.
+    public var guide: Guide? {
+        if state.lifetime.played == 0 { return .daily }
+        guard let tour = state.tour, !tour.isFinished else { return nil }
+        return .tour(tour)
+    }
+
+    /// Ticks a stop off the tour, if one is under way.
+    public func see(_ stop: TourStop) {
+        guard let tour = state.tour, !tour.seen.contains(stop) else { return }
+        var next = state
+        next.tour = tour.seeing(stop)
+        commit(next)
+    }
+
+    /// Ends the tour early. It doesn't come back.
+    public func skipTour() {
+        guard let tour = state.tour, !tour.isFinished else { return }
+        var next = state
+        next.tour = .finished
+        commit(next)
+    }
+
+    /// Picks (or, later, changes at the hut) your ape's build. The first
+    /// pick also begins the tour.
     /// Stamped `now` (`buildAt`), so the iCloud merge keeps the newer
     /// choice; a clock that went backwards still stamps after the last one.
     public func chooseBuild(_ build: Build, now: Date = Date()) {
@@ -52,6 +78,7 @@ public final class PlayerRecord {
         var ms = Int((now.timeIntervalSince1970 * 1000).rounded(.down))
         if let previous = state.buildAt, previous >= ms { ms = previous + 1 }
         var next = state
+        if state.build == nil, state.tour == nil { next.tour = Tour() }
         next.build = build
         next.buildAt = max(0, ms)
         commit(next)

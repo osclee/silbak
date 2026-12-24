@@ -15,6 +15,7 @@ struct ClearingView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var scene: ClearingScene?
 
     var body: some View {
@@ -35,19 +36,33 @@ struct ClearingView: View {
         .overlay(alignment: .bottom) {
             if showsPlaceButtons {
                 PlaceButtons(over: app.daily.isOver, seated: seatedNames, forage: ForageSheet.summary(app),
-                             visitors: Giver.allCases.map { ($0, ChallengeSheet.summary(app, $0)) }) { open($0, walk: false) }
+                             visitors: Giver.allCases.map { ($0, ChallengeSheet.summary(app, $0)) },
+                             hint: { $0.blurb(app) }) { open($0) }
                     .padding(.horizontal, Theme.space4)
                     .padding(.bottom, Theme.space2)
+            } else if let scene, let guide = app.player.guide, scene.whereabouts.heading == nil, !needsBuild {
+                ClearingSign(near: scene.whereabouts.near, guide: guide) { scene.lead(to: $0) }
+                    .padding(.horizontal, Theme.space4)
+                    .padding(.bottom, Theme.space2)
+                    .id(scene.whereabouts.near)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.easeOut(duration: 0.2), value: scene?.whereabouts.near)
+        .animation(.easeOut(duration: 0.2), value: scene?.whereabouts.heading)
+        .animation(.easeOut(duration: 0.2), value: app.player.guide)
         .onAppear {
             if scene == nil {
                 let s = ClearingScene(model: model, scale: displayScale)
-                s.onOpen = { place in open(place, walk: true) }
+                s.onOpen = { place in open(place) }
+                s.pointed = pointed
+                s.tags = tags
                 scene = s
             }
         }
         .onChange(of: model) { _, next in scene?.apply(next) }
+        .onChange(of: tags) { _, next in scene?.tags = next }
+        .onChange(of: pointed) { _, place in scene?.pointed = place }
         // SpriteView's own `isPaused` is only read when the view is made, so
         // the pause is driven here: covered by a screen or in the
         // background, it stops.
@@ -67,8 +82,9 @@ struct ClearingView: View {
     }
 
     /// Opens a place: a screen pushed over the clearing, or for the trader
-    /// the shop sheet.
-    private func open(_ place: Place, walk: Bool) {
+    /// the shop sheet. Opening a stop on the tour counts as seeing it.
+    private func open(_ place: Place) {
+        if let stop = TourStop(place) { app.player.see(stop) }
         switch place {
         case .troop: navigator.open(.today)
         case .tent: navigator.open(.archive)
@@ -89,7 +105,26 @@ struct ClearingView: View {
     /// The scene runs only while nothing covers it and the app is active.
     private var paused: Bool { !navigator.path.isEmpty || scenePhase != .active }
 
-    /// A player who has met the clearing but not picked a build (W15: after
+    /// The places' name tags, once nobody is being shown round.
+    private var tags: ClearingScene.Tags? {
+        guard app.player.guide == nil, !needsBuild, !showsPlaceButtons else { return nil }
+        return ClearingScene.Tags(lines: Dictionary(uniqueKeysWithValues: Place.allCases.map { ($0, $0.tagLine(app)) }),
+                                  typeSize: typeSize)
+    }
+
+    /// The place the arrow stands over (W15): today's troop until the first
+    /// daily ends, then the tour's next stop until your ape is at it.
+    private var pointed: Place? {
+        switch app.player.guide {
+        case .daily?: return .troop
+        case .tour(let tour)?:
+            guard !needsBuild, let next = tour.next(excluding: scene?.whereabouts.near.flatMap(TourStop.init)) else { return nil }
+            return next.place
+        case nil: return nil
+        }
+    }
+
+    /// A player with a record but no build (W15: after
     /// the first daily, or with a record from before the clearing).
     private var needsBuild: Bool {
         navigator.path.isEmpty && app.player.build == nil && !app.player.isNewPlayer
@@ -239,6 +274,8 @@ private struct PlaceButtons: View {
     let forage: String
     /// Each visitor's challenge state.
     let visitors: [(Giver, String)]
+    /// What each place is for: the signs' words.
+    let hint: (Place) -> String
     var open: (Place) -> Void
 
     var body: some View {
@@ -273,6 +310,7 @@ private struct PlaceButtons: View {
         .relief(Theme.card, edge: Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
         .accessibilityValue(value)
         .accessibilityLabel(title)
+        .accessibilityHint(hint(place))
     }
 }
 

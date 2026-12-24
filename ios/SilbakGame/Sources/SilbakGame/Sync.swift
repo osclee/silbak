@@ -34,6 +34,7 @@ extension PersistedState {
     /// - `lifetime`: the larger of each counter.
     /// - `build`: the newer choice (`buildAt`), a pick beating none.
     /// - `hut`: per item, the newer entry.
+    /// - `tour`: the union of the stops seen, a tour begun beating none.
     public func merged(with remote: PersistedState) -> PersistedState {
         let union = unionPlayed(played, remote.played)
         var next = self
@@ -48,6 +49,7 @@ extension PersistedState {
             next.buildAt = remote.buildAt
         }
         next.hut = hut.merged(with: remote.hut)
+        next.tour = tour.map { t in remote.tour.map(t.merged) ?? t } ?? remote.tour
         return next
     }
 

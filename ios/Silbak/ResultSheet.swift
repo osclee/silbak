@@ -6,8 +6,7 @@ import SilbakGame
 /// headline, par line, the banana/rock grid, the streak, sharing, and — for
 /// the daily — how long until the next troop. On a loss the ladder behind it
 /// has already traded itself into the true order, so there's no list here.
-/// The full stats live on the tally tree's screen. The daily's sheet is
-/// also how a new player first reaches the clearing (W15). A practice
+/// The full stats live on the tally tree's screen. A practice
 /// troop's sheet (WORLD-PLAN §4) shows what it paid and how many of today's
 /// five have paid, with no share line, no streak and no countdown, and
 /// offers another troop. A visitor's challenge says whether it was met and
