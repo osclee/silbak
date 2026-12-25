@@ -222,7 +222,7 @@ private struct ItemDetail: View {
         case .bought:
             bought += 1
             SoundPlayer.shared.play(.buy)
-            note = "It's yours. It's waiting in your hut's inventory."
+            note = "Purchased and in your hut's inventory."
             UIAccessibility.post(notification: .announcement, argument: "Bought \(item.name)")
         case .owned: note = "You own this."
         case .cannotAfford, .blocked: note = affordNote
