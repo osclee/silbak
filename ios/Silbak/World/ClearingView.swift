@@ -56,12 +56,12 @@ struct ClearingView: View {
                 let s = ClearingScene(model: model, scale: displayScale)
                 s.onOpen = { place in open(place) }
                 s.pointed = pointed
-                s.tags = tags
+                s.tagTypeSize = tagTypeSize
                 scene = s
             }
         }
         .onChange(of: model) { _, next in scene?.apply(next) }
-        .onChange(of: tags) { _, next in scene?.tags = next }
+        .onChange(of: tagTypeSize) { _, next in scene?.tagTypeSize = next }
         .onChange(of: pointed) { _, place in scene?.pointed = place }
         // SpriteView's own `isPaused` is only read when the view is made, so
         // the pause is driven here: covered by a screen or in the
@@ -106,11 +106,11 @@ struct ClearingView: View {
     /// The scene runs only while nothing covers it and the app is active.
     private var paused: Bool { !navigator.path.isEmpty || scenePhase != .active }
 
-    /// The places' name tags, once nobody is being shown round.
-    private var tags: ClearingScene.Tags? {
+    /// The text size for the places' name tags, shown once nobody is being
+    /// shown round.
+    private var tagTypeSize: DynamicTypeSize? {
         guard app.player.guide == nil, !needsBuild, !showsPlaceButtons else { return nil }
-        return ClearingScene.Tags(lines: Dictionary(uniqueKeysWithValues: Place.allCases.map { ($0, $0.tagLine(app)) }),
-                                  typeSize: typeSize)
+        return typeSize
     }
 
     /// The place the arrow stands over (W15): today's troop until the first

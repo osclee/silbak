@@ -51,7 +51,7 @@ The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`.
 
 ### TestFlight
 
-Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 8 of 0.1 were uploaded 2026-12-24; build 5 is the first with iCloud sync and build 8 the first with Game Center. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
+Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 9 of 0.1 were uploaded 2026-12-24; build 5 is the first with iCloud sync, build 8 the first with Game Center and build 9 the first whose place tags show only the name. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
 
 ```bash
 xcodebuild archive -project Silbak.xcodeproj -scheme Silbak -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/Silbak.xcarchive CODE_SIGNING_ALLOWED=NO
@@ -190,7 +190,7 @@ Tests inject `InMemoryStore` and a movable clock (`Tests/SilbakGameTests/Support
   - **The shell.** `ClearingView` makes the scene once and keeps it. It feeds a `Model` from `AppState`, and drives the pause through `setRunning`, since SpriteView reads `isPaused` only at creation. The scene pauses when the path isn't empty or the app isn't active.
   - **The chrome.** `ClearingView` also holds the top bar (coins with an earning popover, and the gear → `SettingsSheet`: reminder, How to play, Debug), the place buttons for VoiceOver and Switch Control, and `BuildPicker`.
   - **The signs** (`ClearingSign.swift`, W15) come in two kinds, and neither has an Open button.
-    - **The tag** is for everyone who knows the way: `PlaceTag`, baked by `WorldAtlas.tag` and stood over the focused place by the scene (`placeTag`, `holdTag`). `ClearingView.tags` feeds it `Place.tagLine`, or nil while a player is being guided or the place buttons are up.
+    - **The tag** is for everyone who knows the way: `PlaceTag`, baked by `WorldAtlas.tag` and stood over the focused place by the scene (`placeTag`, `holdTag`). It shows the place's name alone. `ClearingView.tagTypeSize` is nil while a player is being guided or the place buttons are up.
     - **The signboard** is for a guided player: `ClearingSign` turns `ClearingScene.whereabouts` (the place your ape is at, and where a sign is walking it by `lead(to:)`, which any touch cancels) and `PlayerRecord.guide` into words, a tap prompt (`Place.prompt`) and the tour's buttons. `scene.pointed` stands the arrow. `Place.blurb` is shared with the VoiceOver buttons' hints.
     - To see the tour without playing a daily, launch with `-SilbakFreshState -SilbakFakeCloud <dir>`, where `<dir>/state.json` holds a finished daily and no build.
   - **The trader.** The stall sets `navigator.shopOpen`, which opens `ShopSheet`: the catalog, a detail panel, and a confirmation before `app.buy`. Its pictures are `ItemIcon`, the item drawings in a live `Canvas`.

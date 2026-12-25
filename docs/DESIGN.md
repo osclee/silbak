@@ -2,7 +2,9 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.25 · Owner: Oz · Last updated: 2026-12-24
+Status: draft v0.26 · Owner: Oz · Last updated: 2026-12-24
+
+> **v0.26 changelog:** on iOS the tag over a place now says only its name, with no second line. See §7, "iOS".
 
 > **v0.25 changelog:** on iOS, furnishing the hut is one gesture: press an item and drag it, around the hut or between the hut and the tray. Picking a spot first, the long press, and the Put away and Done buttons are gone. A visitor's tag no longer says "open". See §6, "The hut and its items", and §7, "iOS".
 
@@ -780,7 +782,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
     It has no share line, streak, countdown or "Another troop". Its one button is "Back to the clearing".
 - **Launch.** The app opens in the clearing, for a new player too. Reminder taps open the board.
 - **Signs** (v0.23, `WORLD-PLAN.md` §5.2, W15). Being close to a place highlights it, and one tap on it then opens it: the place is the button, so no sign has an Open button. Signs are `--rock` relief with `--forest` text, never banana.
-  - **The tag** is the everyday sign: a small one over the place with its name and a few words, saying how things stand where there is something to say ("2 guesses in", "2 of 5 paid today", "Pays 10"). It fades in and out, and stays clear of the top bar and the sides.
+  - **The tag** is the everyday sign: a small one over the place with its name and nothing else. It fades in and out, and stays clear of the top bar and the sides.
   - **The signboard** is for a new player only: at the foot of the screen, with a line on what the place does and how to open it ("Tap the tent to look inside."). Never a modal.
   - **A new player** gets an arrow (`--paper`, inked in `--fur-deep`) over today's troop and "Meet today's troop", ending "Tap the troop to play." If they wander off, the sign offers to walk them back. On the board, the four tips teach the game.
   - **After the first daily** they pick a build, then "That's your first troop" offers "Show me round" or "Skip tour". Each of six stops shows its sign with "1 of 6" and "Next: tally tree", which walks your ape on. The last says "That's everything".

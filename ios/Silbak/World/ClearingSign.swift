@@ -94,48 +94,23 @@ extension Place {
         case .bonobo: return "Tap the bonobo to hear its challenge."
         }
     }
-
-    /// The name tag's second line: how things stand there, or what it's for.
-    @MainActor
-    func tagLine(_ app: AppState) -> String {
-        switch self {
-        case .troop:
-            if app.daily.isOver { return "Seated until midnight" }
-            let n = app.daily.history.count
-            return n == 0 ? "Waiting to be ranked" : n == 1 ? "1 guess in" : "\(n) guesses in"
-        case .tent: return "Past troops"
-        case .tallyTree: return "Your stats"
-        case .hut: return "Furnish it"
-        case .trader: return "Things for your hut"
-        case .trail: return ForageSheet.summary(app)
-        case .chimp: return ChallengeSheet.summary(app, .chimp)
-        case .bonobo: return ChallengeSheet.summary(app, .bonobo)
-        }
-    }
 }
 
-/// The small wooden tag over a place your ape is close to: its name and a
-/// few words. Baked into the scene by `WorldAtlas.tag`, with nothing on it
+/// The small wooden tag over a place your ape is close to: its name. Baked into the scene by `WorldAtlas.tag`, with nothing on it
 /// to press.
 struct PlaceTag: View {
     let title: String
-    let line: String
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(title)
-                .font(.silbak(.display, 15, relativeTo: .subheadline))
-                .foregroundStyle(Theme.forest)
-            Text(line)
-                .font(.silbak(.mono, 11, relativeTo: .caption))
-                .foregroundStyle(Theme.moss)
-        }
-        .lineLimit(1)
-        .fixedSize()
-        .padding(.horizontal, Theme.space2)
-        .padding(.vertical, Theme.space1)
-        .relief(Theme.rock, edge: Theme.reliefEdgeMoss, radius: 8, lift: Theme.reliefLiftSmall)
-        .padding(.bottom, Theme.reliefLiftSmall)
+        Text(title)
+            .font(.silbak(.display, 15, relativeTo: .subheadline))
+            .foregroundStyle(Theme.forest)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, Theme.space2)
+            .padding(.vertical, Theme.space1)
+            .relief(Theme.rock, edge: Theme.reliefEdgeMoss, radius: 8, lift: Theme.reliefLiftSmall)
+            .padding(.bottom, Theme.reliefLiftSmall)
     }
 }
 
