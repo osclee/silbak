@@ -236,7 +236,7 @@ single place.
   the place itself is the button. Coming back, your ape stands at the place it went to, still
   highlighting it.
 - **Signs** (2026-12-24). A place your ape is close to gets a small wooden tag over it:
-  its name and a few words, or how things stand there ("2 guesses in"). A new player
+  its name and nothing else. A new player
   being shown round gets the full signboard at the foot of the screen instead, which
   says what the place does and what to tap. Neither has an Open button: the place is
   the button. No tag shows between places.

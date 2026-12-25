@@ -51,14 +51,10 @@ final class ClearingScene: SKScene {
     /// The place the arrow stands over, if the player is being pointed to one.
     var pointed: Place? { didSet { if pointed != oldValue { placePointer() } } }
 
-    /// What the name tag over each place says (WORLD-PLAN §5.2).
-    struct Tags: Equatable {
-        var lines: [Place: String]
-        var typeSize: DynamicTypeSize
-    }
-    /// Nil while there are no tags to show: a new player reads the signboard
+    /// The text size for the name tag over a place (WORLD-PLAN §5.2). Nil
+    /// while there are no tags to show: a new player reads the signboard
     /// instead, and VoiceOver the place buttons.
-    var tags: Tags? { didSet { if tags != oldValue { placeTag() } } }
+    var tagTypeSize: DynamicTypeSize? { didSet { if tagTypeSize != oldValue { placeTag() } } }
 
     /// Points per second. The walk is 4 frames at 8fps.
     static let walkSpeed: CGFloat = 105
@@ -95,7 +91,7 @@ final class ClearingScene: SKScene {
     private let pointer = SKSpriteNode()
     private let tag = SKSpriteNode()
     /// What `tag` is showing, so it is only redrawn for something new.
-    private var tagged: (place: Place, line: String, typeSize: DynamicTypeSize)?
+    private var tagged: (place: Place, typeSize: DynamicTypeSize)?
     /// Where a sign is walking your ape. Any touch takes over.
     private var escort: Place?
     private var now: TimeInterval = 0
@@ -465,15 +461,15 @@ final class ClearingScene: SKScene {
 
     /// Puts the highlighted place's name tag over it, fading in and out.
     private func placeTag() {
-        guard let place = focused, let tags, let line = tags.lines[place], layout != nil else {
+        guard let place = focused, let typeSize = tagTypeSize, layout != nil else {
             if tagged != nil { tag.run(.fadeOut(withDuration: 0.15), withKey: "fade") }
             tagged = nil
             return
         }
-        if let t = tagged, t == (place, line, tags.typeSize), tag.parent != nil { return }
+        if let t = tagged, t == (place, typeSize), tag.parent != nil { return }
         let moved = tagged?.place != place
-        tagged = (place, line, tags.typeSize)
-        let image = WorldAtlas.shared.tag(PlaceTag(title: place.title, line: line), typeSize: tags.typeSize, scale: renderScale)
+        tagged = (place, typeSize)
+        let image = WorldAtlas.shared.tag(PlaceTag(title: place.title), typeSize: typeSize, scale: renderScale)
         tag.texture = image.texture
         tag.size = image.size
         tag.zPosition = ClearingDepth.overlay + 1
