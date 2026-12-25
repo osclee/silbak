@@ -51,7 +51,7 @@ The playtest CLI never prints the solution: `info` prints the stripped `Puzzle`.
 
 ### TestFlight
 
-Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 9 of 0.1 were uploaded 2026-12-24 and build 10 on 2026-12-25; build 5 is the first with iCloud sync, build 8 the first with Game Center and build 9 the first whose place tags show only the name. Build 10 has the wordmark-only board title and the hut's inventory. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
+Each upload needs a higher `CURRENT_PROJECT_VERSION` (both target configurations in `project.pbxproj`). Builds 1 to 9 of 0.1 were uploaded 2026-12-24 and builds 10 and 11 on 2026-12-25; build 5 is the first with iCloud sync, build 8 the first with Game Center and build 9 the first whose place tags show only the name. Build 10 has the wordmark-only board title and the hut's inventory, and build 11 buys from the trader in one tap. Then, from `ios/`, on a Mac whose Xcode is signed in to the paid team:
 
 ```bash
 xcodebuild archive -project Silbak.xcodeproj -scheme Silbak -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/Silbak.xcarchive CODE_SIGNING_ALLOWED=NO
