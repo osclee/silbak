@@ -31,6 +31,13 @@ struct BoardView: View {
         _endShown = State(initialValue: game.isOver)
     }
 
+    /// What VoiceOver hears for the wordmark: which board this is.
+    private var spokenTitle: String {
+        if let challenge = game.challenge { "Silbak, \(challenge.giver.title)'s challenge" }
+        else if let difficulty = game.difficulty { "Silbak, forage, \(difficulty.title)" }
+        else { "Silbak, troop \(game.puzzle.number), \(shortDateLabel(game.dateKey))" }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.space3) {
@@ -63,13 +70,9 @@ struct BoardView: View {
         .toolbarBackground(Theme.paper, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                if let challenge = game.challenge {
-                    ChallengeTitle(challenge: challenge)
-                } else if let difficulty = game.difficulty {
-                    ForageTitle(difficulty: difficulty, par: game.puzzle.par)
-                } else {
-                    BoardTitle(number: game.puzzle.number, dateKey: game.dateKey)
-                }
+                // Alone: a line under it was cut off in the bar.
+                Wordmark(size: 28, cut: 1, scales: false)
+                    .accessibilityLabel(spokenTitle)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showHelp = true } label: {
@@ -92,53 +95,6 @@ struct BoardView: View {
             endShown = true
             ending = true
         }
-    }
-}
-
-/// The navigation bar's centre: the wordmark over "Troop #219 · Sun 6 Dec".
-struct BoardTitle: View {
-    let number: Int
-    let dateKey: String
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Wordmark(size: 22, cut: 1)
-            Text("Troop #\(number) · \(shortDateLabel(dateKey))")
-                .monoLabel(Theme.moss, size: 10)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A practice troop's title: the wordmark over "Forage · Medium · par 4".
-/// It has no number and no date.
-struct ForageTitle: View {
-    let difficulty: ForageDifficulty
-    let par: Int
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Wordmark(size: 22, cut: 1)
-            Text("Forage · \(difficulty.title) · par \(par)")
-                .monoLabel(Theme.moss, size: 10)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A visitor's challenge's title: the wordmark over "Chimp · Medium ·
-/// par 4", the forage title's shape. The guess limit is the action bar's
-/// and the rule line's to say: it doesn't fit here.
-struct ChallengeTitle: View {
-    let challenge: Challenge
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Wordmark(size: 22, cut: 1)
-            Text("\(challenge.giver.title) · \(challenge.difficulty.title) · par \(challenge.difficulty.par)")
-                .monoLabel(Theme.moss, size: 10)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -172,6 +128,8 @@ struct Wordmark: View {
     var size: CGFloat = 44
     /// The relief split's offset and the BAK stroke's width.
     var cut: CGFloat = 2
+    /// Off in the navigation bar, which doesn't grow with the text size.
+    var scales = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -188,7 +146,7 @@ struct Wordmark: View {
             }
             .reliefSplit(cut, cool: Theme.bark)
         }
-        .font(.silbak(.display, size, relativeTo: .largeTitle))
+        .font(scales ? .silbak(.display, size, relativeTo: .largeTitle) : Fonts.fixedFont(.display, size))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Silbak")
         .accessibilityAddTraits(.isHeader)

@@ -3,7 +3,7 @@ import SilbakEngine
 import SilbakGame
 
 /// A visitor's challenge (WORLD-PLAN §5.6, phase 6): a sheet over the
-/// clearing, like the trail's, with the giver's line, the terms and one
+/// clearing, like the trail's, with the terms and one
 /// button. Accept opens once today's daily is over (W4); each challenge is
 /// one try, the same troop for everyone, and closes at local midnight.
 struct ChallengeSheet: View {
@@ -17,17 +17,16 @@ struct ChallengeSheet: View {
             VStack(alignment: .leading, spacing: Theme.space4) {
                 header
                 if let challenge = app.challenge(giver) {
-                    Text("“\(challenge.text)”")
-                        .font(.silbak(.body, 17, relativeTo: .body))
-                        .foregroundStyle(Theme.forest)
-                        .fixedSize(horizontal: false, vertical: true)
                     Text(Self.terms(challenge))
                         .monoLabel(Theme.moss, size: 12)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(statusLine(challenge))
-                        .font(.silbak(.body, 15))
-                        .foregroundStyle(Theme.moss)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // While waiting, the button says it all.
+                    if app.challengeStatus(giver) != .waiting {
+                        Text(statusLine(challenge))
+                            .font(.silbak(.body, 15))
+                            .foregroundStyle(Theme.moss)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     action(challenge)
                 } else {
                     Text("Nothing to offer today.")
@@ -73,7 +72,7 @@ struct ChallengeSheet: View {
 
     private func statusLine(_ c: Challenge) -> String {
         switch app.challengeStatus(giver) {
-        case .waiting?: "Play today's troop first. Visitors only deal with apes who have."
+        case .waiting?: ""
         case .open?: "\(c.rule.summary). One try, and it closes at midnight."
         case .playing? where app.challengeGames[giver]?.challengeMissed == true:
             "Missed on the first guess. Resume to play on for practice; it pays nothing."

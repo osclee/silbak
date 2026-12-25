@@ -134,7 +134,7 @@ struct HutView: View {
     private func putAway(_ id: String) {
         app.putAway(id)
         changes += 1
-        announce("\(app.catalog[id]?.name ?? "It") is back in your tray")
+        announce("\(app.catalog[id]?.name ?? "It") is back in your inventory")
     }
 
     private func announce(_ text: String) {
@@ -149,14 +149,9 @@ struct HutView: View {
                 heading("Nothing here yet")
                 note("The trader at the stall sells things for your hut. Every daily you finish pays.")
             } else if inventory.stored.isEmpty {
-                heading("All out")
-                note("Drag anything to move it, or down here to put it away. The mirror by the door changes your build.")
+                heading("Inventory empty")
             } else {
-                // On one line, so two rows of items still draw at a good size.
-                HStack(alignment: .firstTextBaseline, spacing: Theme.space3) {
-                    heading("Your tray").layoutPriority(1)
-                    note("Drag things in and out").lineLimit(1).minimumScaleFactor(0.7)
-                }
+                heading("Your inventory")
                 HutTray(items: inventory.stored, drag: drag)
             }
         }
@@ -219,7 +214,7 @@ private struct HutControls: View {
                         Menu(item.name) { spots(for: item) { place(item, $0) } }
                     }
                 } label: {
-                    row("Place an item", value: inventory.stored.isEmpty ? "Tray empty" : "\(inventory.stored.count) in your tray")
+                    row("Place an item", value: inventory.stored.isEmpty ? "Inventory empty" : "\(inventory.stored.count) in your inventory")
                 }
                 .disabled(inventory.stored.isEmpty)
 

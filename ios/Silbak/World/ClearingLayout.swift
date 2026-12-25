@@ -55,7 +55,7 @@ struct ClearingLayout: Equatable {
 
     /// The trodden patch where today's troop gathers.
     var gathering: CGRect {
-        let c = pt(0.5, 0.36)
+        let c = pt(0.5, 0.32)
         let w = view.width * 0.56, h = view.height * 0.11
         return CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)
     }
@@ -93,9 +93,9 @@ struct ClearingLayout: Equatable {
     var chimpFoot: CGPoint { pt(0.33, 1.15) }
     var bonoboFoot: CGPoint { pt(0.79, 1.0) }
     /// The log the troop sits on once the daily is over.
-    var logFoot: CGPoint { pt(0.5, 0.385) }
+    var logFoot: CGPoint { pt(0.5, 0.345) }
     /// Where your ape stands at launch: beside today's troop.
-    var playerStart: CGPoint { pt(0.73, 0.31) }
+    var playerStart: CGPoint { pt(0.73, 0.27) }
 
     /// Seat `i` of 6 on the log, silverback first, left to right.
     func seat(_ i: Int, of n: Int) -> CGPoint {
@@ -108,7 +108,7 @@ struct ClearingLayout: Equatable {
     /// Where your ape stops when it walks to a place.
     func standPoint(_ place: Place) -> CGPoint {
         switch place {
-        case .troop: pt(0.66, 0.31)
+        case .troop: pt(0.66, 0.27)
         case .tent: pt(0.36, 0.47)
         case .tallyTree: pt(0.68, 0.47)
         case .hut: pt(0.5, 0.61)
@@ -200,7 +200,7 @@ struct ClearingLayout: Equatable {
         }
         // Down each side, two staggered rows. Gaps by the tent (left,
         // v ≈ 0.5) and the tally tree (right) keep them clear, and nothing
-        // stands in front of the log's end seats (v ≈ 0.25…0.385): the
+        // stands in front of the log's end seats (v ≈ 0.21…0.345): the
         // silverback sits on the left one.
         let left: [(CGFloat, CGFloat)] = [(0.04, 0.12), (0.09, 0.2), (-0.05, 0.3), (0.03, 0.41), (0.01, 0.58),
                                           (0.08, 0.7), (0.02, 0.77), (0.03, 0.9), (0.1, 0.95),

@@ -132,6 +132,12 @@ enum Fonts {
         guard let name = names[face.file] else { return face.fallback(size) }
         return .custom(name, size: size, relativeTo: style)
     }
+
+    /// The same size whatever the text size setting, for a fixed-height bar.
+    @MainActor static func fixedFont(_ face: Typeface, _ size: CGFloat) -> Font {
+        guard let name = names[face.file] else { return face.fallback(size) }
+        return .custom(name, fixedSize: size)
+    }
 }
 
 extension Font {
