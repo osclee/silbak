@@ -655,8 +655,8 @@ What the plan called for:
   second tap.
   - `ShopSheet` shows the balance, then floor and wall sections of `relief` cards,
     each with the drawing, size and price.
-  - Tapping a card opens a detail panel. "Buy for N" asks to confirm ("You'll have
-    M left"). After buying it offers "Place it in your hut".
+  - Tapping a card opens a detail panel. "Buy for N" buys at once (the confirmation
+    was removed 2026-12-25). After buying it offers "Place it in your hut".
   - An owned item reads "Owned". An unaffordable price is dimmed. A negative
     balance shows why buying is closed.
   - Coins are never banana.

@@ -259,18 +259,28 @@ struct RungView: View {
                     // The name is display-face, with the wordmark's cut; the traits
                     // stay flat mono — they're data read letter by letter.
                     // The two named rungs say so on the name's line, leaving
-                    // the trait line the rung's full width.
-                    HStack(alignment: .firstTextBaseline) {
+                    // the trait line the rung's full width. At accessibility
+                    // sizes it goes under the name, which it would squeeze out.
+                    let stacked = typeSize.isAccessibilitySize
+                    let header = stacked
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                    header {
                         Text(ape.name)
                             .font(.silbak(.display, 17, relativeTo: .headline))
                             .foregroundStyle(Theme.paper)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                             .reliefSplit()
-                        Spacer(minLength: Theme.space2)
+                        if !stacked {
+                            Spacer(minLength: Theme.space2)
+                        }
                         if !positionName.isEmpty {
                             Text(positionName)
                                 .monoLabel(Theme.mist, size: 10)
-                                .fixedSize()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .fixedSize(horizontal: !stacked, vertical: false)
                         }
                     }
                     Text(traits)

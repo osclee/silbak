@@ -4,6 +4,8 @@
 
 Status: draft v0.26 · Owner: Oz · Last updated: 2026-12-24
 
+> **v0.27 changelog:** on iOS the board's navigation bar holds the wordmark alone (the troop, date, forage and challenge line under it was cut off on phones); the hut's tray is now called the inventory and has no hint text; a visitor's sheet has no quoted line; the trader's "Buy for N" buys without asking to confirm; and today's troop sits a little lower in the clearing. See §7, "iOS".
+
 > **v0.26 changelog:** on iOS the tag over a place now says only its name, with no second line. See §7, "iOS".
 
 > **v0.25 changelog:** on iOS, furnishing the hut is one gesture: press an item and drag it, around the hut or between the hut and the tray. Picking a spot first, the long press, and the Put away and Done buttons are gone. A visitor's tag no longer says "open". See §6, "The hut and its items", and §7, "iOS".
@@ -732,7 +734,7 @@ Result state replaces the submit block with headline, the par line ("Two over pa
 
 The app doesn't port the page above; it keeps the same pieces and arranges them for a phone game:
 
-- **One screen.** On an iPhone 18 Pro a fresh board shows the field notes, all six rungs and Submit without scrolling. The wordmark and "Troop #82 · Sun 6 Dec" sit in the navigation bar, with a ? button. There's no rules paragraph and no eyebrow. The field notes have no nameplate, since they open the board. Each rung's number rides on its portrait's corner. Only rungs 1 and 6 carry a word ("silverback", "omega"), set on the name's line so the traits keep a full line.
+- **One screen.** On an iPhone 18 Pro a fresh board shows the field notes, all six rungs and Submit without scrolling. The wordmark alone sits in the navigation bar, at 28 pt whatever the text size setting, with a ? button (VoiceOver still hears the troop and date). There's no rules paragraph and no eyebrow. The field notes have no nameplate, since they open the board. Each rung's number rides on its portrait's corner. Only rungs 1 and 6 carry a word ("silverback", "omega"), set on the name's line so the traits keep a full line.
 - **The action bar** is pinned at the bottom of the screen. While playing it shows the last guess's count, big (banana when it's above 0, mist when it's 0 or the board has changed since). It counts up one tap at a time with a bump on each, over a pip per guess (banana when that guess scored, mist on a 0), par, and Submit. When the game ends it becomes "Solved 3/6 · par 3", a share button, and Results. Its type stops growing at xxxLarge, because it is pinned and would otherwise cover the ladder.
 - **The notebook.** The guesses and the ledger share one panel under the ladder, as two tabs. The ledger shows first, until the first guess has counted out. Neither carries a legend: what ✗/✓ mean is a tip and a How to play card.
 - **Endings.** On a solve, the rung badges light banana from top to bottom, since every rung is correct, which is the token's one meaning. On a loss, the ladder trades itself into the true order one swap at a time, with the player's own swap flight, instead of listing the order as text. Then a result sheet opens with the headline, par line, grid, and the coins the game paid line by line (never in banana; `docs/WORLD-PLAN.md` §3.1). Then come the streak and win %, Share, and for the daily a countdown to local midnight. The daily's sheet ends with "Back to the clearing" and a link to the full stats at the tally tree. Reduce Motion skips straight to the end state.
@@ -749,21 +751,21 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - Your hut pushes the hut screen; the trader's stall opens the shop as a sheet over the clearing (v0.20); the trailhead opens the forage picker the same way (v0.21), and a visitor opens its challenge sheet (v0.22).
 - **The trader** (v0.20). A sheet headed "Trader" with your balance:
   - **The list.** Floor and wall sections of relief cards. Each card has the item's drawing, its name, "Floor · 2×1" or "Wall · 2 wide", and its price beside the coin glyph.
-  - **Buying.** Tapping a card opens a panel with "Buy for N". That asks to confirm ("Buy Nest bed for 180 coins? You'll have 32 left."). Once bought, a success haptic plays and the panel offers "Place it in your hut".
+  - **Buying.** Tapping a card opens a panel with "Buy for N". That buys at once, with no confirmation. Once bought, a success haptic plays and the panel offers "Place it in your hut".
   - **States.** Owned items read "Owned". Prices you can't afford are dimmed. A negative balance after a sync shows why buying is closed.
   - **Colour.** Nothing is banana, the coins included.
-- **The hut** (v0.20, §6 "The hut and its items"). The tray is a relief card under the scene:
-  - **The tray** shows everything you own that isn't in the hut, in one row or two. It never scrolls, so a press on an item can drag it in any direction.
-  - **Dragging** (v0.25). Press an item and it lifts at once, swelling 4%, and follows the finger from where it was grabbed. The same drag moves it around the hut, takes it from the tray into the hut, or puts it back in the tray. There is nothing to select first and no button. It lands on the nearest spot it fits, within about a tile. Let go anywhere else and it flies back to where it was.
+- **The hut** (v0.20, §6 "The hut and its items"). The inventory is a relief card under the scene, headed "Your inventory", or "Inventory empty" when everything you own is placed, with no hint text:
+  - **The inventory** shows everything you own that isn't in the hut, in one row or two. It never scrolls, so a press on an item can drag it in any direction.
+  - **Dragging** (v0.25). Press an item and it lifts at once, swelling 4%, and follows the finger from where it was grabbed. The same drag moves it around the hut, takes it from the inventory into the hut, or puts it back. There is nothing to select first and no button. It lands on the nearest spot it fits, within about a tile. Let go anywhere else and it flies back to where it was.
   - **The mirror** opens the build picker, which here can be closed.
   - **Haptics.** A selection tick when an item lifts and a light tap when an item lands.
 - **Forage** (v0.21, `WORLD-PLAN.md` §4). Practice troops, as many as you like:
   - **The picker.** A sheet headed "Forage" with your balance, a line saying practice never touches your streak, and today's pay in a mono label: "2 of 5 paid today · 2 coins a solve", or "Today's 5 are paid · troops still play, for practice". Then a relief card per difficulty with its name, a line ("Nearly deducible, like a Monday") and its par. Nothing is greyed once the cap is reached.
   - **One troop at a time.** An unfinished troop gets a bark Resume card at the top ("1 guess in · par 4"). Choosing a difficulty over a troop you've guessed on asks "Leave this troop? It pays nothing."; an untouched troop is just replaced.
-  - **The board** is the daily's, titled "Forage · Hard · par 5" under the wordmark.
+  - **The board** is the daily's, with the wordmark alone as its title.
   - **The result sheet** has the headline, par line and grid, then what it paid: "Forage solve +2" and "3 of 5 paid today"; or "Today's 5 are paid. This one was for practice."; or, on a loss, "Forage pays on a solve.". Then the purse. There's no share line, streak or countdown. Its one primary button is "Another troop", at the same difficulty, then "Back to the clearing".
 - **Challenges** (v0.22, `WORLD-PLAN.md` §5.6). Each visitor offers one a day.
-  - **The sheet** is over the clearing, at half height. It is headed "The chimp", with your balance. It shows the visitor's line in quotes, then the terms in a mono label ("Medium · par 4 · 3 guesses · pays 20"), then a status line, then one bark relief button:
+  - **The sheet** is over the clearing, at half height. It is headed "The chimp", with your balance. It shows the terms in a mono label ("Medium · par 4 · 3 guesses · pays 20"), then a status line, then one bark relief button:
     - Accept, or Resume for one already started;
     - disabled while today's daily is still playing ("Play today's troop first");
     - disabled once it is settled ("Done · paid 15", "Missed · back tomorrow").
