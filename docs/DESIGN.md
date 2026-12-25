@@ -4,7 +4,7 @@
 
 Status: draft v0.26 · Owner: Oz · Last updated: 2026-12-24
 
-> **v0.27 changelog:** on iOS the board's navigation bar holds the wordmark alone (the troop, date, forage and challenge line under it was cut off on phones); the hut's tray is now called the inventory and has no hint text; a visitor's sheet has no quoted line; and today's troop sits a little lower in the clearing. See §7, "iOS".
+> **v0.27 changelog:** on iOS the board's navigation bar holds the wordmark alone (the troop, date, forage and challenge line under it was cut off on phones); the hut's tray is now called the inventory and has no hint text; a visitor's sheet has no quoted line; the trader's "Buy for N" buys without asking to confirm; and today's troop sits a little lower in the clearing. See §7, "iOS".
 
 > **v0.26 changelog:** on iOS the tag over a place now says only its name, with no second line. See §7, "iOS".
 
@@ -751,7 +751,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - Your hut pushes the hut screen; the trader's stall opens the shop as a sheet over the clearing (v0.20); the trailhead opens the forage picker the same way (v0.21), and a visitor opens its challenge sheet (v0.22).
 - **The trader** (v0.20). A sheet headed "Trader" with your balance:
   - **The list.** Floor and wall sections of relief cards. Each card has the item's drawing, its name, "Floor · 2×1" or "Wall · 2 wide", and its price beside the coin glyph.
-  - **Buying.** Tapping a card opens a panel with "Buy for N". That asks to confirm ("Buy Nest bed for 180 coins? You'll have 32 left."). Once bought, a success haptic plays and the panel offers "Place it in your hut".
+  - **Buying.** Tapping a card opens a panel with "Buy for N". That buys at once, with no confirmation. Once bought, a success haptic plays and the panel offers "Place it in your hut".
   - **States.** Owned items read "Owned". Prices you can't afford are dimmed. A negative balance after a sync shows why buying is closed.
   - **Colour.** Nothing is banana, the coins included.
 - **The hut** (v0.20, §6 "The hut and its items"). The inventory is a relief card under the scene, headed "Your inventory", or "Inventory empty" when everything you own is placed, with no hint text:

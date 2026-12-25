@@ -2,7 +2,7 @@ import SwiftUI
 import SilbakGame
 
 /// The trader's stall (WORLD-PLAN §5.2, phase 4): everything for the hut,
-/// with its price, the purse, and a buy that asks first. Each item is sold
+/// with its price, the purse, and a one-tap buy. Each item is sold
 /// once and shows as owned after. Spending goes through `PlayerRecord`, so a
 /// purchase is one spend in the ledger. Coins are never banana: buying isn't
 /// "correct".
@@ -156,14 +156,12 @@ private struct ShopCard: View {
     }
 }
 
-/// One item up close: the drawing, what it is, and the buy, which asks
-/// first ("Buy Nest bed for 180 coins? You'll have 32 left.").
+/// One item up close: the drawing, what it is, and the buy.
 private struct ItemDetail: View {
     let item: CatalogItem
     var goToHut: () -> Void
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @State private var confirming = false
     @State private var bought = 0
     @State private var note: String?
 
@@ -195,9 +193,7 @@ private struct ItemDetail: View {
             if owned {
                 action("Place it in your hut", action: goToHut)
             } else {
-                action("Buy for \(item.price)", coin: true, enabled: app.balance >= item.price && app.balance >= 0) {
-                    confirming = true
-                }
+                action("Buy for \(item.price)", coin: true, enabled: app.balance >= item.price && app.balance >= 0, action: buy)
                 Purse(balance: app.balance)
                     .padding(.horizontal, Theme.space3)
                     .padding(.vertical, Theme.space1)
@@ -213,12 +209,6 @@ private struct ItemDetail: View {
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.success, trigger: bought)
         .onAppear { note = owned ? "You own this." : affordNote }
-        .alert("Buy \(item.name) for \(item.price) coins?", isPresented: $confirming) {
-            Button("Buy") { buy() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You'll have \(app.balance - item.price) left.")
-        }
     }
 
     private var affordNote: String? {
