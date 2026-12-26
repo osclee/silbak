@@ -22,6 +22,8 @@ enum FigurePose: Hashable, Sendable {
     case idle(Int)
     case walk(Int)
     case sit(Int)
+    /// Curled up asleep, front only: your ape in the hut's nest or hammock.
+    case sleep(Int)
 
     static let idleFrames: [FigurePose] = [.idle(0), .idle(1)]
     static let walkFrames: [FigurePose] = [.walk(0), .walk(1), .walk(2), .walk(3)]
@@ -29,6 +31,13 @@ enum FigurePose: Hashable, Sendable {
     /// Every frame drawn in all three views. Sitting is front-only, so it is
     /// listed separately.
     static let all = idleFrames + walkFrames
+
+    static let sleepFrames: [FigurePose] = [.sleep(0), .sleep(1)]
+
+    var isSleeping: Bool {
+        if case .sleep = self { return true }
+        return false
+    }
 
     var isSitting: Bool {
         if case .sit = self { return true }
@@ -38,7 +47,7 @@ enum FigurePose: Hashable, Sendable {
     /// The handful of parameters a pose is drawn from (WORLD-PLAN §6).
     var motion: FigureMotion {
         switch self {
-        case .idle(let n), .sit(let n): n % 2 == 0 ? FigureMotion() : FigureMotion(bob: -0.6, breathe: 1)
+        case .idle(let n), .sit(let n), .sleep(let n): n % 2 == 0 ? FigureMotion() : FigureMotion(bob: -0.6, breathe: 1)
         // A diagonal-pair knuckle-walk: pair A (near fore + far hind) reaches
         // while pair B pushes back, then each pair is carried through in turn.
         // The body rides highest as a pair passes under it.
@@ -57,6 +66,7 @@ enum FigurePose: Hashable, Sendable {
         case .idle(let n): "idle \(n)"
         case .walk(let n): "walk \(n)"
         case .sit(let n): "sit \(n)"
+        case .sleep(let n): "sleep \(n)"
         }
     }
 }

@@ -37,7 +37,7 @@ struct FigureTraits: Hashable, Sendable {
 /// is flipped with `xScale`, never stored.
 @MainActor
 final class ApeNode: SKNode {
-    enum Activity: Equatable { case idle, walk, sit }
+    enum Activity: Equatable { case idle, walk, sit, sleep }
 
     private(set) var traits: FigureTraits
     var view: FigureView = .front
@@ -118,14 +118,17 @@ final class ApeNode: SKNode {
         case .walk: pose = .walk(Int(clock * FigureMetrics.walkFPS) % 4)
         case .idle: pose = .idle(animatesIdle ? Int(clock * FigureMetrics.idleFPS) % 2 : 0)
         case .sit: pose = .sit(animatesIdle ? Int(clock * FigureMetrics.idleFPS) % 2 : 0)
+        // Slower breaths than awake.
+        case .sleep: pose = .sleep(animatesIdle ? Int(clock * FigureMetrics.idleFPS * 0.5) % 2 : 0)
         }
-        let key = traits.key(activity == .sit ? .front : view, pose)
+        let resting = activity == .sit || activity == .sleep
+        let key = traits.key(resting ? .front : view, pose)
         if key != shown {
             body.texture = texture(key)
-            shadow.texture = WorldAtlas.shared.figureShadow(traits.key(key.view, activity == .sit ? .sit(0) : .idle(0)), scale: scale)
+            shadow.texture = WorldAtlas.shared.figureShadow(traits.key(key.view, activity == .sleep ? .sleep(0) : resting ? .sit(0) : .idle(0)), scale: scale)
             shown = key
         }
-        body.xScale = activity != .sit && view == .side && facingRight ? -1 : 1
+        body.xScale = !resting && view == .side && facingRight ? -1 : 1
     }
 
     private func texture(_ key: FigureKey) -> SKTexture {

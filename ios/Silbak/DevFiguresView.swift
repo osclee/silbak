@@ -37,7 +37,7 @@ struct DevFiguresView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.space4) {
                     Text(species == .gorilla
-                         ? "Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped; last is seated, front only."
+                         ? "Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped; last are seated and asleep, front only."
                          : "Every visitor's age × build × scar: side, front, back and right, at 48pt on grass. Visitors never sit and carry no silver.")
                         .font(.silbak(.body, 15))
                         .foregroundStyle(Theme.moss)
@@ -122,13 +122,16 @@ struct DevFiguresView: View {
                 tile(key(cell, .front, pose), size: size)
                 tile(key(cell, .back, pose), size: size)
                 tile(key(cell, .side, pose), size: size, mirrored: true)
-                if species == .gorilla { tile(key(cell, .front, sitPose(at: context.date)), size: size) }
+                if species == .gorilla {
+                    tile(key(cell, .front, sitPose(at: context.date)), size: size)
+                    tile(key(cell, .front, .sleep(0)), size: size)
+                }
             }
         }
     }
 
     /// Every frame of every view, still: idle 0–1 then walk 0–3, one row a
-    /// view, then the two seated frames.
+    /// view, then the seated and sleeping frames.
     private func filmstrip(_ cell: DevApeCell) -> some View {
         VStack(alignment: .leading, spacing: Theme.space1) {
             if species == .gorilla { portrait(cell) }
@@ -142,7 +145,7 @@ struct DevFiguresView: View {
                 }
                 if species == .gorilla {
                     HStack(spacing: 2) {
-                        ForEach(FigurePose.sitFrames, id: \.self) { pose in
+                        ForEach(FigurePose.sitFrames + FigurePose.sleepFrames, id: \.self) { pose in
                             tile(key(cell, .front, pose), size: FigureMetrics.size)
                         }
                     }

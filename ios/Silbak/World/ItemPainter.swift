@@ -28,6 +28,19 @@ enum ItemArt {
         case .nest: 16
         case .totem: 78
         case .basin: 22
+        case .cushionMoss, .cushionClay, .cushionLeaf: 8
+        case .stump: 16
+        case .rug, .stepping: 0
+        case .books: 22
+        case .table: 18
+        case .drum: 24
+        case .flowers: 14
+        case .log: 8
+        case .lamp: 84
+        case .figtree: 92
+        case .hammock: 44
+        case .firepit: 26
+        case .lilypond: 6
         default: 24
         }
     }
@@ -48,6 +61,10 @@ enum ItemArt {
         case .stone: [CGPoint(x: 27, y: 37)]
         case .bench: [CGPoint(x: 30, y: 47), CGPoint(x: 78, y: 47)]
         case .nest: [CGPoint(x: 54, y: 76)]
+        case .cushionMoss, .cushionClay, .cushionLeaf: [CGPoint(x: 27, y: 33)]
+        case .stump: [CGPoint(x: 27, y: 28)]
+        case .log: [CGPoint(x: 30, y: 24), CGPoint(x: 74, y: 24)]
+        case .hammock: [CGPoint(x: 81, y: 66)]
         default: [CGPoint(x: footprint(item).midX, y: footprint(item).midY)]
         }
     }
@@ -79,6 +96,24 @@ enum ItemArt {
         case .shelf: ItemPainter.shelf(&ctx)
         case .window: ItemPainter.window(&ctx)
         case .waterfall: ItemPainter.waterfall(&ctx)
+        case .cushionMoss: ItemPainter.cushion(&ctx, WorldTone.mossGreen, lit: WorldTone.mossLit)
+        case .cushionClay: ItemPainter.cushion(&ctx, WorldTone.clay, lit: WorldTone.figLit)
+        case .cushionLeaf: ItemPainter.cushion(&ctx, WorldTone.broadleaf, lit: WorldTone.broadleafLit)
+        case .stump: ItemPainter.stump(&ctx)
+        case .rug: ItemPainter.rug(&ctx)
+        case .books: ItemPainter.books(&ctx)
+        case .table: ItemPainter.table(&ctx)
+        case .drum: ItemPainter.drum(&ctx)
+        case .garland: ItemPainter.garland(&ctx)
+        case .mask: ItemPainter.mask(&ctx)
+        case .stepping: ItemPainter.stepping(&ctx)
+        case .flowers: ItemPainter.flowers(&ctx)
+        case .log: ItemPainter.log(&ctx)
+        case .lamp: ItemPainter.lamp(&ctx)
+        case .figtree: ItemPainter.figtree(&ctx)
+        case .hammock: ItemPainter.hammock(&ctx)
+        case .firepit: ItemPainter.firepit(&ctx)
+        case .lilypond: ItemPainter.lilypond(&ctx)
         case nil: ItemPainter.crate(&ctx, in: footprint(item).insetBy(dx: 6, dy: 4))
         }
     }
@@ -88,6 +123,9 @@ enum ItemArt {
 enum ItemDrawing: String, CaseIterable {
     case gourd, mat, fern, stone, figs, bench, nest, totem, basin
     case orchids, hanging, lantern, shelf, window, waterfall
+    case cushionMoss = "cushion-moss", cushionClay = "cushion-clay", cushionLeaf = "cushion-leaf"
+    case stump, rug, books, table, drum, garland, mask
+    case stepping, flowers, log, lamp, figtree, hammock, firepit, lilypond
 }
 
 /// The hut's furniture, drawn by the figure's rules (W9, DESIGN.md §6): a
@@ -205,7 +243,7 @@ enum ItemPainter {
         }
     }
 
-    private static func fig(_ ctx: inout GraphicsContext, at c: CGPoint) {
+    static func fig(_ ctx: inout GraphicsContext, at c: CGPoint) {
         let f = ellipse(c.x, c.y + 1, 4.9, 4.5).union(ellipse(c.x + 0.3, c.y - 3.2, 2.1, 2.3))
         inked(&ctx, f, WorldTone.fig, ink: 1.5)
         inside(ctx, f) { k in

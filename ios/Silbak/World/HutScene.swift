@@ -366,7 +366,7 @@ final class HutScene: SKScene {
         seat = (key, g.tile(nearest: at))
         at = CGPoint(x: spot.x, y: r.maxY + 0.5)
         player.perch = max(0.1, (at.y - spot.y) / player.yScale)
-        player.activity = .sit
+        player.activity = p.item.use == .sleep ? .sleep : .sit
     }
 
     private func move(_ dt: TimeInterval, _ g: HutGeometry) {

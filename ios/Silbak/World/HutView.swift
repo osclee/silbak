@@ -71,6 +71,12 @@ struct HutView: View {
         .onAppear {
             onScreen = true
             if scene == nil { scene = makeScene() }
+            // From the trader's "Place it in your hut".
+            if let area = navigator.bagArea {
+                bagArea = area
+                bagOpen = true
+                navigator.bagArea = nil
+            }
         }
         .onDisappear { onScreen = false }
         .onChange(of: model) { _, next in scene?.apply(next) }

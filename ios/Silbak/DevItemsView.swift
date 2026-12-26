@@ -19,7 +19,7 @@ struct DevItemsView: View {
                     Text("3×").tag(true)
                 }
                 .pickerStyle(.segmented)
-                ForEach(app.catalog.items) { item in
+                ForEach(app.catalog.items.filter { $0.placement != .wear }) { item in
                     VStack(alignment: .leading, spacing: Theme.space1) {
                         ItemOnTiles(item: item, k: big ? 3 : 1.1)
                         Text("\(item.id) · \(item.name) · \(item.price) · \(footprint(item))\(ItemDrawing(rawValue: item.drawing) == nil ? " · NO DRAWING" : "")")
@@ -48,8 +48,8 @@ private struct ItemOnTiles: View {
             ctx.translateBy(x: pad, y: pad)
             ctx.scaleBy(x: k, y: k)
             let foot = ItemArt.footprint(item)
-            if item.placement == .floor {
-                inked(&ctx, Path(foot), WorldTone.woodLight, ink: 1.2)
+            if item.placement != .wall {
+                inked(&ctx, Path(foot), item.placement == .yard ? Theme.grass : WorldTone.woodLight, ink: 1.2)
                 for c in 1..<item.size.w {
                     detail(ctx, line(P(CGFloat(c) * ItemArt.tile.width, foot.minY), P(CGFloat(c) * ItemArt.tile.width, foot.maxY)), 0.3)
                 }
