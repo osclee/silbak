@@ -328,7 +328,7 @@ enum HutPainter {
             }
         }
         // The clearing's understory where the forest starts again.
-        let plants: [(x: CGFloat, y: CGFloat, variant: Int)] = [(0.08, 2.1, 0), (0.27, 2.5, 2), (0.76, 2.4, 1), (0.95, 2.0, 0), (0.02, 3.5, 3), (0.36, 3.7, 1), (0.66, 3.6, 0), (0.88, 3.5, 2)]
+        let plants: [(x: CGFloat, y: CGFloat, variant: Int)] = [(0.08, 2.1, 0), (0.27, 2.5, 2), (0.76, 2.4, 1), (0.95, 2.0, 0), (0.02, 3.2, 3), (0.36, 3.35, 1), (0.66, 3.3, 0), (0.88, 3.2, 2)]
         for plant in plants {
             let prop = Prop.understory(variant: plant.variant)
             var c = ctx

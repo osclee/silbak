@@ -372,8 +372,8 @@ the camera follows your ape up and down.
   opens the build picker, which here can be dismissed.
 - **The layout** is `HutLayout`: one entry per copy (§3.2), not a map from slots.
   `arranged` turns it into the placements shown.
-- **The catalog** is `SilbakGame/Resources/items.json`: 15 items, up to 6 of
-  each (W17). The ids, prices and sizes are in phase 4 below.
+- **The catalog** is `SilbakGame/Resources/items.json`: 33 items, up to 6 of
+  each (W17). The first 15 are in phase 4 below, the rest in phase 7.
 - **Accessibility.** The scene is hidden from VoiceOver. Under VoiceOver or Switch
   Control, plain controls replace the bag:
   - "Place an item", which picks an item and then a spot from the list of spots
@@ -889,7 +889,15 @@ Decided 2026-12-26 (W16–W18), in four pull requests:
    the Simulator on an iPhone 18 Pro and an iPhone SE: every row of the controls table,
    Reduce Motion and the stand-in controls. Not checked on a phone: how the drags feel
    under a thumb, and real VoiceOver.
-3. **Furniture and the trader:** about 18 new things, a sleeping pose, and buying copies.
+3. **Furniture and the trader** (done 2026-12-26): Hut and Yard tabs, "Own n" with
+   copies up to 6, a sleeping pose, and 18 things. Prices are first guesses.
+   - *Floor:* moss, clay and leaf cushions 35, stump stool 45, round rug 60, book crate
+     70, low table 90, hand drum 120.
+   - *Wall:* leaf garland 40, carved mask 160.
+   - *Yard:* stepping stone 20, flower bed 50, log seat 70, lantern post 110, fig tree
+     140, hammock 220, fire pit 260, lily pond 450.
+   - Your ape sits on cushions, stones, stools, benches and logs, and sleeps in the nest
+     and the hammock.
 4. **Clothes and the wardrobe.**
 
 A TestFlight build goes out only after the last: a device on an older build stops

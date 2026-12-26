@@ -131,6 +131,7 @@ struct FigurePainter {
         let s = figureScale(key.age)
         ctx.concatenate(scaled(about: FigureMetrics.anchor.x, FigureMetrics.anchor.y, s, s))
         if key.pose.isSitting { return drawSit(&ctx) }
+        if key.pose.isSleeping { return drawSleep(&ctx) }
         switch key.view {
         case .side: drawSide(&ctx)
         case .front: drawFront(&ctx)
@@ -142,7 +143,7 @@ struct FigurePainter {
     static func shadow(_ key: FigureKey) -> Path {
         if key.species != .gorilla { return PanPainter.shadow(key) }
         let s = figureScale(key.age)
-        let rx: CGFloat = key.pose.isSitting ? 34 : key.view == .side ? 40 : 27
+        let rx: CGFloat = key.pose.isSitting ? 34 : key.pose.isSleeping ? 40 : key.view == .side ? 40 : 27
         let w = rx * buildScale(key.build).sx
         return ellipse(50, 90, w, 4.8).applying(scaled(about: 50, 92, s, s))
     }
@@ -469,6 +470,13 @@ struct FigurePainter {
         }
         let eye = a.eye * 0.82
         for x: CGFloat in [45.4, 54.6] {
+            if key.pose.isSleeping {
+                var lid = Path()
+                lid.move(to: CGPoint(x: x - 2.4, y: 56))
+                lid.addQuadCurve(to: CGPoint(x: x + 2.4, y: 56), control: CGPoint(x: x, y: 58.6))
+                head.stroke(lid, with: .color(Theme.furDeep), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                continue
+            }
             head.fill(ellipse(x, 56.4, eye * 1.05, eye * 0.9), with: .color(Theme.furDeep))
             head.fill(circle(x - eye * 0.35, 56.4 - eye * 0.3, eye * 0.36), with: .color(Theme.paper.opacity(0.9)))
         }
@@ -588,6 +596,77 @@ struct FigurePainter {
     }
 
     private static let sitTorso = svgPath("M23 46 C21 38 34 33.5 50 33.5 C66 33.5 79 38 77 46 C79 57 80 70 78.5 80 C77 88.5 64.5 91 50 91 C35.5 91 23 88.5 21.5 80 C20 70 21 57 23 46 Z")
+
+    // MARK: Sleeping
+
+    /// Curled on its side facing the camera: the back a long mound rising
+    /// from the rump to the hump, the head down on a folded arm, a sole
+    /// showing by the knees. The head is the front view's with its eyes shut.
+    /// Silver runs along the top of the mound, where the back is.
+    private func drawSleep(_ root: inout GraphicsContext) {
+        var ctx = root
+        let k = b.limb * Chunk.limb
+        let bodyT = scaled(about: 54, 91, b.sx, b.sy * (1 + 0.035 * m.breathe))
+        let headScale = a.head / 0.8 * Chunk.head / 1.2
+        let headT = scaled(about: 50, 66, headScale, headScale)
+            .concatenating(rotated(about: 50, 60, -0.3))
+            .concatenating(translate(50 - 23 * b.sx - 50, 15 - 0.5 * m.breathe))
+        let mound = Self.sleepTorso.union(ellipse(47, 57, 14, 5.5 * b.hump))
+        var headShape = ellipse(50, 56, 13, 12).union(ellipse(50, 64.5, 10.5, 6.5 * a.muzzle))
+        if let c = crestFacing(crest, cx: 50, base: 50, peakBase: 44.5) { headShape = headShape.union(c) }
+        let thigh = ellipse(77, 79, 14 * k, 10.5)
+        let arm = Path(roundedRect: CGRect(x: 15, y: 91 - 10 * k, width: 42, height: 10 * k), cornerRadius: 5 * k)
+        let foot = ellipse(72, 88, 9 * k, 4.4)
+
+        let parts = [mound.applying(bodyT), thigh.applying(bodyT), arm.applying(bodyT), foot.applying(bodyT), headShape.applying(headT)]
+        underlay(&ctx, parts)
+        for p in parts.dropLast() { ctx.fill(p, with: .color(Theme.fur)) }
+        do {
+            var t = ctx
+            t.concatenate(bodyT)
+            t.clip(to: mound)
+            t.fill(ellipse(46, 60, 14, 4.5), with: .color(Theme.furLight.opacity(0.75)))
+            t.fill(ellipse(56, 88, 34, 9), with: .color(Theme.furDeep.opacity(0.45)))
+            if let sad {
+                var band = Path()
+                band.move(to: CGPoint(x: 50, y: 40))
+                band.addLine(to: CGPoint(x: 54, y: 58 + sad.extent * 6))
+                scallop(&band, [CGPoint(x: 54, y: 58 + sad.extent * 6), CGPoint(x: 72 + sad.extent * 14, y: 66 + sad.extent * 6), CGPoint(x: 96, y: 72)], step: 4.5, amp: 1.5)
+                band.addLine(to: CGPoint(x: 96, y: 40))
+                band.closeSubpath()
+                t.drawLayer { layer in
+                    layer.opacity = sad.patch
+                    layer.fill(band, with: silverFill)
+                }
+                flecks(t, x: 50...90, y: 60...74, count: sad.flecks)
+            } else {
+                flecks(t, x: 40...88, y: 58...74, count: 7)
+            }
+            t.stroke(mound, with: .color(Theme.furDeep), lineWidth: 3)
+        }
+        do {
+            // The folded leg, its edge drawn where it crosses the belly.
+            var t = ctx
+            t.concatenate(bodyT)
+            t.clip(to: thigh)
+            t.fill(ellipse(72, 74, 9, 5), with: .color(Theme.furLight.opacity(0.45)))
+            t.fill(ellipse(84, 86, 12, 6), with: .color(Theme.furDeep.opacity(0.4)))
+            t.stroke(thigh, with: .color(Theme.furDeep.opacity(0.7)), lineWidth: 2.4)
+        }
+        do {
+            var t = ctx
+            t.concatenate(bodyT)
+            t.stroke(foot, with: .color(Theme.furDeep), lineWidth: 1.4)
+            t.fill(ellipse(72, 88.4, 6.4 * k, 2.8), with: .color(Theme.skin))
+            t.stroke(arm, with: .color(Theme.furDeep), lineWidth: 1.6)
+            t.clip(to: arm)
+            t.fill(Path(CGRect(x: 14, y: 91 - 10 * k, width: 44, height: 3)), with: .color(Theme.furLight.opacity(0.5)))
+            t.fill(ellipse(54, 87, 4, 3.4), with: .color(Theme.skin))
+        }
+        drawFrontHead(ctx, headT: headT, headShape: headShape, headScale: headScale)
+    }
+
+    private static let sleepTorso = svgPath("M23 88 C20 70 32 56 50 54 C68 52 88 59 93 73 C96 84 91 91 82 91 L32 91 C27 91 24 90 23 88 Z")
 
     // MARK: Back
 

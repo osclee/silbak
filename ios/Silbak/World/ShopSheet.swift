@@ -1,9 +1,9 @@
 import SwiftUI
 import SilbakGame
 
-/// The trader's stall (WORLD-PLAN §5.2, phase 4): everything for the hut,
-/// with its price, the purse, and a one-tap buy. Each item is sold
-/// once and shows as owned after. Spending goes through `PlayerRecord`, so a
+/// The trader's stall (WORLD-PLAN §5.2, phases 4 and 7): everything for the
+/// hut and the yard, a tab each, with its price, the purse, and a one-tap
+/// buy. Furniture is sold up to `copyLimit` times. Spending goes through `PlayerRecord`, so a
 /// purchase is one spend in the ledger. Coins are never banana: buying isn't
 /// "correct".
 struct ShopSheet: View {
@@ -11,6 +11,19 @@ struct ShopSheet: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: CatalogItem?
+    @State private var tab = Tab.hut
+
+    private enum Tab: String, CaseIterable {
+        case hut, yard
+
+        /// Its shelves, in order.
+        var shelves: [(title: String, holds: (CatalogItem) -> Bool)] {
+            switch self {
+            case .hut: [("For the floor", { $0.placement == .floor }), ("For the wall", { $0.placement == .wall })]
+            case .yard: [("For the yard", { $0.placement == .yard })]
+            }
+        }
+    }
 
     var body: some View {
         let inventory = app.inventory
@@ -23,8 +36,10 @@ struct ShopSheet: View {
                         .foregroundStyle(Theme.moss)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                section("For the floor", app.catalog.items.filter { $0.placement == .floor }, inventory)
-                section("For the wall", app.catalog.items.filter { $0.placement == .wall }, inventory)
+                tabs
+                ForEach(tab.shelves, id: \.title) { shelf in
+                    section(shelf.title, app.catalog.items.filter(shelf.holds), inventory)
+                }
             }
             .padding(Theme.space4)
         }
@@ -34,6 +49,7 @@ struct ShopSheet: View {
         .sheet(item: $chosen) { item in
             ItemDetail(item: item) {
                 chosen = nil
+                navigator.bagArea = item.placement.areas.first
                 navigator.open(.hut)
             }
         }
@@ -57,6 +73,24 @@ struct ShopSheet: View {
         }
     }
 
+    private var tabs: some View {
+        HStack(spacing: Theme.space2) {
+            ForEach(Tab.allCases, id: \.self) { t in
+                let on = t == tab
+                Button { tab = t } label: {
+                    Text(t.rawValue.capitalized)
+                        .font(.silbak(.bodyMedium, 16, relativeTo: .body))
+                        .foregroundStyle(on ? Theme.paper : Theme.forest)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(on ? Theme.bark : Theme.rock.opacity(0.45), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+
     private func section(_ title: String, _ items: [CatalogItem], _ inventory: Inventory) -> some View {
         VStack(alignment: .leading, spacing: Theme.space2) {
             Text(title)
@@ -66,7 +100,7 @@ struct ShopSheet: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.space3), GridItem(.flexible(), spacing: Theme.space3)],
                       spacing: Theme.space3 + Theme.reliefLift) {
                 ForEach(items) { item in
-                    ShopCard(item: item, owned: inventory.isOwned(item.id), affordable: app.balance >= item.price) {
+                    ShopCard(item: item, owned: inventory.count(item.id), affordable: app.balance >= item.price) {
                         chosen = item
                     }
                 }
@@ -114,9 +148,11 @@ func spokenFootprint(_ item: CatalogItem) -> String {
 
 private struct ShopCard: View {
     let item: CatalogItem
-    let owned: Bool
+    let owned: Int
     let affordable: Bool
     var open: () -> Void
+
+    private var soldOut: Bool { owned >= item.copyLimit }
 
     var body: some View {
         Button(action: open) {
@@ -124,7 +160,7 @@ private struct ShopCard: View {
                 ItemIcon(item: item)
                     .frame(height: 76)
                     .frame(maxWidth: .infinity)
-                    .opacity(owned ? 0.75 : 1)
+                    .opacity(soldOut ? 0.75 : 1)
                 Text(item.name)
                     .font(.silbak(.bodyMedium, 15, relativeTo: .subheadline))
                     .foregroundStyle(Theme.paper)
@@ -133,30 +169,36 @@ private struct ShopCard: View {
                 Text(footprint(item))
                     .font(.silbak(.mono, 11, relativeTo: .caption2))
                     .foregroundStyle(Theme.mist)
-                if owned {
-                    Text("Owned")
-                        .font(.silbak(.monoMedium, 13, relativeTo: .footnote))
-                        .foregroundStyle(Theme.mist)
-                } else {
-                    HStack(spacing: Theme.space1) {
+                HStack(spacing: Theme.space1) {
+                    if !soldOut {
                         CoinGlyph(size: 14)
                         Text("\(item.price)")
-                            .font(.silbak(.monoMedium, 13, relativeTo: .footnote))
                             .foregroundStyle(affordable ? Theme.paper : Theme.mist.opacity(0.7))
                             .monospacedDigit()
                     }
+                    if !soldOut { Spacer(minLength: 0) }
+                    if owned > 0 {
+                        Text(item.copyLimit == 1 ? "Owned" : "Own \(owned)").foregroundStyle(Theme.mist)
+                    }
                 }
+                .font(.silbak(.monoMedium, 13, relativeTo: .footnote))
             }
             .padding(Theme.space3)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .relief(owned ? Theme.bark : Theme.card, edge: owned ? Theme.reliefEdgeBark : Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
+        .relief(soldOut ? Theme.bark : Theme.card, edge: soldOut ? Theme.reliefEdgeBark : Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(item.name), \(spokenFootprint(item))")
-        .accessibilityValue(owned ? "Owned" : affordable ? "\(item.price) coins" : "\(item.price) coins, more than you have")
+        .accessibilityValue(spoken)
         .accessibilityAddTraits(.isButton)
+    }
+
+    private var spoken: String {
+        let have = owned == 0 ? nil : item.copyLimit == 1 ? "Owned" : "You own \(owned)"
+        let price = soldOut ? nil : affordable ? "\(item.price) coins" : "\(item.price) coins, more than you have"
+        return [price, have].compactMap { $0 }.joined(separator: ". ")
     }
 }
 
@@ -170,7 +212,7 @@ private struct ItemDetail: View {
     @State private var note: String?
 
     var body: some View {
-        let owned = app.inventory.isOwned(item.id)
+        let owned = app.inventory.count(item.id), soldOut = owned >= item.copyLimit
         VStack(spacing: Theme.space4) {
             ItemIcon(item: item)
                 .frame(height: 150)
@@ -194,10 +236,13 @@ private struct ItemDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            if owned {
-                action("Place it in your hut", action: goToHut)
-            } else {
-                action("Buy for \(item.price)", coin: true, enabled: app.balance >= item.price && app.balance >= 0, action: buy)
+            if owned > 0 {
+                let place = item.placement == .yard ? "yard" : "hut"
+                action(app.inventory.stored.contains { $0.item.id == item.id } ? "Place it in your \(place)" : "Go to your \(place)", action: goToHut)
+            }
+            if !soldOut {
+                action(owned > 0 ? "Buy another for \(item.price)" : "Buy for \(item.price)", coin: true,
+                       enabled: app.balance >= item.price && app.balance >= 0, action: buy)
                 Purse(balance: app.balance)
                     .padding(.horizontal, Theme.space3)
                     .padding(.vertical, Theme.space1)
@@ -212,7 +257,12 @@ private struct ItemDetail: View {
         .presentationBackground(Theme.card)
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.success, trigger: bought)
-        .onAppear { note = owned ? "You own this." : affordNote }
+        .onAppear { note = owned > 0 ? ownNote : affordNote }
+    }
+
+    private var ownNote: String {
+        let n = app.inventory.count(item.id)
+        return n >= item.copyLimit ? "You own \(n), all the trader will sell you." : "You own \(n)."
     }
 
     private var affordNote: String? {
@@ -226,9 +276,9 @@ private struct ItemDetail: View {
         case .bought:
             bought += 1
             SoundPlayer.shared.play(.buy)
-            note = "Purchased and in your hut's inventory."
+            note = app.inventory.count(item.id) > 1 ? "In your bag. \(ownNote)" : "In your bag."
             UIAccessibility.post(notification: .announcement, argument: "Bought \(item.name)")
-        case .owned: note = "You own this."
+        case .owned: note = ownNote
         case .cannotAfford, .blocked: note = affordNote
         case .unknown: note = "The trader doesn't have that."
         }

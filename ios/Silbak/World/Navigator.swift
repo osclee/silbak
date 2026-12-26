@@ -55,6 +55,9 @@ final class Navigator {
     /// The visitor whose challenge sheet is up.
     var challengeOpen: Giver?
 
+    /// Where the hut's bag opens at on the next visit: set by the trader.
+    @ObservationIgnored var bagArea: HutArea?
+
     @ObservationIgnored private var openedAt: ContinuousClock.Instant?
     static let log = Logger(subsystem: "app.silbak.Silbak", category: "clearing")
 

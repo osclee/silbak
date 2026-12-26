@@ -120,9 +120,9 @@ struct HutLayoutTests {
     }
 
     @Test func unownedOrUnknownEntriesAreKeptButNotShown() {
-        let hut = HutLayout(["fern": .init(slot: "f:0,0", at: 1), "hammock": .init(slot: "f:3,3", at: 2), "lamp": .init(slot: "c:1", at: 3)])
+        let hut = HutLayout(["fern": .init(slot: "f:0,0", at: 1), "no-such-item": .init(slot: "f:3,3", at: 2), "lamp": .init(slot: "c:1", at: 3)])
         #expect(hut.arranged(catalog: catalog, owned: []).placements.isEmpty)
-        #expect(hut.arranged(catalog: catalog, owned: owned("fern", "hammock")).placements.map(\.item.id) == ["fern"])
+        #expect(hut.arranged(catalog: catalog, owned: owned("fern", "no-such-item")).placements.map(\.item.id) == ["fern"])
         #expect(hut.entries.count == 3)
     }
 }
@@ -205,7 +205,7 @@ struct InventoryTests {
     }
 
     @Test func anItemThisBuildDoesNotKnowIsNotShown() {
-        let l = CoinLedger([CoinEvent(id: "d:1", amount: 100, at: today), CoinEvent(id: "b:x", amount: -10, at: today, item: "hammock")])
+        let l = CoinLedger([CoinEvent(id: "d:1", amount: 100, at: today), CoinEvent(id: "b:x", amount: -10, at: today, item: "no-such-item")])
         #expect(Inventory(ledger: l, catalog: catalog, layout: .empty).owned.isEmpty)
     }
 }
@@ -246,7 +246,7 @@ struct PurchaseTests {
     @Test func refusesWhatYouCanNotAffordOrNobodySells() {
         let player = record(rich(100))
         #expect(player.buy("nest", today: today) == .cannotAfford)
-        #expect(player.buy("hammock", today: today) == .unknown)
+        #expect(player.buy("no-such-item", today: today) == .unknown)
         #expect(player.balance == 100)
     }
 
@@ -350,12 +350,12 @@ struct HutPersistenceTests {
     }
 
     @Test func aMalformedEntryIsDroppedOnItsOwn() {
-        let raw = #"{"v":5,"streak":{"count":0,"max":0,"lastPlayedKey":""},"played":{},"hut":{"fern":{"slot":"f:1,1","at":4},"bad":{"slot":3,"at":4},"neg":{"slot":"f:0,0","at":-1},"empty":{"slot":"","at":2},"hammock":{"slot":"x:9","at":6}}}"#
+        let raw = #"{"v":5,"streak":{"count":0,"max":0,"lastPlayedKey":""},"played":{},"hut":{"fern":{"slot":"f:1,1","at":4},"bad":{"slot":3,"at":4},"neg":{"slot":"f:0,0","at":-1},"empty":{"slot":"","at":2},"no-such-item":{"slot":"x:9","at":6}}}"#
         let state = PersistedState.decode(Data(raw.utf8))
-        #expect(Set(state.hut.entries.keys) == ["fern", "hammock"])
+        #expect(Set(state.hut.entries.keys) == ["fern", "no-such-item"])
         // An unknown item, on a slot kind this build doesn't know, survives
         // a round trip.
-        #expect(PersistedState.decode(state.encoded()).hut.entries["hammock"]?.slot == "x:9")
+        #expect(PersistedState.decode(state.encoded()).hut.entries["no-such-item"]?.slot == "x:9")
     }
 }
 
