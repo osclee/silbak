@@ -100,9 +100,10 @@ Housekeeping when `ios/` is created:
 | `played` | Union by puzzle number; on the same day the better result wins (solved, then fewer guesses, then par, nil last); then the 60-day cap. |
 | `streak` | The live streak (D7). `L` is the later `lastPlayedKey`. `count` is the larger of the won run ending at `L` in the merged history and each side's own count carried forward to `L` when every day between is a win. `max` is the larger of both maxes, `count` and the longest won run in `played`. |
 | `current` | The later `dateKey`; on the same day won > lost > playing, then fewer guesses (won) or more guesses (playing), then the smaller canonical encoding. A losing older-day `current` is dropped, not settled. |
-| `coins` | Union by event id, then `refundingDuplicates()` (one `r:` refund per duplicate purchase). |
+| `coins` | Union by event id, then `refundingDuplicates()` (one `r:` refund per purchase past an item's limit). |
 | `lifetime` | `Lifetime.merged`: the larger of each counter, `lastBanana` OR'd. Different days played on two never-synced devices count once (accepted). |
 | `hut` | `HutLayout.merged`: per item, newer wins. |
+| `outfit` | Per wear slot, the newer entry wins (`Outfit.merged`, envelope v8). |
 | `build` | Last writer wins on the new `buildAt` (milliseconds): a pick beats none, then the newer stamp, then the smaller raw value. |
 | `forage`, `challenges` | Device-local: `cloudCopy` strips them and the merge keeps this device's. |
 

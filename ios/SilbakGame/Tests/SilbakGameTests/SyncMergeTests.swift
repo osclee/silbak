@@ -153,11 +153,11 @@ struct FieldMergeTests {
         #expect(a.state.cloudCopy == b.state.cloudCopy)
         #expect(a.coins.items == ["nest": 2, "fern": 1])
         #expect(a.inventory.ownedIds == ["nest", "fern"])
-        #expect(a.coins.events.filter { $0.id.hasPrefix("r:") }.count == 1)
-        #expect(a.balance == 500 - 180 - 35)
-        // Merging again pays no second refund.
+        // Two nests were paid for, so there are two.
+        #expect(a.inventory.count("nest") == 2)
+        #expect(a.balance == 500 - 2 * 180 - 35)
         a.merge(b.state)
-        #expect(a.balance == 500 - 180 - 35)
+        #expect(a.balance == 500 - 2 * 180 - 35)
     }
 
     @Test func anOverspendBlocksBuyingButTakesNothing() {
@@ -291,7 +291,12 @@ private func fieldState(_ rng: SeededRandom) -> PersistedState {
         let item = catalog.items[k % catalog.items.count]
         events.append(CoinEvent(id: "b:\(k)", amount: -item.price, at: key(1 + k), item: item.id))
     }
-    // Same item as spend k, so duplicates (and refunds) turn up.
+    // Enough of one item that two states together pass its limit, so refunds
+    // turn up.
+    for _ in 0..<rng.int(7) {
+        let k = rng.int(16), item = catalog.items[0]
+        events.append(CoinEvent(id: "b:many\(k)", amount: -item.price, at: key(1 + k % 5), item: item.id))
+    }
     if rng.int(3) == 0 {
         let k = rng.int(12), item = catalog.items[k % catalog.items.count]
         events.append(CoinEvent(id: "b:x\(k)", amount: -item.price, at: key(2 + k), item: item.id))
@@ -299,9 +304,13 @@ private func fieldState(_ rng: SeededRandom) -> PersistedState {
     var hut: [String: HutLayout.Entry] = [:]
     for _ in 0..<rng.int(5) {
         let item = catalog.items[rng.int(catalog.items.count)]
-        let slots = HutSlot.all(item.placement)
+        let slots = HutArrangement.empty.slots(for: item)
         let slot: String? = rng.int(4) == 0 ? nil : slots[rng.int(slots.count)].code
-        hut[item.id] = HutLayout.Entry(slot: slot, at: rng.int(3))
+        hut[CopyKey.key(item.id, 1 + rng.int(3))] = HutLayout.Entry(slot: slot, at: rng.int(3))
+    }
+    var outfit: [String: Outfit.Entry] = [:]
+    for _ in 0..<rng.int(4) {
+        outfit[WearSlot.allCases[rng.int(5)].rawValue] = Outfit.Entry(item: [nil, "hat", "beads"][rng.int(3)], at: rng.int(3))
     }
     let build: Build? = rng.int(4) == 0 ? nil : Build.allCases[rng.int(3)]
     let buildAt: Int? = [nil, 0, 1, 2][rng.int(4)]
@@ -309,7 +318,7 @@ private func fieldState(_ rng: SeededRandom) -> PersistedState {
         current: current, streak: Streak(), played: capPlayed(played),
         coins: CoinLedger(events).refundingDuplicates(),
         lifetime: Lifetime(played: rng.int(50), solved: rng.int(40), atOrUnderPar: rng.int(30), lastBanana: rng.int(4) == 0),
-        build: build, buildAt: build == nil ? nil : buildAt, hut: HutLayout(hut)
+        build: build, buildAt: build == nil ? nil : buildAt, hut: HutLayout(hut), outfit: Outfit(outfit)
     )
 }
 
@@ -348,10 +357,11 @@ struct MergeLawTests {
         #expect(final.streak.count == truth.count, "seed \(seed)")
         #expect(final.streak.max == truth.longest, "seed \(seed)")
 
-        // Every purchase is owned, each refunded once if bought twice.
+        // Every purchase is owned, and what is past a limit refunded once.
+        let past = Dictionary(grouping: world.bought) { $0 }.reduce(0) { $0 + max(0, $1.value.count - ItemCatalog.standard[$1.key]!.copyLimit) }
         let inventory = Inventory(ledger: final.coins, catalog: .standard, layout: final.hut)
         #expect(inventory.ownedIds == Set(world.bought), "seed \(seed)")
-        #expect(final.coins.events.filter { $0.id.hasPrefix("r:") }.count == world.bought.count - Set(world.bought).count)
+        #expect(final.coins.events.filter { $0.id.hasPrefix("r:") }.count == past)
 
         // Nothing earned anywhere went missing; no count went down.
         let everEarned = Set(world.snapshots.flatMap { $0.coins.events.map(\.id) })
@@ -471,13 +481,13 @@ final class World {
     }
 
     private func place(_ app: AppState) {
-        let owned = app.inventory.owned
+        let owned = app.inventory.copies
         guard !owned.isEmpty else { return }
-        let item = owned[rng.int(owned.count)]
-        if chance(0.2) { app.putAway(item.id); return }
-        let slots = app.inventory.arrangement.slots(for: item)
+        let copy = owned[rng.int(owned.count)]
+        if chance(0.2) { app.putAway(copy.key); return }
+        let slots = app.inventory.arrangement.slots(for: copy.item, key: copy.key)
         guard !slots.isEmpty else { return }
-        app.place(item.id, at: slots[rng.int(slots.count)])
+        app.place(copy.key, at: slots[rng.int(slots.count)])
     }
 
     /// The streak as it really went: every settled day (finished anywhere,

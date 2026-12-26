@@ -24,8 +24,8 @@ private func owned(_ ids: String...) -> Set<String> { Set(ids) }
 
 struct CatalogTests {
     @Test func theBundledCatalogLoads() {
-        #expect(catalog.items.count == 15)
-        #expect(catalog.items.filter { $0.placement == .wall }.count == 6)
+        #expect(catalog.items.count >= 15)
+        #expect(catalog.items.filter { $0.placement == .wall }.count >= 6)
     }
 
     @Test func idsAreUniqueAndEverythingFits() {
@@ -33,7 +33,8 @@ struct CatalogTests {
         for item in catalog.items {
             #expect(item.price > 0)
             #expect(!item.drawing.isEmpty)
-            #expect(!HutArrangement.empty.slots(for: item).isEmpty, "\(item.id) fits nowhere")
+            #expect((item.wear != nil) == (item.placement == .wear))
+            if item.wear == nil { #expect(!HutArrangement.empty.slots(for: item).isEmpty, "\(item.id) fits nowhere") }
             if item.placement == .wall { #expect(item.size.d == 1) }
         }
     }
@@ -48,8 +49,10 @@ struct CatalogTests {
         let c = ItemCatalog(items: [
             good,
             CatalogItem(id: "pot", name: "Another", price: 5, placement: .floor, size: ItemSize(w: 1, d: 1), drawing: "pot"),
-            CatalogItem(id: "wide", name: "Too wide", price: 5, placement: .wall, size: ItemSize(w: 7, d: 1), drawing: "x"),
+            CatalogItem(id: "wide", name: "Too wide", price: 5, placement: .wall, size: ItemSize(w: 9, d: 1), drawing: "x"),
             CatalogItem(id: "deep", name: "Deep wall", price: 5, placement: .wall, size: ItemSize(w: 1, d: 2), drawing: "x"),
+            CatalogItem(id: "pot#2", name: "Hash", price: 5, placement: .floor, drawing: "x"),
+            CatalogItem(id: "hat", name: "No slot", price: 5, placement: .wear, drawing: "x"),
             CatalogItem(id: "free", name: "Free", price: 0, placement: .floor, size: ItemSize(w: 1, d: 1), drawing: "x"),
         ])
         #expect(c.items == [good])
@@ -58,18 +61,20 @@ struct CatalogTests {
 
 struct HutSlotTests {
     @Test func codesRoundTrip() {
-        for slot in HutSlot.all(.floor) + HutSlot.all(.wall) {
+        for slot in HutArea.allCases.flatMap(HutSlot.all) {
             #expect(HutSlot(code: slot.code) == slot)
         }
         #expect(HutSlot(code: "f:2,3") == .floor(col: 2, row: 3))
         #expect(HutSlot(code: "w:4") == .wall(col: 4))
+        #expect(HutSlot(code: "y:7,1") == .yard(col: 7, row: 1))
         #expect(HutSlot(code: "c:1") == nil)
         #expect(HutSlot(code: "f:2") == nil)
     }
 
-    @Test func theGridIsSixBySeven() {
-        #expect(HutSlot.all(.floor).count == 42)
-        #expect(HutSlot.all(.wall).count == 6)
+    @Test func theGrids() {
+        #expect(HutSlot.all(.floor).count == 64)
+        #expect(HutSlot.all(.yard).count == 64)
+        #expect(HutSlot.all(.wall).count == 8)
     }
 }
 
@@ -86,12 +91,12 @@ struct HutLayoutTests {
     @Test func offTheGridOrTheWrongKindIsRefused() {
         let all = Set(catalog.items.map(\.id))
         let hut = HutLayout.empty
-        #expect(hut.placing(item("nest"), at: .floor(col: 5, row: 0), now: t(0), catalog: catalog, owned: all) == nil)
-        #expect(hut.placing(item("nest"), at: .floor(col: 0, row: 6), now: t(0), catalog: catalog, owned: all) == nil)
-        #expect(hut.placing(item("waterfall"), at: .wall(col: 4), now: t(0), catalog: catalog, owned: all) == nil)
+        #expect(hut.placing(item("nest"), at: .floor(col: 7, row: 0), now: t(0), catalog: catalog, owned: all) == nil)
+        #expect(hut.placing(item("nest"), at: .floor(col: 0, row: 7), now: t(0), catalog: catalog, owned: all) == nil)
+        #expect(hut.placing(item("waterfall"), at: .wall(col: 6), now: t(0), catalog: catalog, owned: all) == nil)
         #expect(hut.placing(item("lantern"), at: .floor(col: 0, row: 0), now: t(0), catalog: catalog, owned: all) == nil)
         #expect(hut.placing(item("fern"), at: .wall(col: 0), now: t(0), catalog: catalog, owned: all) == nil)
-        #expect(hut.placing(item("waterfall"), at: .wall(col: 3), now: t(0), catalog: catalog, owned: all) != nil)
+        #expect(hut.placing(item("waterfall"), at: .wall(col: 5), now: t(0), catalog: catalog, owned: all) != nil)
     }
 
     @Test func movingAndPuttingAway() throws {
@@ -164,13 +169,14 @@ struct HutMergeTests {
     }
 
     @Test func onlyAFullHutSendsAnItemToTheTray() {
-        // The wall is the easy one to fill: the waterfall (3 wide) and the
-        // window (2 wide) on one device, the shelf (2 wide) on another, on
-        // the window's slot.
-        let a = place(place(.empty, "waterfall", .wall(col: 0), 10), "window", .wall(col: 3), 11)
+        // The wall is the easy one to fill: the waterfall (3 wide), the
+        // window (2 wide) and two small things on one device, the shelf (2
+        // wide) on another, on the window's slot.
+        let a = place(place(place(place(.empty, "waterfall", .wall(col: 0), 10), "window", .wall(col: 3), 11),
+                            "lantern", .wall(col: 5), 12), "orchids", .wall(col: 6), 13)
         let b = place(.empty, "shelf", .wall(col: 3), 5)
         let wall = a.merged(with: b).arranged(catalog: catalog, owned: all)
-        // The shelf is older and two wide; only slot 5 is free: no room.
+        // The shelf is older and two wide; only slot 7 is free: no room.
         #expect(wall.slot(of: "shelf") == nil)
         #expect(wall.slot(of: "waterfall") == .wall(col: 0))
         #expect(wall.slot(of: "window") == .wall(col: 3))
@@ -227,11 +233,14 @@ struct PurchaseTests {
         #expect(player.inventory.isOwned("nest"))
     }
 
-    @Test func eachItemIsSoldOnce() {
+    @Test func furnitureIsSoldUpToItsLimit() {
         let player = record(rich())
-        #expect(player.buy("fern", today: today) == .bought)
+        for n in 1...6 {
+            #expect(player.buy("fern", today: today) == .bought)
+            #expect(player.inventory.count("fern") == n)
+        }
         #expect(player.buy("fern", today: today) == .owned)
-        #expect(player.balance == 465)
+        #expect(player.balance == 500 - 6 * 35)
     }
 
     @Test func refusesWhatYouCanNotAffordOrNobodySells() {
@@ -254,23 +263,44 @@ struct PurchaseTests {
         #expect(player.inventory.owned.map(\.id) == ["bench", "nest"])
     }
 
-    @Test func aDuplicateFromAMergeIsRefundedOnce() {
-        let base = CoinLedger([CoinEvent(id: "d:1", amount: 300, at: today)])
-        let a = base.spend(item: "nest", price: 180, at: today, id: "b:a")!
-        let b = base.spend(item: "nest", price: 180, at: "2026-09-26", id: "b:b")!
+    /// Two devices each buy up to a limit offline: what is past it comes back.
+    @Test func copiesPastTheLimitAreRefundedOnce() {
+        let base = CoinLedger([CoinEvent(id: "d:1", amount: 1000, at: today)])
+        func buying(_ ids: [String], at day: String) -> CoinLedger {
+            ids.reduce(base) { $0.spend(item: "fern", price: 35, at: day, id: "b:\($1)")! }
+        }
+        let a = buying(["a1", "a2", "a3", "a4"], at: today), b = buying(["b1", "b2", "b3", "b4"], at: "2026-09-26")
         let one = record(), two = record()
         one.mergeCoins(a); one.mergeCoins(b)
         two.mergeCoins(b); two.mergeCoins(a)
         #expect(one.coins == two.coins)
-        #expect(one.balance == 120)
-        #expect(one.coins.contains("r:b:b"))
-        #expect(!one.coins.contains("r:b:a"))
-        #expect(one.inventory.owned.map(\.id) == ["nest"])
-        // Merging again, either way, pays nothing more.
+        #expect(one.inventory.count("fern") == 6)
+        #expect(one.balance == 1000 - 6 * 35)
+        #expect(one.coins.contains("r:b:b3") && one.coins.contains("r:b:b4") && !one.coins.contains("r:b:b2"))
         one.mergeCoins(two.coins)
-        two.mergeCoins(one.coins)
-        #expect(one.balance == 120)
-        #expect(one.coins == two.coins)
+        #expect(one.balance == 1000 - 6 * 35)
+        #expect(one.buy("fern", today: today) == .owned)
+    }
+
+    /// Envelope 7 refunded every second copy. Those stay refunded, stay
+    /// uncounted, and don't use up the limit.
+    @Test func anOldRefundIsNotACopy() {
+        let ledger = CoinLedger([CoinEvent(id: "d:1", amount: 1000, at: today)])
+            .spend(item: "fern", price: 35, at: today, id: "b:a")!
+            .spend(item: "fern", price: 35, at: today, id: "b:b")!
+            .adding([CoinEvent(id: "r:b:b", amount: 35, at: today)]).ledger
+        let player = record()
+        player.mergeCoins(ledger)
+        #expect(player.inventory.count("fern") == 1)
+        for _ in 2...6 { #expect(player.buy("fern", today: today) == .bought) }
+        player.mergeCoins(ledger)
+        #expect(player.inventory.count("fern") == 6)
+        #expect(player.balance == 1000 - 6 * 35)
+    }
+
+    @Test func anItemTheCatalogDoesNotKnowIsNeverRefunded() {
+        let events = (0..<9).map { CoinEvent(id: "b:\($0)", amount: -5, at: today, item: "hologram") }
+        #expect(CoinLedger(events).refundingDuplicates() == CoinLedger(events))
     }
 
     @Test func placingGoesThroughTheRecordAndPersists() {
@@ -326,5 +356,178 @@ struct HutPersistenceTests {
         // An unknown item, on a slot kind this build doesn't know, survives
         // a round trip.
         #expect(PersistedState.decode(state.encoded()).hut.entries["hammock"]?.slot == "x:9")
+    }
+}
+
+/// Several of one thing (WORLD-PLAN §3.2): each copy is placed on its own.
+@MainActor
+struct CopyTests {
+    @Test func keys() {
+        #expect(CopyKey.key("fern", 1) == "fern")
+        #expect(CopyKey.key("fern", 3) == "fern#3")
+        #expect(CopyKey.item("fern#3") == "fern")
+        #expect(CopyKey.item("fern") == "fern")
+        #expect(CopyKey.number("fern#3") == 3)
+        #expect(CopyKey.number("fern") == 1)
+    }
+
+    @Test func eachCopyHasItsOwnPlace() {
+        var state = PersistedState.empty
+        state.coins = ledger(owning: ["fern", "fern"])
+        let player = PlayerRecord(store: InMemoryStore(state))
+        #expect(player.inventory.stored.map(\.key) == ["fern", "fern#2"])
+        #expect(player.place("fern", at: .floor(col: 0, row: 0), now: t(0)))
+        #expect(!player.place("fern#2", at: .floor(col: 0, row: 0), now: t(1)))
+        #expect(player.place("fern#2", at: .yard(col: 0, row: 0), now: t(1)))
+        #expect(!player.place("fern#3", at: .floor(col: 1, row: 0), now: t(1)))
+        #expect(player.inventory.arrangement.slot(of: "fern#2") == .yard(col: 0, row: 0))
+        player.putAway("fern", now: t(2))
+        #expect(player.inventory.stored.map(\.key) == ["fern"])
+        #expect(player.inventory.placed.map(\.key) == ["fern#2"])
+    }
+}
+
+struct LayerTests {
+    let all = Set(catalog.items.map(\.id))
+
+    @Test func thingsStandOnMats() throws {
+        let mat = try #require(HutLayout.empty.placing(item("mat"), at: .floor(col: 0, row: 0), now: t(0), catalog: catalog, owned: all))
+        let both = try #require(mat.placing(item("fern"), at: .floor(col: 1, row: 0), now: t(1), catalog: catalog, owned: all))
+        let hut = both.arranged(catalog: catalog, owned: all)
+        #expect(hut.placements.count == 2)
+        #expect(hut.standing(at: .floor(col: 0, row: 0)) == nil)
+        #expect(hut.standing(at: .floor(col: 1, row: 0)) == "fern")
+        #expect(HutMap(hut).isBlocked(HutTile(col: 1, row: 0)))
+        #expect(!HutMap(hut).isBlocked(HutTile(col: 0, row: 0)))
+    }
+
+    @Test func nearestPrefersTheSameAreaAndKeepsOffYourApe() {
+        let hut = HutArrangement.empty
+        #expect(hut.nearest(item("fern"), to: .yard(col: 3, row: 3)) == .yard(col: 3, row: 3))
+        let beside = hut.nearest(item("fern"), to: .yard(col: 3, row: 3), avoiding: HutTile(.yard(col: 3, row: 3)))
+        #expect(beside == .yard(col: 3, row: 2))
+        #expect(hut.nearest(item("lantern"), to: .yard(col: 3, row: 3))?.area == .wall)
+    }
+
+    @Test func aWildSlotIsNotACrash() {
+        let hut = HutLayout(["nest": .init(slot: "f:\(Int.max),\(Int.max)", at: 1), "fern": .init(slot: "y:-1,0", at: 1)])
+        #expect(hut.arranged(catalog: catalog, owned: all).placements.isEmpty)
+    }
+}
+
+struct HutPathTests {
+    private func map(_ things: [(String, HutSlot)]) -> (HutArrangement, HutMap) {
+        let all = Set(catalog.items.map(\.id)).union((2...6).map { "stone#\($0)" })
+        var hut = HutLayout.empty
+        for (key, slot) in things {
+            hut = hut.placing(item(CopyKey.item(key)), key: key, at: slot, now: t(0), catalog: catalog, owned: all)!
+        }
+        let arranged = hut.arranged(catalog: catalog, owned: all)
+        return (arranged, HutMap(arranged))
+    }
+
+    @Test func throughTheDoorToTheYard() {
+        let (_, map) = map([])
+        let path = map.path(from: HutTile(col: 0, row: 0), to: HutTile(.yard(col: 7, row: 7))!)
+        #expect(path.last == HutTile(.yard(col: 7, row: 7)))
+        #expect(path.filter(\.isDoor).count == 1)
+        #expect(map.path(from: .door, to: .door).isEmpty)
+        #expect(HutTile.all.count == 64 + 2 + 64)
+    }
+
+    @Test func aroundFurniture() {
+        let (_, map) = map([("nest", .floor(col: 3, row: 3))])
+        let path = map.path(from: HutTile(col: 3, row: 6), to: HutTile(col: 3, row: 1))
+        #expect(path.last == HutTile(col: 3, row: 1))
+        #expect(!path.contains(where: map.isBlocked))
+    }
+
+    @Test func boxedInStillGetsOut() {
+        // A corner shut in by three stones.
+        let (_, map) = map([("stone", .floor(col: 1, row: 0)), ("stone#2", .floor(col: 1, row: 1)), ("stone#3", .floor(col: 0, row: 1))])
+        let path = map.path(from: HutTile(col: 0, row: 0), to: .door)
+        #expect(path.last == .door)
+        #expect(path.filter(map.isBlocked).count == 1)
+    }
+
+    @Test func approachStandsBesideWhatItUses() throws {
+        let (hut, map) = map([("nest", .floor(col: 3, row: 3)), ("lantern", .wall(col: 5))])
+        let nest = try #require(hut.placements.first { $0.key == "nest" })
+        #expect([3, 4].contains(map.approach(nest, from: HutTile(col: 3, row: 7)).col))
+        #expect(map.approach(nest, from: HutTile(col: 3, row: 7)).row == 5)
+        let lantern = try #require(hut.placements.first { $0.key == "lantern" })
+        #expect(map.approach(lantern, from: .door) == HutTile(col: 5, row: 0))
+    }
+
+    @Test func stepsOffWhatLandsOnIt() {
+        let (_, map) = map([("fern", .floor(col: 2, row: 2))])
+        let step = map.nearestFree(HutTile(col: 2, row: 2))
+        #expect(!map.isBlocked(step))
+        #expect(max(abs(step.col - 2), abs(step.row - 2)) == 1)
+        #expect(map.nearestFree(.door) == .door)
+    }
+}
+
+private let wardrobe = ItemCatalog(items: [
+    CatalogItem(id: "hat", name: "Hat", price: 60, placement: .wear, drawing: "hat", wear: .head),
+    CatalogItem(id: "crown", name: "Crown", price: 90, placement: .wear, drawing: "crown", wear: .head),
+    CatalogItem(id: "beads", name: "Beads", price: 50, placement: .wear, drawing: "beads", wear: .neck),
+])
+
+@MainActor
+struct OutfitTests {
+    private func record(_ store: InMemoryStore) -> PlayerRecord { PlayerRecord(store: store, catalog: wardrobe) }
+
+    private func rich() -> InMemoryStore {
+        var s = PersistedState.empty
+        s.coins = CoinLedger([CoinEvent(id: "d:1", amount: 500, at: today)])
+        return InMemoryStore(s)
+    }
+
+    @Test func oneToASlotAndOneOfEach() {
+        let store = rich(), player = record(store)
+        #expect(!player.wear("hat", now: t(0)))
+        #expect(player.buy("hat", today: today) == .bought)
+        #expect(player.buy("hat", today: today) == .owned)
+        #expect(player.buy("crown", today: today) == .bought)
+        #expect(player.buy("beads", today: today) == .bought)
+        #expect(player.wear("hat", now: t(0)) && player.wear("beads", now: t(0)) && player.wear("crown", now: t(1)))
+        #expect(player.inventory.worn.mapValues(\.id) == [.head: "crown", .neck: "beads"])
+        #expect(player.inventory.stored.isEmpty)
+        #expect(player.inventory.wardrobe.map(\.id) == ["hat", "crown", "beads"])
+        #expect(!player.place("hat", at: .floor(col: 0, row: 0), now: t(1)))
+        player.takeOff(.head, now: t(2))
+        #expect(record(store).inventory.worn.mapValues(\.id) == [.neck: "beads"])
+    }
+
+    @Test func theNewerChoiceWinsPerSlot() {
+        let a = Outfit.empty.setting(.head, to: "hat", now: t(1)).setting(.neck, to: "beads", now: t(5))
+        let b = Outfit.empty.setting(.head, to: "crown", now: t(2)).setting(.neck, to: nil, now: t(3))
+        let merged = a.merged(with: b)
+        #expect(merged == b.merged(with: a))
+        #expect(merged.merged(with: a) == merged)
+        #expect(merged.worn(catalog: wardrobe, owned: ["crown", "beads"]).mapValues(\.id) == [.head: "crown", .neck: "beads"])
+        // Something not owned here, or in the wrong slot, doesn't show.
+        #expect(merged.worn(catalog: wardrobe, owned: ["beads"]).count == 1)
+        #expect(Outfit(["neck": .init(item: "hat", at: 1)]).worn(catalog: wardrobe, owned: ["hat"]).isEmpty)
+    }
+
+    @Test func aV7RecordKeepsItsFurnitureWhereItWas() {
+        let raw = #"{"v":7,"streak":{"count":3,"max":3,"lastPlayedKey":"2026-09-24"},"played":{},"coins":[{"id":"d:9","amount":500,"at":"2026-09-24"},{"id":"b:x","amount":-35,"at":"2026-09-24","item":"fern"},{"id":"b:y","amount":-80,"at":"2026-09-24","item":"lantern"}],"hut":{"fern":{"slot":"f:5,6","at":4},"lantern":{"slot":"w:5","at":4}}}"#
+        let state = PersistedState.decode(Data(raw.utf8))
+        #expect(state.v == 8)
+        #expect(state.outfit == .empty)
+        let player = PlayerRecord(store: InMemoryStore(state))
+        #expect(player.inventory.arrangement.slot(of: "fern") == .floor(col: 5, row: 6))
+        #expect(player.inventory.arrangement.slot(of: "lantern") == .wall(col: 5))
+    }
+
+    @Test func garbageIsDroppedOnItsOwn() {
+        let base = #""v":8,"streak":{"count":3,"max":3,"lastPlayedKey":"2026-09-24"},"played":{}"#
+        let bad = PersistedState.decode(Data("{\(base),\"outfit\":[1]}".utf8))
+        #expect(bad.outfit == .empty && bad.streak.count == 3)
+        let mixed = PersistedState.decode(Data("{\(base),\"outfit\":{\"head\":{\"item\":\"hat\",\"at\":2},\"neck\":{\"item\":7,\"at\":2},\"tail\":{\"item\":\"bow\",\"at\":1}}}".utf8))
+        #expect(Set(mixed.outfit.entries.keys) == ["head", "tail"])
+        #expect(PersistedState.decode(mixed.encoded()) == mixed)
     }
 }

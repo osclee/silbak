@@ -180,14 +180,24 @@ public final class AppState {
         player.buy(id, today: clock.todayKey())
     }
 
-    /// Places or moves an owned item in the hut, timestamped now.
+    /// Places or moves an owned copy in the hut, timestamped now.
     @discardableResult
-    public func place(_ id: String, at slot: HutSlot) -> Bool {
-        player.place(id, at: slot, now: clock.now())
+    public func place(_ key: String, at slot: HutSlot) -> Bool {
+        player.place(key, at: slot, now: clock.now())
     }
 
-    public func putAway(_ id: String) {
-        player.putAway(id, now: clock.now())
+    public func putAway(_ key: String) {
+        player.putAway(key, now: clock.now())
+    }
+
+    /// Puts an owned wearable on your ape.
+    @discardableResult
+    public func wear(_ id: String) -> Bool {
+        player.wear(id, now: clock.now())
+    }
+
+    public func takeOff(_ slot: WearSlot) {
+        player.takeOff(slot, now: clock.now())
     }
 
     /// Picks or changes your ape's build, stamped now.

@@ -4,9 +4,10 @@ import SilbakEngine
 /// as the troop, its traits grown from the lifetime counters rather than
 /// rolled. The build is yours to pick; the rest is earned:
 ///
-/// - **Age** from dailies played, won or lost.
+/// - **Age**: full-grown from the first day, so what it wears fits and shows
+///   (decided 2026-12-26), then an elder from dailies played, won or lost.
 /// - **Silver** from solves in par or fewer, never past what the age allows
-///   (`Age.silverCap`, the troop's own rule), so it rises as the ape ages.
+///   (`Age.silverCap`, the troop's own rule).
 /// - **The scar** from a daily solved on its last guess.
 ///
 /// Nothing here goes down: the counters only grow, so a loss or a broken
@@ -34,15 +35,15 @@ public struct PlayerApe: Equatable, Sendable {
         )
     }
 
-    /// Dailies played to reach each age (WORLD-PLAN §8 #2, decided
-    /// 2026-12-06). A new player's ape is a juvenile.
-    public static let ageSteps: [(age: Age, played: Int)] = [(.subadult, 14), (.prime, 60), (.elder, 200)]
+    /// Dailies played to reach each age (WORLD-PLAN §8 #2). A new player's
+    /// ape is prime: the juvenile and subadult steps went with the clothes.
+    public static let ageSteps: [(age: Age, played: Int)] = [(.elder, 200)]
 
     /// Solves at or under par to reach each silver, before the age cap.
     public static let silverSteps: [(silver: Silver, atOrUnderPar: Int)] = [(.flecked, 3), (.partSilver, 12), (.full, 40)]
 
     public static func age(played: Int) -> Age {
-        ageSteps.last { played >= $0.played }?.age ?? .juvenile
+        ageSteps.last { played >= $0.played }?.age ?? .prime
     }
 
     public static func silver(atOrUnderPar: Int, age: Age) -> Silver {

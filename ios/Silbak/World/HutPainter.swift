@@ -60,7 +60,7 @@ struct HutGeometry: Equatable {
     /// on the wall the item's whole hanging box.
     func rect(_ slot: HutSlot, size: ItemSize = ItemSize(w: 1, d: 1)) -> CGRect {
         switch slot {
-        case .floor(let c, let r):
+        case .floor(let c, let r), .yard(let c, let r):
             return CGRect(x: floor.minX + CGFloat(c) * tileWidth, y: floor.minY + CGFloat(r) * tileDepth,
                           width: CGFloat(size.w) * tileWidth, height: CGFloat(size.d) * tileDepth)
         case .wall(let c):
@@ -92,7 +92,7 @@ struct HutGeometry: Equatable {
         let row = item.placement == .wall ? -1
             : min(max(0, (foot.y - height - floor.minY) / tileDepth), CGFloat(HutGrid.rows - item.size.d))
         func away(_ s: HutSlot) -> CGFloat { hypot(CGFloat(s.col) - col, CGFloat(s.row) - row) }
-        if let nearest = arrangement.slots(for: item).min(by: { away($0) < away($1) }), away(nearest) <= 0.95 {
+        if let nearest = arrangement.slots(for: item).filter({ $0.area != .yard }).min(by: { away($0) < away($1) }), away(nearest) <= 0.95 {
             return (nearest, true)
         }
         let c = Int(col.rounded())

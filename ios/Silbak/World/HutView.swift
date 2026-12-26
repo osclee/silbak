@@ -152,7 +152,7 @@ struct HutView: View {
                 heading("Inventory empty")
             } else {
                 heading("Your inventory")
-                HutTray(items: inventory.stored, drag: drag)
+                HutTray(items: inventory.stored.map(\.item), drag: drag)
             }
         }
         .padding(Theme.space3)
@@ -191,6 +191,7 @@ struct HutView: View {
 func hutSpotName(_ slot: HutSlot) -> String {
     switch slot {
     case .floor(let c, let r): "Floor, row \(r + 1), column \(c + 1)"
+    case .yard(let c, let r): "Yard, row \(r + 1), column \(c + 1)"
     case .wall(let c): "Wall, spot \(c + 1)"
     }
 }
@@ -210,7 +211,7 @@ private struct HutControls: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.space2) {
                 Menu {
-                    ForEach(inventory.stored) { item in
+                    ForEach(inventory.stored.map(\.item)) { item in
                         Menu(item.name) { spots(for: item) { place(item, $0) } }
                     }
                 } label: {
@@ -249,7 +250,7 @@ private struct HutControls: View {
 
     @ViewBuilder
     private func spots(for item: CatalogItem, except current: HutSlot? = nil, pick: @escaping (HutSlot) -> Void) -> some View {
-        let slots = inventory.arrangement.slots(for: item).filter { $0 != current }
+        let slots = inventory.arrangement.slots(for: item).filter { $0 != current && $0.area != .yard }
         if slots.isEmpty {
             Text("No room for it")
         }

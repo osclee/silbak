@@ -96,6 +96,8 @@ struct Purse: View {
 func footprint(_ item: CatalogItem) -> String {
     switch item.placement {
     case .floor: "Floor · \(item.size.w)×\(item.size.d)"
+    case .yard: "Yard · \(item.size.w)×\(item.size.d)"
+    case .wear: "To wear"
     case .wall: item.size.w == 1 ? "Wall · 1 wide" : "Wall · \(item.size.w) wide"
     }
 }
@@ -104,6 +106,8 @@ func footprint(_ item: CatalogItem) -> String {
 func spokenFootprint(_ item: CatalogItem) -> String {
     switch item.placement {
     case .floor: "for the floor, \(item.size.w) by \(item.size.d) tiles"
+    case .yard: "for the yard, \(item.size.w) by \(item.size.d) tiles"
+    case .wear: "for your ape to wear"
     case .wall: "for the wall, \(item.size.w) wide"
     }
 }

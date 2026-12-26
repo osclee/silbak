@@ -135,7 +135,7 @@ final class HutScene: SKScene {
             let r = g.rect(p.slot, size: p.item.size)
             body.position = sk(g.foot(p.item, at: p.slot))
             switch p.slot {
-            case .floor:
+            case .floor, .yard:
                 body.zPosition = depth(r.maxY)
                 let s = CGSize(width: r.width * 0.86, height: min(r.height * 0.7, g.tileDepth * 1.2))
                 shadow.texture = WorldAtlas.shared.shadow(size: s, scale: renderScale)
@@ -187,7 +187,7 @@ final class HutScene: SKScene {
     func aim(_ item: CatalogItem, at landing: (slot: HutSlot, fits: Bool)?) {
         guard let g = geometry, let landing else { ghost.isHidden = true; return }
         let r = g.rect(landing.slot, size: item.size)
-        let rect = landing.slot.placement == .wall ? r.insetBy(dx: 0, dy: g.tileDepth * 0.15) : r
+        let rect = landing.slot.area == .wall ? r.insetBy(dx: 0, dy: g.tileDepth * 0.15) : r
         ghost.texture = outline(rect.size, fits: landing.fits)
         ghost.size = rect.size
         ghost.position = sk(CGPoint(x: rect.minX, y: rect.maxY))

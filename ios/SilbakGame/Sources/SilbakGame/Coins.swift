@@ -99,7 +99,8 @@ public struct CoinLedger: Codable, Equatable, Sendable {
         return result.added.isEmpty ? nil : result.ledger
     }
 
-    /// Everything bought, with how many of each. Derived from the spends, so
+    /// Everything ever bought, with how many times, refunded or not (`copies`
+    /// is what you own). Derived from the spends, so
     /// there's no separate list to drift — and nothing here ever shrinks, a
     /// negative balance included (W13).
     public var items: [String: Int] {
@@ -108,20 +109,32 @@ public struct CoinLedger: Codable, Equatable, Sendable {
         }
     }
 
-    /// Refunds for items bought twice (WORLD-PLAN §3.2, decided 2026-12-06).
-    /// The trader sells each item once, but two devices offline can each buy
-    /// it, and the union keeps both spends. Each later spend of an item —
-    /// after the earliest by `(at, id)` — gets a refund `r:<its id>` for what
-    /// it cost, dated as it was. The events depend only on the spends, so
-    /// every device makes the same ones and the union pays each once. The
-    /// item stays owned (W13).
-    public func refundingDuplicates() -> CoinLedger {
-        var byItem: [String: [CoinEvent]] = [:]
-        for event in events where event.isSpend {
-            if let item = event.item { byItem[item, default: []].append(event) }
+    /// How many of each item you own: its spends, less the refunded ones.
+    /// Never none of something bought (W13).
+    public var copies: [String: Int] {
+        unrefundedSpends.mapValues { max(1, $0.count) }
+    }
+
+    private var unrefundedSpends: [String: [CoinEvent]] {
+        let refunded = Set(events.lazy.map(\.id).filter { $0.hasPrefix(Self.refundPrefix) })
+        return events.reduce(into: [:]) { spends, event in
+            guard event.isSpend, let item = event.item else { return }
+            spends[item, default: []] += refunded.contains(Self.refundPrefix + event.id) ? [] : [event]
         }
-        let refunds = byItem.values.flatMap { spends in
-            spends.sorted { ($0.at, $0.id) < ($1.at, $1.id) }.dropFirst().map {
+    }
+
+    /// Refunds for copies past an item's limit (WORLD-PLAN §3.2). The trader
+    /// stops selling at the limit, but two devices offline can each buy up
+    /// to it, and the union keeps every spend. Each spend past the first
+    /// `copyLimit` by `(at, id)`, not counting any already refunded, gets a
+    /// refund `r:<its id>` for what it cost, dated as it was. The events
+    /// depend only on the ledger, so every device makes the same ones and
+    /// the union pays each once. An item the catalog doesn't know is left
+    /// alone: a newer build that sells it will settle it.
+    public func refundingDuplicates(catalog: ItemCatalog = .standard) -> CoinLedger {
+        let refunds = unrefundedSpends.flatMap { item, spends -> [CoinEvent] in
+            guard let limit = catalog[item]?.copyLimit, spends.count > limit else { return [] }
+            return spends.sorted { ($0.at, $0.id) < ($1.at, $1.id) }.dropFirst(limit).map {
                 CoinEvent(id: Self.refundPrefix + $0.id, amount: -$0.amount, at: $0.at)
             }
         }

@@ -35,15 +35,16 @@ enum ItemArt {
     static func box(_ item: CatalogItem) -> CGSize {
         let w = CGFloat(item.size.w) * tile.width
         switch item.placement {
-        case .floor: return CGSize(width: w, height: CGFloat(item.size.d) * tile.height + rise(item.drawing))
+        case .floor, .yard: return CGSize(width: w, height: CGFloat(item.size.d) * tile.height + rise(item.drawing))
         case .wall: return CGSize(width: w, height: wallHeight)
+        case .wear: return CGSize(width: 54, height: 54)
         }
     }
 
     /// The tiles a floor item stands on, in its box.
     static func footprint(_ item: CatalogItem) -> CGRect {
         let box = box(item)
-        let d = item.placement == .floor ? CGFloat(item.size.d) * tile.height : box.height
+        let d = item.placement == .floor || item.placement == .yard ? CGFloat(item.size.d) * tile.height : box.height
         return CGRect(x: 0, y: box.height - d, width: box.width, height: d)
     }
 
