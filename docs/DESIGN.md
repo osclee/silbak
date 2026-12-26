@@ -2,7 +2,9 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.26 · Owner: Oz · Last updated: 2026-12-24
+Status: draft v0.28 · Owner: Oz · Last updated: 2026-12-26
+
+> **v0.28 changelog:** on iOS the hut is bigger and your ape lives in it (`WORLD-PLAN.md` phase 7, W16–W18). The floor is 8 × 8 with 8 wall slots, and outside the door is a fenced 8 × 8 yard. Tap the ground to walk, tap an item to use it, drag an item to move it. What isn't out is in a bag in the corner. Furniture can be bought up to six times. Your ape is full-grown from the first day. See §6, "The hut and its items", and §7, "iOS".
 
 > **v0.27 changelog:** on iOS the board's navigation bar holds the wordmark alone (the troop, date, forage and challenge line under it was cut off on phones); the hut's tray is now called the inventory and has no hint text; a visitor's sheet has no quoted line; the trader's "Buy for N" buys without asking to confirm; and today's troop sits a little lower in the clearing. See §7, "iOS".
 
@@ -530,11 +532,12 @@ The clearing is a gorilla's rainforest: a light, trodden place cut out of thick 
 
 ### The hut and its items (v0.20)
 
-The hut's inside is seen from the clearing's three-quarter angle, on one screen (`ios/Silbak/World/HutPainter.swift`). It is drawn by the same rules as the clearing's objects, baked once per size:
+The hut's inside is seen from the clearing's three-quarter angle, with its fenced yard below it (`ios/Silbak/World/HutPainter.swift`). It is drawn by the same rules as the clearing's objects, baked once per size:
 
-- **The room.** A leaf eave hangs across the top. Under it is a woven back wall between bamboo posts, then a split-bamboo floor of three slats to a tile, in deeper shade at the back and the right. A deck, a threshold beam and two posts frame the open doorway at the bottom, with a light wooden step in the gap.
-- **The grid.** Tile seams show only while an item is in hand. Each line is a `--paper` rule over a dark underline, so the rows read against the slat seams. Where the item would land gets a `--paper` outline, and so does the tray when letting go would put it away. A spot it doesn't fit gets a dashed mist outline. Neither is ever banana.
-- **Your ape** stands in the doorway below the floor, drawn larger than in the clearing to match the closer view.
+- **The room.** A leaf eave hangs across the top. Under it is a woven back wall between bamboo posts, then a split-bamboo floor of three slats to a tile, in deeper shade at the back and the right. A low threshold beam and two posts frame the open doorway, with a light wooden step in the gap and a strip of porch outside.
+- **The yard** (v0.28) is the clearing's grass with a worn way to a lattice gate, bamboo fences, and the clearing's understory past them.
+- **The grid.** Tile seams show only while an item is in hand. Each line is a `--paper` rule over a dark underline, so the rows read against the slat seams. Where the item would land gets a `--paper` outline, and so does the bag when letting go would put it away. A spot it doesn't fit gets a dashed mist outline. Neither is ever banana.
+- **Your ape** walks the floor and the yard, drawn larger than in the clearing to match the closer view.
 - **The mirror** stands left of the door, a field-station mirror in a bamboo frame.
 
 **The items** (`ItemPainter.swift`) follow the figure's rules:
@@ -754,11 +757,11 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - **Buying.** Tapping a card opens a panel with "Buy for N". That buys at once, with no confirmation. Once bought, a success haptic plays and the panel offers "Place it in your hut".
   - **States.** Owned items read "Owned". Prices you can't afford are dimmed. A negative balance after a sync shows why buying is closed.
   - **Colour.** Nothing is banana, the coins included.
-- **The hut** (v0.20, §6 "The hut and its items"). The inventory is a relief card under the scene, headed "Your inventory", or "Inventory empty" when everything you own is placed, with no hint text:
-  - **The inventory** shows everything you own that isn't in the hut, in one row or two. It never scrolls, so a press on an item can drag it in any direction.
-  - **Dragging** (v0.25). Press an item and it lifts at once, swelling 4%, and follows the finger from where it was grabbed. The same drag moves it around the hut, takes it from the inventory into the hut, or puts it back. There is nothing to select first and no button. It lands on the nearest spot it fits, within about a tile. Let go anywhere else and it flies back to where it was.
-  - **The mirror** opens the build picker, which here can be closed.
-  - **Haptics.** A selection tick when an item lifts and a light tap when an item lands.
+- **The hut** (v0.28, §6 "The hut and its items"). The scene fills the screen, with no edit mode; the controls are the table in `WORLD-PLAN.md` §5.5:
+  - **The bag** is a relief button in the bottom right with a count of what isn't out. It opens a drawer with Floor, Wall and Yard chips and pages of things, copies stacked with "×n". A sideways drag turns the page, any other drag lifts the thing, and a tap puts it near your ape.
+  - **Putting away** is a drag onto the bag, open or closed. It gets a `--paper` outline when letting go would do it.
+  - **An empty bag** says where things come from if you own nothing yet, and otherwise only that nothing is in it.
+  - **Your ape or the mirror** opens the build picker. The gate walks out to the clearing.
 - **Forage** (v0.21, `WORLD-PLAN.md` §4). Practice troops, as many as you like:
   - **The picker.** A sheet headed "Forage" with your balance, a line saying practice never touches your streak, and today's pay in a mono label: "2 of 5 paid today · 2 coins a solve", or "Today's 5 are paid · troops still play, for practice". Then a relief card per difficulty with its name, a line ("Nearly deducible, like a Monday") and its par. Nothing is greyed once the cap is reached.
   - **One troop at a time.** An unfinished troop gets a bark Resume card at the top ("1 guess in · par 4"). Choosing a difficulty over a troop you've guessed on asks "Leave this troop? It pays nothing."; an untouched troop is just replaced.

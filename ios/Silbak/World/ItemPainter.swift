@@ -41,6 +41,17 @@ enum ItemArt {
         }
     }
 
+    /// Where your ape's haunches go on an item it uses, in the item's box:
+    /// one point to a seat, or the middle of its footprint.
+    static func seats(_ item: CatalogItem) -> [CGPoint] {
+        switch ItemDrawing(rawValue: item.drawing) {
+        case .stone: [CGPoint(x: 27, y: 37)]
+        case .bench: [CGPoint(x: 30, y: 47), CGPoint(x: 78, y: 47)]
+        case .nest: [CGPoint(x: 54, y: 76)]
+        default: [CGPoint(x: footprint(item).midX, y: footprint(item).midY)]
+        }
+    }
+
     /// The tiles a floor item stands on, in its box.
     static func footprint(_ item: CatalogItem) -> CGRect {
         let box = box(item)

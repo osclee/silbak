@@ -331,34 +331,58 @@ and OR-ing `lastBanana`; `build` takes the most recent choice, by the
 
 ### 5.5 The hut
 
-One screen, seen the same way as the clearing (built in phase 4):
+A hut and its yard, seen the same way as the clearing (phase 4 built one fixed
+screen; phase 7 made it this, W16). It is as wide as the screen and a little taller, so
+the camera follows your ape up and down.
 
-- **The back wall** is woven, between bamboo posts, with 6 wall slots under the leaf
-  eave. It holds jungle things plus a few from the field station: orchids, a woven
-  hanging, a lantern, a gourd shelf, a canopy window, a waterfall view.
-- **The floor** is split bamboo, 6 columns × 7 rows of tiles. Placement snaps to whole
-  tiles and slots, and items never overlap.
-- **Dragging** (changed 2026-12-24; it was tap a spot then pick from the tray, and
-  long-press to move). Press an item and drag it: around the hut, from the tray into
-  the hut, or back to the tray. Nothing is selected first and there are no buttons. An
-  outline snaps to the nearest spot it fits: `paper` where it fits, mist and dashed
-  where it doesn't. Letting go anywhere else sends it back.
-- **The tray** shows every stored item at once, in one row or two, and doesn't scroll,
-  so a drag can start in any direction.
-- **Your ape** stands in the doorway below the grid, so every tile can be placed on.
+- **The back wall** is woven, between bamboo posts, with 8 wall slots under the leaf
+  eave. **The floor** is split bamboo, 8 × 8 tiles.
+- **The doorway** is a row of its own between the floor and the yard: a low beam with
+  the door in the middle, and a strip of porch where the mirror stands.
+- **The yard** is 8 × 8 tiles of the clearing's grass, fenced, with a worn way from the
+  door to a gate. Floor things can go out there. Yard things never come in.
+- **Placement** snaps to whole tiles and slots. Standing things never overlap. Mats and
+  rugs lie flat: your ape walks on them and things stand on top.
+- **There is no edit mode** (W16):
+
+  | You do | It does |
+  |---|---|
+  | Tap open ground | Your ape walks there, round the furniture |
+  | Drag from open ground | Steers it, as in the clearing |
+  | Tap an item | It walks over and uses it |
+  | Drag an item | Moves it. Held near the top or bottom edge, the view scrolls |
+  | Drag an item to the bag | Puts it away |
+  | Tap an item in the bag | Puts it at the nearest free spot to your ape |
+  | Drag an item out of the bag | Puts it where you let go |
+  | Tap your ape or the mirror | Opens the mirror |
+  | Tap the gate | Walks out to the clearing |
+
+- **Dragging** shows the grid and an outline that snaps to the nearest spot it fits:
+  `paper` where it fits, mist and dashed where it doesn't. Letting go anywhere else
+  sends it back.
+- **Using things.** An item with a `use` is sat or lain on. Your ape walks up to
+  anything else and faces it, and it wobbles.
+- **Never stuck.** Furniture is dear to cross, not impossible, so a boxed-in ape
+  squeezes through. Something put down on your ape makes it step aside, and moving what
+  it sits on makes it get up.
+- **The bag** is a button in the corner with a count, so the scene keeps the full
+  height. It opens a drawer with Floor, Wall and Yard chips and pages of stacks. A
+  sideways drag turns the page and any other drag lifts the thing under it.
 - **The mirror** is a field-station mirror in a bamboo frame, left of the door. It
   opens the build picker, which here can be dismissed.
-- **The layout** is `HutLayout`: one entry per item (§3.2), not a map from slots.
+- **The layout** is `HutLayout`: one entry per copy (§3.2), not a map from slots.
   `arranged` turns it into the placements shown.
-- **The catalog** is `SilbakGame/Resources/items.json`: 15 items, one of each. The
-  ids, prices and sizes are in phase 4 below.
+- **The catalog** is `SilbakGame/Resources/items.json`: 15 items, up to 6 of
+  each (W17). The ids, prices and sizes are in phase 4 below.
 - **Accessibility.** The scene is hidden from VoiceOver. Under VoiceOver or Switch
-  Control, plain controls replace the tray:
+  Control, plain controls replace the bag:
   - "Place an item", which picks an item and then a spot from the list of spots
     where it fits;
-  - each placed item, with "Move" and "Put away";
+  - each placed item, with "Sit on", "Lie on" or "Look at", "Move" and "Put away".
+    Spots are listed by area, then row, then column;
   - the mirror.
-  Each change is announced. Reduce Motion drops the lift's swell and the idle bob.
+  Each change is announced. Under Reduce Motion your ape is where it is
+  going at once, and the lift's swell, the wobble, the eased scroll and the idle bob go.
 
 ### 5.6 Primates and challenges
 
@@ -854,6 +878,22 @@ What the plan called for:
     the scar, and no banana. The other cells were not looked through one by one.
     The sheet's age picker still offers "juvenile" for visitors, which shows
     nothing.
+
+### Phase 7: A bigger hut, a yard and clothes
+
+Decided 2026-12-26 (W16–W18), in four pull requests:
+
+1. **Rules and saved data** (done 2026-12-26): the grids, copies, the outfit, paths,
+   envelope v8, and the full-grown ape.
+2. **The hut and yard scene** (done 2026-12-26): §5.5's space and controls. Checked in
+   the Simulator on an iPhone 18 Pro and an iPhone SE: every row of the controls table,
+   Reduce Motion and the stand-in controls. Not checked on a phone: how the drags feel
+   under a thumb, and real VoiceOver.
+3. **Furniture and the trader:** about 18 new things, a sleeping pose, and buying copies.
+4. **Clothes and the wardrobe.**
+
+A TestFlight build goes out only after the last: a device on an older build stops
+syncing until it is updated (§3.2).
 
 ### Later
 

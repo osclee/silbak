@@ -3,14 +3,16 @@ import SpriteKit
 import SilbakEngine
 import SilbakGame
 
-/// Your hut (WORLD-PLAN §5.5, phase 4): `HutScene` above, the tray below.
+/// Your hut and yard (WORLD-PLAN §5.5, W16): `HutScene`, with the bag over
+/// its corner (`HutBag`).
 ///
-/// Press an item and drag it: around the hut, from the tray into the hut, or
-/// from the hut back to the tray. There is nothing to select first and no
-/// buttons. `HutDrag` runs the drag for both, and draws the item in hand
-/// over the two of them. The mirror by the door changes your build.
-/// Every change goes through `AppState` to the record, stamped with the
-/// time, so the phase 5 merge can tell which device moved what last.
+/// There is no edit mode. Tap the ground and your ape walks there; tap an
+/// item and it goes and uses it. Drag an item to move it, or onto the bag to
+/// put it away; tap or drag one in the bag to put it out. `HutDrag` runs the
+/// drag for both, and draws the item in hand over the two of them. Your ape,
+/// or the mirror by the door, opens the mirror; the gate goes back to the
+/// clearing. Every change goes through `AppState` to the record, stamped with
+/// the time, so the sync merge can tell which device moved what last.
 ///
 /// The scene is pictures only: under VoiceOver or Switch Control (or the
 /// debug flag `-SilbakHutControls`) plain controls stand in for it, and do
@@ -18,6 +20,7 @@ import SilbakGame
 struct HutView: View {
     @Environment(AppState.self) private var app
     @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -25,10 +28,14 @@ struct HutView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var scene: HutScene?
     @State private var drag = HutDrag()
+    @State private var bagOpen = false
+    @State private var bagArea = HutArea.floor
     @State private var mirrorOpen = false
     @State private var onScreen = false
     /// Bumped on every place, move and put-away: the haptic's trigger.
     @State private var changes = 0
+    /// Bumped when something tapped in the bag has nowhere to go.
+    @State private var refusals = 0
 
     var body: some View {
         let inventory = app.inventory
@@ -40,14 +47,18 @@ struct HutView: View {
                 }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(HutDrag.space)) } action: { drag.sceneFrame = $0 }
+            .ignoresSafeArea(edges: showsControls ? [] : .bottom)
             .accessibilityHidden(true)
             if showsControls {
                 HutControls(inventory: inventory, build: app.player.build ?? .solid,
-                            place: { place($0, at: $1) }, move: { move($0.id, to: $1) },
-                            putAway: { putAway($0.id) }, mirror: { mirrorOpen = true })
+                            place: { place($0, at: $1) }, putAway: putAway, use: use, mirror: { mirrorOpen = true })
                     .frame(maxHeight: 300)
-            } else {
-                tray(inventory)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !showsControls {
+                HutBag(inventory: inventory, drag: drag, open: $bagOpen, area: $bagArea, place: placeNearby)
+                    .padding(Theme.space3)
             }
         }
         .overlay(alignment: .topLeading) { HeldItem(drag: drag) }
@@ -69,8 +80,10 @@ struct HutView: View {
         .onChange(of: paused, initial: true) { _, p in scene?.setRunning(!p) }
         .onChange(of: scene) { _, _ in scene?.setRunning(!paused) }
         .onChange(of: reduceMotion, initial: true) { _, r in drag.reduceMotion = r }
-        .sensoryFeedback(.selection, trigger: drag.item?.id) { _, id in id != nil }
+        .onChange(of: bagOpen) { _, open in drag.bagIsOpen = open }
+        .sensoryFeedback(.selection, trigger: drag.held?.key) { _, key in key != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: changes)
+        .sensoryFeedback(.warning, trigger: refusals)
         .onChange(of: changes) { _, _ in SoundPlayer.shared.play(.placeItem) }
         .sheet(isPresented: $mirrorOpen) {
             BuildPicker(ape: app.player.ape ?? PlayerApe(build: .solid, lifetime: app.player.lifetime),
@@ -86,18 +99,22 @@ struct HutView: View {
         let s = HutScene(model: model, scale: displayScale)
         drag.scene = s
         drag.arrangement = { app.inventory.arrangement }
-        drag.place = { item, slot in
-            app.inventory.arrangement.slot(of: item.id) == nil ? place(item, at: slot) : move(item.id, to: slot)
+        drag.place = { place($0, at: $1) }
+        drag.putAway = { copy in
+            putAway(copy)
+            // Show the open bag's page it went to.
+            if bagOpen, let area = copy.item.placement.areas.first { bagArea = area }
         }
-        drag.putAway = { putAway($0.id) }
-        s.onPick = { id, p in
-            guard let item = app.catalog[id] else { return }
-            drag.pickUp(item, inHutAt: p)
+        s.onPick = { key, p in
+            guard let item = app.catalog[CopyKey.item(key)] else { return }
+            drag.pickUp(Inventory.Copy(key: key, item: item), inHutAt: p)
         }
         s.onDrag = { if drag.fromHut { drag.move(to: drag.point(inScene: $0)) } }
         s.onRelease = { if drag.fromHut { drag.release(at: drag.point(inScene: $0)) } }
         s.onCancel = { if drag.fromHut { drag.cancel() } }
+        s.onFrame = { drag.tick($0) }
         s.onMirror = { mirrorOpen = true }
+        s.onLeave = { dismiss() }
         return s
     }
 
@@ -119,70 +136,53 @@ struct HutView: View {
 
     // MARK: Changing the hut
 
-    private func place(_ item: CatalogItem, at slot: HutSlot) {
-        guard app.place(item.id, at: slot) else { return }
+    private func place(_ copy: Inventory.Copy, at slot: HutSlot) {
+        let moved = app.inventory.arrangement.slot(of: copy.key) != nil
+        guard app.place(copy.key, at: slot) else { return }
         changes += 1
-        announce("Placed \(item.name). \(hutSpotName(slot))")
+        announce("\(moved ? "Moved" : "Placed") \(copy.item.name). \(hutSpotName(slot))")
     }
 
-    private func move(_ id: String, to slot: HutSlot) {
-        guard app.place(id, at: slot) else { return }
-        changes += 1
-        announce("Moved \(app.catalog[id]?.name ?? "it"). \(hutSpotName(slot))")
+    /// Puts a thing from the bag at the nearest spot to your ape it fits, and
+    /// shows where that was.
+    private func placeNearby(_ copy: Inventory.Copy) {
+        guard let scene, drag.held == nil else { return }
+        let tile = scene.apeTile, arrangement = app.inventory.arrangement
+        let beside: HutSlot
+        if copy.item.placement == .wall {
+            beside = .wall(col: tile.col)
+        } else {
+            // From the doorway, a floor thing goes inside.
+            beside = tile.slot ?? .floor(col: tile.col, row: HutGrid.rows - 1)
+        }
+        guard let slot = arrangement.nearest(copy.item, key: copy.key, to: beside, avoiding: tile) else {
+            refusals += 1
+            announce("No room for \(copy.item.name)")
+            return
+        }
+        place(copy, at: slot)
+        scene.apply(model)
+        scene.reveal(slot, copy.item)
+        scene.pop(copy.key)
     }
 
-    private func putAway(_ id: String) {
-        app.putAway(id)
+    private func putAway(_ copy: Inventory.Copy) {
+        app.putAway(copy.key)
         changes += 1
-        announce("\(app.catalog[id]?.name ?? "It") is back in your inventory")
+        announce("\(copy.item.name) is back in your bag")
+    }
+
+    private func use(_ copy: Inventory.Copy) {
+        scene?.use(copy.key)
+        switch copy.item.use {
+        case .sit: announce("Your ape sits on \(copy.item.name)")
+        case .sleep: announce("Your ape lies down on \(copy.item.name)")
+        case nil: announce("Your ape looks at \(copy.item.name)")
+        }
     }
 
     private func announce(_ text: String) {
         UIAccessibility.post(notification: .announcement, argument: text)
-    }
-
-    // MARK: The tray
-
-    private func tray(_ inventory: Inventory) -> some View {
-        VStack(alignment: .leading, spacing: Theme.space2) {
-            if inventory.owned.isEmpty {
-                heading("Nothing here yet")
-                note("The trader at the stall sells things for your hut. Every daily you finish pays.")
-            } else if inventory.stored.isEmpty {
-                heading("Inventory empty")
-            } else {
-                heading("Your inventory")
-                HutTray(items: inventory.stored.map(\.item), drag: drag)
-            }
-        }
-        .padding(Theme.space3)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: 164, alignment: .topLeading)
-        .relief(Theme.card, edge: Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
-        // Letting go here puts it away: the same paper outline as a spot
-        // in the hut it fits.
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .strokeBorder(Theme.paper, lineWidth: 2)
-                .opacity(drag.overTray ? 1 : 0)
-        }
-        .padding(.horizontal, Theme.space3)
-        .padding(.top, Theme.space2)
-        .padding(.bottom, Theme.space1)
-    }
-
-    private func heading(_ text: String) -> some View {
-        Text(text)
-            .font(.silbak(.display, 18, relativeTo: .headline))
-            .foregroundStyle(Theme.paper)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.silbak(.body, 14))
-            .foregroundStyle(Theme.mist)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -197,46 +197,55 @@ func hutSpotName(_ slot: HutSlot) -> String {
 }
 
 /// The hut as plain controls, standing in for the scene under VoiceOver and
-/// Switch Control (W13): place, move, put away and the mirror, each a
+/// Switch Control (W13): place, move, use, put away and the mirror, each a
 /// button or a menu of the spots an item fits.
 private struct HutControls: View {
     let inventory: Inventory
     let build: Build
-    var place: (CatalogItem, HutSlot) -> Void
-    var move: (CatalogItem, HutSlot) -> Void
-    var putAway: (CatalogItem) -> Void
+    var place: (Inventory.Copy, HutSlot) -> Void
+    var putAway: (Inventory.Copy) -> Void
+    var use: (Inventory.Copy) -> Void
     var mirror: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.space2) {
+                let stored = inventory.stored
                 Menu {
-                    ForEach(inventory.stored.map(\.item)) { item in
-                        Menu(item.name) { spots(for: item) { place(item, $0) } }
+                    // One of each: copies are alike.
+                    ForEach(stored.filter { c in stored.first { $0.item.id == c.item.id }?.key == c.key }) { copy in
+                        Menu(copy.item.name) { spots(for: copy) }
                     }
                 } label: {
-                    row("Place an item", value: inventory.stored.isEmpty ? "Inventory empty" : "\(inventory.stored.count) in your inventory")
+                    row("Place an item", value: stored.isEmpty ? "Bag empty" : "\(stored.count) in your bag")
                 }
-                .disabled(inventory.stored.isEmpty)
+                .disabled(stored.isEmpty)
 
-                ForEach(inventory.placed, id: \.item.id) { p in
-                    HStack(spacing: Theme.space2) {
+                ForEach(inventory.placed, id: \.key) { p in
+                    let copy = Inventory.Copy(key: p.key, item: p.item)
+                    VStack(alignment: .leading, spacing: Theme.space1) {
                         VStack(alignment: .leading, spacing: 0) {
                             Text(p.item.name).font(.silbak(.bodyMedium, 15, relativeTo: .body))
                             Text(hutSpotName(p.slot)).font(.silbak(.mono, 11, relativeTo: .caption))
                                 .foregroundStyle(Theme.mist)
                         }
                         .accessibilityElement(children: .combine)
-                        Spacer()
-                        Menu { spots(for: p.item, except: p.slot) { move(p.item, $0) } } label: { small("Move") }
-                            .accessibilityLabel("Move \(p.item.name)")
-                        Button { putAway(p.item) } label: { small("Put away") }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Put away \(p.item.name)")
+                        HStack(spacing: Theme.space2) {
+                            if !p.item.flat {
+                                Button { use(copy) } label: { small(useName(p.item)) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(useName(p.item)) \(p.item.name)")
+                            }
+                            Menu { spots(for: copy, except: p.slot) } label: { small("Move") }
+                                .accessibilityLabel("Move \(p.item.name)")
+                            Button { putAway(copy) } label: { small("Put away") }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Put away \(p.item.name)")
+                        }
                     }
                     .foregroundStyle(Theme.paper)
-                    .padding(.horizontal, Theme.space3)
-                    .frame(minHeight: 52)
+                    .padding(Theme.space3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .relief(Theme.card, edge: Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
                 }
 
@@ -248,14 +257,35 @@ private struct HutControls: View {
         }
     }
 
-    @ViewBuilder
-    private func spots(for item: CatalogItem, except current: HutSlot? = nil, pick: @escaping (HutSlot) -> Void) -> some View {
-        let slots = inventory.arrangement.slots(for: item).filter { $0 != current && $0.area != .yard }
-        if slots.isEmpty {
-            Text("No room for it")
+    private func useName(_ item: CatalogItem) -> String {
+        switch item.use {
+        case .sit: "Sit on"
+        case .sleep: "Lie on"
+        case nil: "Look at"
         }
-        ForEach(slots, id: \.code) { slot in
-            Button(hutSpotName(slot)) { pick(slot) }
+    }
+
+    /// The spots a copy fits, by area and row: 128 tiles are too many for one
+    /// list.
+    @ViewBuilder
+    private func spots(for copy: Inventory.Copy, except current: HutSlot? = nil) -> some View {
+        let slots = inventory.arrangement.slots(for: copy.item, key: copy.key).filter { $0 != current }
+        if slots.isEmpty { Text("No room for it") }
+        ForEach(copy.item.placement.areas, id: \.self) { area in
+            let inArea = slots.filter { $0.area == area }
+            if area == .wall {
+                ForEach(inArea, id: \.code) { slot in Button(hutSpotName(slot)) { place(copy, slot) } }
+            } else if !inArea.isEmpty {
+                Menu(area == .floor ? "Inside" : "Yard") {
+                    ForEach(Set(inArea.map(\.row)).sorted(), id: \.self) { r in
+                        Menu("Row \(r + 1)") {
+                            ForEach(inArea.filter { $0.row == r }, id: \.code) { slot in
+                                Button("Column \(slot.col + 1)") { place(copy, slot) }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

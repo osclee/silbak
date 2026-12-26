@@ -9,6 +9,11 @@ public struct Inventory: Equatable, Sendable {
         public let key: String
         public let item: CatalogItem
         public var id: String { key }
+
+        public init(key: String, item: CatalogItem) {
+            self.key = key
+            self.item = item
+        }
     }
 
     /// Catalog items with at least one spend, in catalog order. A spend for

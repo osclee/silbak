@@ -32,7 +32,8 @@ public struct HutTile: Hashable, Sendable {
         return isDoor ? nil : .yard(col: col, row: row - Self.yardRow)
     }
 
-    var exists: Bool {
+    /// On the floor, in the doorway or in the yard.
+    public var exists: Bool {
         guard (0..<HutGrid.columns).contains(col), (0..<Self.yardRow + HutGrid.yardRows).contains(row) else { return false }
         return !isDoor || HutGrid.door.contains(col)
     }

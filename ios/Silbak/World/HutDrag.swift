@@ -2,45 +2,54 @@ import SwiftUI
 import SilbakGame
 
 /// One item in the player's hand (WORLD-PLAN §5.5), picked up from the hut
-/// or from the tray. Both report to this, so a drag crosses between them:
-/// `HutScene` from its touches, `HutTray` from its gesture. All points are
-/// in the hut screen's own space (`space`) unless they say otherwise.
+/// or from the bag. Both report to this, so a drag crosses between them:
+/// `HutScene` from its touches, `HutBag` from its gesture. All points are in
+/// the hut screen's own space (`space`) unless they say otherwise.
 ///
 /// The item is held by where it was grabbed and tracked by its foot, the
 /// middle of its footprint's front edge. Only `HeldItem` reads `foot`, so a
 /// moving finger redraws that one view and not the screen.
 ///
-/// Letting go over a spot it fits places it, over the tray puts it away, and
+/// Letting go over a spot it fits places it, over the bag puts it away, and
 /// anywhere else sends it back. The change is written at once, and then the
-/// drawing flies to wherever the record says the item now is.
+/// drawing flies to wherever the record says the item now is. Held near the
+/// view's top or bottom edge, it scrolls the hut (`tick`).
 @MainActor
 @Observable
 final class HutDrag {
     nonisolated static let space = "hut"
 
     /// What is in hand, until it has landed.
-    private(set) var item: CatalogItem?
+    private(set) var held: Inventory.Copy?
     fileprivate(set) var foot: CGPoint = .zero
     /// The drawing's size against its size in the hut.
     fileprivate(set) var scale: CGFloat = 1
-    /// Held over the tray, having come from the hut.
-    private(set) var overTray = false
+    /// Held over the bag, having come from the hut.
+    private(set) var overBag = false
 
     @ObservationIgnored weak var scene: HutScene?
     @ObservationIgnored var sceneFrame: CGRect = .zero
+    /// The bag: its button, or the drawer while that is open.
+    @ObservationIgnored var bagFrame: CGRect = .zero { didSet { uncover() } }
+    @ObservationIgnored var bagIsOpen = false { didSet { uncover() } }
     @ObservationIgnored var reduceMotion = false
     @ObservationIgnored var arrangement: () -> HutArrangement = { .empty }
-    @ObservationIgnored var place: (CatalogItem, HutSlot) -> Void = { _, _ in }
-    @ObservationIgnored var putAway: (CatalogItem) -> Void = { _ in }
+    @ObservationIgnored var place: (Inventory.Copy, HutSlot) -> Void = { _, _ in }
+    @ObservationIgnored var putAway: (Inventory.Copy) -> Void = { _ in }
 
-    /// Where each tray item's drawing is.
+    /// Where each item's drawing is in the open bag, by item id.
     @ObservationIgnored private var cells: [String: CGRect] = [:]
+    /// The hut as it stood at the pick-up: nothing moves during a drag.
+    @ObservationIgnored private var standing = HutArrangement.empty
+    @ObservationIgnored private var finger: CGPoint = .zero
     /// The foot, from the finger.
     @ObservationIgnored private var grip: CGSize = .zero
     /// Which of the two is dragging, so a second finger on the other can't
     /// steer it.
     @ObservationIgnored private(set) var fromHut = false
     @ObservationIgnored private var settling = false
+    /// How long the finger has been at an edge.
+    @ObservationIgnored private var dwell: TimeInterval = 0
     /// Counts pick-ups, so a late landing can't end the next drag.
     @ObservationIgnored private var hold = 0
 
@@ -49,88 +58,120 @@ final class HutDrag {
 
     func point(inScene p: CGPoint) -> CGPoint { CGPoint(x: p.x + sceneFrame.minX, y: p.y + sceneFrame.minY) }
 
+    /// Where an item standing at `slot` has its foot on screen.
+    private func home(_ item: CatalogItem, at slot: HutSlot) -> CGPoint? {
+        guard let scene, let g = scene.geometry else { return nil }
+        return point(inScene: scene.onScreen(g.foot(item, at: slot)))
+    }
+
+    /// The hut scrolls clear of the open bag.
+    private func uncover() { scene?.bottomInset = bagIsOpen ? max(0, sceneFrame.maxY - bagFrame.minY) : 0 }
+
     // MARK: Picking up
 
-    /// Lifts a placed item, pressed at `p` in the scene.
-    func pickUp(_ item: CatalogItem, inHutAt p: CGPoint) {
-        guard let g = scene?.geometry, let slot = arrangement().slot(of: item.id) else { return }
-        pickUp(item, foot: point(inScene: g.foot(item, at: slot)), scale: 1, finger: point(inScene: p), fromHut: true)
+    /// Lifts a placed copy, pressed at `p` in the scene.
+    func pickUp(_ copy: Inventory.Copy, inHutAt p: CGPoint) {
+        guard let slot = arrangement().slot(of: copy.key), let foot = home(copy.item, at: slot) else { return }
+        pickUp(copy, foot: foot, scale: 1, finger: point(inScene: p), fromHut: true)
     }
 
-    /// Lifts an item out of the tray, pressed at `finger`. It grows to its
-    /// size in the hut around the finger.
-    func pickUp(_ item: CatalogItem, inTrayAt finger: CGPoint) {
-        guard let home = trayHome(item) else { return }
-        pickUp(item, foot: home.foot, scale: home.scale, finger: finger, fromHut: false)
+    /// Lifts a copy out of the bag, pressed at `finger`. It grows to its size
+    /// in the hut around the finger.
+    func pickUp(_ copy: Inventory.Copy, inBagAt finger: CGPoint) {
+        guard let home = bagHome(copy.item) else { return }
+        pickUp(copy, foot: home.foot, scale: home.scale, finger: finger, fromHut: false)
     }
 
-    private func pickUp(_ item: CatalogItem, foot: CGPoint, scale: CGFloat, finger: CGPoint, fromHut: Bool) {
-        guard self.item == nil || settling else { return }
+    private func pickUp(_ copy: Inventory.Copy, foot: CGPoint, scale: CGFloat, finger: CGPoint, fromHut: Bool) {
+        guard held == nil || settling else { return }
         hold += 1
         settling = false
+        dwell = 0
         self.fromHut = fromHut
+        self.finger = finger
+        standing = arrangement()
         grip = CGSize(width: (foot.x - finger.x) / scale, height: (foot.y - finger.y) / scale)
-        self.item = item
+        held = copy
         self.foot = foot
         self.scale = scale
-        scene?.held = item.id
+        scene?.held = copy.key
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { self.scale = reduceMotion ? 1 : 1.04 }
     }
 
     // MARK: Moving
 
     func move(to finger: CGPoint) {
-        guard let item, !settling else { return }
+        guard let held, !settling else { return }
+        self.finger = finger
         foot = CGPoint(x: finger.x + grip.width, y: finger.y + grip.height)
-        let tray = isOverTray(finger)
-        if overTray != (tray && fromHut) { overTray = tray && fromHut }
-        scene?.aim(item, at: tray ? nil : landing(item))
+        let bag = isOverBag(finger)
+        if overBag != (bag && fromHut) { overBag = bag && fromHut }
+        scene?.aim(held.item, at: bag ? nil : landing(held))
     }
 
-    private func isOverTray(_ finger: CGPoint) -> Bool { finger.y > sceneFrame.maxY }
+    private func isOverBag(_ finger: CGPoint) -> Bool { bagFrame.insetBy(dx: -10, dy: -10).contains(finger) }
 
-    private func landing(_ item: CatalogItem) -> (slot: HutSlot, fits: Bool)? {
-        scene?.geometry?.landing(item, foot: CGPoint(x: foot.x - sceneFrame.minX, y: foot.y - sceneFrame.minY), in: arrangement())
+    private func landing(_ held: Inventory.Copy) -> (slot: HutSlot, fits: Bool)? {
+        guard let scene else { return nil }
+        let p = scene.world(CGPoint(x: foot.x - sceneFrame.minX, y: foot.y - sceneFrame.minY))
+        return scene.geometry?.landing(held, foot: p, in: standing)
+    }
+
+    /// Every frame: held near the top or bottom edge for a moment, the hut
+    /// scrolls under the item, faster the closer to the edge.
+    func tick(_ dt: TimeInterval) {
+        guard held != nil, !settling, let scene, sceneFrame.height > 0 else { return }
+        let zone: CGFloat = 64
+        let top = sceneFrame.minY, bottom = sceneFrame.maxY - scene.bottomInset
+        var push: CGFloat = 0
+        if !isOverBag(finger) {
+            if finger.y < top + zone { push = -min(1, (top + zone - finger.y) / zone) }
+            if finger.y > bottom - zone, finger.y < bottom + 10 { push = min(1, (finger.y - bottom + zone) / zone) }
+        }
+        guard push != 0 else { dwell = 0; return }
+        dwell += dt
+        guard dwell > 0.25 else { return }
+        if scene.scroll(by: push * 420 * CGFloat(dt)) { move(to: finger) }
     }
 
     // MARK: Letting go
 
     func release(at finger: CGPoint) {
-        guard let item, !settling else { return }
+        guard let held, !settling else { return }
         move(to: finger)
-        let from = arrangement().slot(of: item.id)
-        if isOverTray(finger) {
-            if from != nil { putAway(item) }
-        } else if let landing = landing(item), landing.fits, landing.slot != from {
-            place(item, landing.slot)
+        let from = standing.slot(of: held.key)
+        if isOverBag(finger) {
+            if from != nil { putAway(held) }
+        } else if let landing = landing(held), landing.fits, landing.slot != from {
+            place(held, landing.slot)
         }
         settle()
     }
 
     /// The touch was taken away: the item goes back where it was.
     func cancel() {
-        guard item != nil, !settling else { return }
+        guard held != nil, !settling else { return }
         settle()
     }
 
     private func settle() {
-        guard let item else { return }
+        guard let held else { return }
         settling = true
-        overTray = false
-        scene?.aim(item, at: nil)
-        if let g = scene?.geometry, let slot = arrangement().slot(of: item.id) {
-            fly(to: point(inScene: g.foot(item, at: slot)), scale: 1)
-        } else if let home = trayHome(item) {
+        overBag = false
+        scene?.aim(held.item, at: nil)
+        if let slot = arrangement().slot(of: held.key), let foot = home(held.item, at: slot) {
+            fly(to: foot, scale: 1)
+        } else if let home = bagHome(held.item) {
             fly(to: home.foot, scale: home.scale)
-        }
-        guard arrangement().slot(of: item.id) == nil, trayHome(item) == nil else { return }
-        // It was just put away, and its cell isn't laid out yet: `cell(_:is:)`
-        // sends it there. Under the stand-in controls there is no cell to
-        // wait for, so don't wait for ever.
-        let mine = hold
-        Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            if settling, trayHome(item) == nil { land(mine) }
+        } else {
+            // It was just put away: into the bag's button, or the cell the
+            // open bag is about to lay out (`cell(_:is:)`).
+            let mine = hold
+            Task {
+                try? await Task.sleep(for: .milliseconds(40))
+                guard settling, hold == mine, bagHome(held.item) == nil else { return }
+                fly(to: CGPoint(x: bagFrame.midX, y: bagFrame.midY + 8), scale: 0.2)
+            }
         }
     }
 
@@ -158,101 +199,45 @@ final class HutDrag {
         Task {
             try? await Task.sleep(for: .milliseconds(50))
             guard hold == mine else { return }
-            item = nil
+            held = nil
             settling = false
         }
     }
 
-    // MARK: The tray's cells
+    // MARK: The bag's cells
 
     func cell(_ item: CatalogItem, is frame: CGRect) {
         let isNew = cells.updateValue(frame, forKey: item.id) == nil
-        if isNew, settling, self.item?.id == item.id, let home = trayHome(item) { fly(to: home.foot, scale: home.scale) }
+        if isNew, settling, let held, held.item.id == item.id, arrangement().slot(of: held.key) == nil, let home = bagHome(item) {
+            fly(to: home.foot, scale: home.scale)
+        }
     }
 
     func cellGone(_ item: CatalogItem) { cells[item.id] = nil }
 
-    /// Where an item's drawing stands in its tray cell (`ItemIcon` centres it).
-    private func trayHome(_ item: CatalogItem) -> (foot: CGPoint, scale: CGFloat)? {
-        guard let cell = cells[item.id] else { return nil }
+    /// Where an item's drawing stands in its cell (`ItemIcon` centres it).
+    private func bagHome(_ item: CatalogItem) -> (foot: CGPoint, scale: CGFloat)? {
+        guard let cell = cells[item.id], bagFrame.intersects(cell) else { return nil }
         let box = ItemArt.box(item)
         let s = min(cell.width / box.width, cell.height / box.height)
         return (CGPoint(x: cell.midX, y: cell.midY + box.height * s / 2), s / k)
     }
 }
 
-/// The item in hand, drawn over the hut and the tray.
+/// The item in hand, drawn over the hut and the bag.
 struct HeldItem: View {
     let drag: HutDrag
 
     var body: some View {
-        if let item = drag.item {
-            let box = ItemArt.box(item)
+        if let held = drag.held {
+            let box = ItemArt.box(held.item)
             let size = CGSize(width: box.width * drag.k, height: box.height * drag.k)
-            ItemIcon(item: item)
+            ItemIcon(item: held.item)
                 .frame(width: size.width, height: size.height)
                 .scaleEffect(drag.scale, anchor: .bottom)
                 .offset(x: drag.foot.x - size.width / 2, y: drag.foot.y - size.height)
-                .id(item.id)
+                .id(held.key)
                 .allowsHitTesting(false)
         }
-    }
-}
-
-/// What you own that isn't in the hut. Everything shows at once, in one row
-/// or two: with nothing to scroll, a press can drag in any direction.
-struct HutTray: View {
-    let items: [CatalogItem]
-    let drag: HutDrag
-
-    var body: some View {
-        GeometryReader { geo in
-            let rows = items.count > 6 ? 2 : 1
-            let columns = max(6, (items.count + rows - 1) / rows)
-            let cell = CGSize(width: geo.size.width / CGFloat(columns), height: geo.size.height / CGFloat(rows))
-            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-                TrayCell(item: item, drag: drag)
-                    .frame(width: cell.width, height: cell.height)
-                    .offset(x: CGFloat(i % columns) * cell.width, y: CGFloat(i / columns) * cell.height)
-            }
-        }
-    }
-}
-
-private struct TrayCell: View {
-    let item: CatalogItem
-    let drag: HutDrag
-    /// Goes false when the gesture ends either way, which is the only word
-    /// SwiftUI gives of a cancelled one.
-    @GestureState private var pressing = false
-    @State private var picked = false
-
-    var body: some View {
-        ItemIcon(item: item)
-            .padding(3)
-            .opacity(drag.item?.id == item.id ? 0 : 1)
-            .contentShape(Rectangle())
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(HutDrag.space)).insetBy(dx: 3, dy: 3) } action: { drag.cell(item, is: $0) }
-            .onDisappear { drag.cellGone(item) }
-            .gesture(
-                DragGesture(minimumDistance: HutScene.slop, coordinateSpace: .named(HutDrag.space))
-                    .updating($pressing) { _, pressing, _ in pressing = true }
-                    .onChanged { v in
-                        if !picked {
-                            picked = true
-                            drag.pickUp(item, inTrayAt: v.startLocation)
-                        }
-                        if drag.item?.id == item.id { drag.move(to: v.location) }
-                    }
-                    .onEnded { v in
-                        picked = false
-                        if drag.item?.id == item.id { drag.release(at: v.location) }
-                    }
-            )
-            .onChange(of: pressing) { _, now in
-                guard !now, picked else { return }
-                picked = false
-                if drag.item?.id == item.id { drag.cancel() }
-            }
     }
 }
