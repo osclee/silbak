@@ -1,74 +1,82 @@
 import SwiftUI
 import SilbakGame
 
-/// Where everything in the hut is, from the scene's size (WORLD-PLAN §5.5):
-/// top-left origin, y down, points, the way the painters draw. `HutScene`
-/// flips it into SpriteKit's space.
+/// Where everything in the hut and its yard is, from the view's size
+/// (WORLD-PLAN §5.5, W16): top-left origin, y down, points, the way the
+/// painters draw. `HutScene` flips it into SpriteKit's space.
 ///
 /// Top to bottom: the underside of the roof and its eave, the woven back
-/// wall with its six slots, the 6 × 7 floor, then the threshold and the
-/// deck where your ape stands in the doorway beside the mirror. One tile is
-/// `ItemArt.tile` (54 × 40 design units) scaled by `k`, sized so the whole
-/// hut fits one screen.
+/// wall with its slots, the floor, the doorway's row (a beam with the door in
+/// it, then the porch), the yard, and the fence with its gate. One tile is
+/// `ItemArt.tile` (54 × 40 design units) scaled by `k`, sized to the view's
+/// width; the world is as tall as that makes it, and the camera scrolls.
 struct HutGeometry: Equatable {
-    let size: CGSize
+    /// The scene's view, and the world it looks at: as wide, and as tall or
+    /// taller.
+    let view: CGSize
+    let world: CGSize
     /// Points per design unit.
     let k: CGFloat
     let tileWidth: CGFloat
     let tileDepth: CGFloat
     let wall: CGRect
     let floor: CGRect
-    /// The threshold beam along the floor's front edge.
+    /// The beam along the floor's front edge.
     let threshold: CGRect
+    /// The door, and below it the gate.
     let doorway: ClosedRange<CGFloat>
-    /// Where your ape stands, by its feet.
-    let apeFoot: CGPoint
-    /// The mirror's foot, and the box it is drawn in.
+    let yard: CGRect
+    /// The foot of the front fence.
+    let fenceFoot: CGFloat
+    /// The mirror's foot, on the porch, and the box it is drawn in.
     let mirrorFoot: CGPoint
     var mirrorBox: CGRect {
         let s = CGSize(width: HutPainter.mirrorSize.width * k, height: HutPainter.mirrorSize.height * k)
         return CGRect(x: mirrorFoot.x - s.width / 2, y: mirrorFoot.y - s.height + 2 * k, width: s.width, height: s.height)
     }
+    /// What a tap on the gate can hit.
+    var gate: CGRect {
+        CGRect(x: doorway.lowerBound - 6, y: yard.maxY, width: doorway.upperBound - doorway.lowerBound + 12, height: fenceFoot - yard.maxY + tileDepth * 0.9)
+    }
 
-    /// In tile depths: eave, wall, floor, front.
-    private static let bands: (eave: CGFloat, wall: CGFloat, floor: CGFloat, front: CGFloat) = (0.6, 2.9, CGFloat(HutGrid.rows), 2.2)
+    /// In tile depths: the eave, the wall, and what is past the yard, deep
+    /// enough to scroll the yard's front row clear of the bag.
+    private static let bands: (eave: CGFloat, wall: CGFloat, beyond: CGFloat) = (0.6, 2.9, 4.2)
 
-    init(size: CGSize) {
-        self.size = size
-        let ratio = ItemArt.tile.height / ItemArt.tile.width
-        let margin = max(14, size.width * 0.05)
-        let byWidth = (size.width - 2 * margin) / CGFloat(HutGrid.columns)
-        let total = Self.bands.eave + Self.bands.wall + Self.bands.floor + Self.bands.front
-        let byHeight = size.height / total / ratio
-        let tw = max(10, min(byWidth, byHeight).rounded(.down))
-        let th = tw * ratio
+    init(view: CGSize) {
+        self.view = view
+        let margin = max(13, view.width * 0.035)
+        let tw = max(10, ((view.width - 2 * margin) / CGFloat(HutGrid.columns)).rounded(.down))
+        let th = tw * ItemArt.tile.height / ItemArt.tile.width
         tileWidth = tw
         tileDepth = th
         k = tw / ItemArt.tile.width
-        let x0 = ((size.width - tw * CGFloat(HutGrid.columns)) / 2).rounded()
-        let y0 = max(0, (size.height - total * th) / 2).rounded()
         let width = tw * CGFloat(HutGrid.columns)
-        wall = CGRect(x: x0, y: y0 + Self.bands.eave * th, width: width, height: Self.bands.wall * th)
-        floor = CGRect(x: x0, y: wall.maxY, width: width, height: Self.bands.floor * th)
-        threshold = CGRect(x: 0, y: floor.maxY, width: size.width, height: th * 0.34)
-        doorway = (size.width / 2 - tw * 0.8)...(size.width / 2 + tw * 0.8)
-        apeFoot = CGPoint(x: size.width / 2, y: floor.maxY + th * 1.55)
-        mirrorFoot = CGPoint(x: x0 + tw * 0.95, y: floor.maxY + th * 1.7)
+        let x0 = ((view.width - width) / 2).rounded()
+        wall = CGRect(x: x0, y: Self.bands.eave * th, width: width, height: Self.bands.wall * th)
+        floor = CGRect(x: x0, y: wall.maxY, width: width, height: CGFloat(HutGrid.rows) * th)
+        threshold = CGRect(x: 0, y: floor.maxY, width: view.width, height: th * 0.34)
+        doorway = (x0 + CGFloat(HutGrid.door.lowerBound) * tw)...(x0 + CGFloat(HutGrid.door.upperBound + 1) * tw)
+        yard = CGRect(x: x0, y: floor.maxY + th, width: width, height: CGFloat(HutGrid.yardRows) * th)
+        fenceFoot = yard.maxY + th * 0.8
+        mirrorFoot = CGPoint(x: x0 + tw * 1.3, y: yard.minY - th * 0.08)
+        world = CGSize(width: view.width, height: max(view.height, (yard.maxY + Self.bands.beyond * th).rounded()))
     }
 
-    /// The rect a slot covers for an item of `size`: tiles on the floor, or
+    // MARK: Slots
+
+    /// The rect a slot covers for an item of `size`: tiles on the ground, or
     /// on the wall the item's whole hanging box.
     func rect(_ slot: HutSlot, size: ItemSize = ItemSize(w: 1, d: 1)) -> CGRect {
-        switch slot {
-        case .floor(let c, let r), .yard(let c, let r):
-            return CGRect(x: floor.minX + CGFloat(c) * tileWidth, y: floor.minY + CGFloat(r) * tileDepth,
-                          width: CGFloat(size.w) * tileWidth, height: CGFloat(size.d) * tileDepth)
-        case .wall(let c):
+        if case .wall(let c) = slot {
             // Hung low enough to clear the eave's leaves.
             let h = ItemArt.wallHeight * k
             return CGRect(x: wall.minX + CGFloat(c) * tileWidth, y: wall.minY + max(0, wall.height - h) * 0.72,
                           width: CGFloat(size.w) * tileWidth, height: h)
         }
+        let ground = slot.area == .yard ? yard : floor
+        return CGRect(x: ground.minX + CGFloat(slot.col) * tileWidth, y: ground.minY + CGFloat(slot.row) * tileDepth,
+                      width: CGFloat(size.w) * tileWidth, height: CGFloat(size.d) * tileDepth)
     }
 
     /// Where an item standing at `slot` has its foot: the middle of its
@@ -80,34 +88,65 @@ struct HutGeometry: Equatable {
 
     /// Where an item held with its foot at `foot` would land: the nearest
     /// spot it fits, if one is within about a tile, or else the spot it is
-    /// over and doesn't fit. Nil when it isn't over its part of the hut.
-    func landing(_ item: CatalogItem, foot: CGPoint, in arrangement: HutArrangement) -> (slot: HutSlot, fits: Bool)? {
-        let area = item.placement == .floor ? floor : wall
-        let height = item.placement == .floor ? CGFloat(item.size.d) * tileDepth : ItemArt.wallHeight * k
-        let centre = CGPoint(x: foot.x, y: foot.y - height / 2)
-        guard area.insetBy(dx: -tileWidth, dy: -tileDepth).contains(centre) else { return nil }
-
-        let maxCol = HutGrid.columns - item.size.w
-        let col = min(max(0, (foot.x - CGFloat(item.size.w) * tileWidth / 2 - floor.minX) / tileWidth), CGFloat(maxCol))
-        let row = item.placement == .wall ? -1
-            : min(max(0, (foot.y - height - floor.minY) / tileDepth), CGFloat(HutGrid.rows - item.size.d))
-        func away(_ s: HutSlot) -> CGFloat { hypot(CGFloat(s.col) - col, CGFloat(s.row) - row) }
-        if let nearest = arrangement.slots(for: item).filter({ $0.area != .yard }).min(by: { away($0) < away($1) }), away(nearest) <= 0.95 {
-            return (nearest, true)
+    /// over and doesn't fit. Nil when it isn't over the hut or the yard.
+    func landing(_ held: Inventory.Copy, foot: CGPoint, in arrangement: HutArrangement) -> (slot: HutSlot, fits: Bool)? {
+        let item = held.item
+        func away(_ s: HutSlot) -> CGFloat {
+            let f = self.foot(item, at: s)
+            return hypot((f.x - foot.x) / tileWidth, (f.y - foot.y) / tileDepth)
         }
-        let c = Int(col.rounded())
-        return (item.placement == .wall ? .wall(col: c) : .floor(col: c, row: Int(row.rounded())), false)
+        let near = arrangement.slots(for: item, key: held.key).map { ($0, away($0)) }.min { $0.1 < $1.1 }
+        if let near, near.1 <= 0.95 { return (near.0, true) }
+
+        let col = min(max(0, Int(((foot.x - floor.minX) / tileWidth - CGFloat(item.size.w) / 2).rounded())), HutGrid.columns - item.size.w)
+        let over: HutSlot
+        if item.placement == .wall {
+            over = .wall(col: col)
+        } else {
+            let ground = foot.y < floor.maxY + tileDepth / 2 ? floor : yard
+            let rows = ground == floor ? HutGrid.rows : HutGrid.yardRows
+            let row = min(max(0, Int(((foot.y - ground.minY) / tileDepth).rounded()) - item.size.d), rows - item.size.d)
+            over = ground == floor ? .floor(col: col, row: row) : .yard(col: col, row: row)
+        }
+        return away(over) <= 1.2 ? (over, false) : nil
+    }
+
+    // MARK: Walking
+
+    /// Where your ape's feet go on a tile. The doorway's row is as deep as
+    /// any other, so one sum does for the floor, the door and the yard.
+    func stand(_ t: HutTile) -> CGPoint {
+        CGPoint(x: floor.minX + (CGFloat(t.col) + 0.5) * tileWidth, y: floor.minY + (CGFloat(t.row) + 0.72) * tileDepth)
+    }
+
+    /// The tile under a point, which may not exist (`HutTile.exists`).
+    func tile(under p: CGPoint) -> HutTile {
+        HutTile(col: Int(((p.x - floor.minX) / tileWidth).rounded(.down)), row: Int(((p.y - floor.minY) / tileDepth).rounded(.down)))
+    }
+
+    /// The closest tile there is to a point.
+    func tile(nearest p: CGPoint) -> HutTile {
+        let t = tile(under: p)
+        let row = min(max(0, t.row), HutTile.doorRow + HutGrid.yardRows)
+        let cols = row == HutTile.doorRow ? HutGrid.door : 0...(HutGrid.columns - 1)
+        return HutTile(col: min(max(cols.lowerBound, t.col), cols.upperBound), row: row)
+    }
+
+    /// `p` kept far enough inside a tile that your ape stands on it.
+    func inside(_ t: HutTile, _ p: CGPoint) -> CGPoint {
+        let c = stand(t)
+        return CGPoint(x: min(max(p.x, c.x - tileWidth * 0.3), c.x + tileWidth * 0.3),
+                       y: min(max(p.y, c.y - tileDepth * 0.4), c.y + tileDepth * 0.2))
     }
 }
 
 /// The inside of your hut (WORLD-PLAN §5.5), by the same rules as the
 /// clearing (W9, DESIGN.md §6): woven walls, a split-bamboo floor, the leaf
-/// eave overhead, a threshold and a deck at the front. Baked once per size
-/// by `WorldAtlas.hut`. The mirror is its own sprite so floor items behind
+/// eave overhead, then the porch and the fenced yard. Baked once per size. The mirror is its own sprite so floor items behind
 /// it draw behind it.
 enum HutPainter {
-    static func interior(_ ctx: inout GraphicsContext, _ g: HutGeometry) {
-        let W = g.size.width, H = g.size.height
+    static func ground(_ ctx: inout GraphicsContext, _ g: HutGeometry) {
+        let W = g.world.width
         let th = g.tileDepth, tw = g.tileWidth
 
         // The roof's underside, in shade.
@@ -186,20 +225,27 @@ enum HutPainter {
             bi += 1
         }
 
-        // The deck outside the door, then the threshold beam with the
-        // doorway in it.
-        let deck = Path(CGRect(x: 0, y: g.threshold.maxY, width: W, height: H - g.threshold.maxY))
+        porch(&ctx, g)
+        yard(&ctx, g)
+    }
+
+    /// The beam along the floor's front edge with the doorway in it, and the
+    /// strip of deck outside where the mirror stands.
+    private static func porch(_ ctx: inout GraphicsContext, _ g: HutGeometry) {
+        let W = g.world.width, th = g.tileDepth, tw = g.tileWidth
+        let deckRect = CGRect(x: 0, y: g.threshold.maxY, width: W, height: g.yard.minY - g.threshold.maxY)
+        let deck = Path(deckRect)
         ctx.fill(deck, with: .color(WorldTone.wood))
         inside(ctx, deck) { c in
             var px: CGFloat = 0
             var j = 0
             while px < W {
-                detail(c, line(P(px, g.threshold.maxY), P(px, H)), 0.3)
-                if j % 2 == 0 { c.fill(Path(CGRect(x: px + 1, y: g.threshold.maxY, width: 3, height: H)), with: .color(WorldTone.woodLight.opacity(0.35))) }
+                detail(c, line(P(px, deckRect.minY), P(px, deckRect.maxY)), 0.3)
+                if j % 2 == 0 { c.fill(Path(CGRect(x: px + 1, y: deckRect.minY, width: 3, height: deckRect.height)), with: .color(WorldTone.woodLight.opacity(0.35))) }
                 px += tw * 0.42
                 j += 1
             }
-            c.fill(Path(CGRect(x: 0, y: g.threshold.maxY, width: W, height: th * 0.3)), with: .color(Theme.furDeep.opacity(0.22)))
+            c.fill(Path(CGRect(x: 0, y: deckRect.minY, width: W, height: th * 0.2)), with: .color(Theme.furDeep.opacity(0.22)))
         }
         for seg in [CGRect(x: -4, y: g.threshold.minY, width: g.doorway.lowerBound + 4, height: g.threshold.height),
                     CGRect(x: g.doorway.upperBound, y: g.threshold.minY, width: W - g.doorway.upperBound + 4, height: g.threshold.height)] {
@@ -217,14 +263,113 @@ enum HutPainter {
                    with: .color(Theme.furDeep.opacity(0.15)))
             detail(c, line(P(g.doorway.lowerBound, g.threshold.minY + 0.5), P(g.doorway.upperBound, g.threshold.minY + 0.5)), 0.35)
         }
-        // Front posts either side of the door.
         for x in [g.doorway.lowerBound, g.doorway.upperBound] {
             WorldPainter.pole(&ctx, from: P(x, g.threshold.maxY + th * 0.15), to: P(x, g.threshold.minY - th * 0.25), width: 6 * min(1.2, g.k))
         }
-        // The forest pressing in at the deck's corners.
-        WorldPainter.heartLeaf(&ctx, at: P(W + 6, H - 6), angle: -2.5, length: th * 1.6, halfWidth: th * 0.6,
-                               color: WorldTone.broadleaf, lit: WorldTone.broadleafLit)
-        WorldPainter.frond(&ctx, from: P(-6, H + 2), angle: -0.7, length: th * 1.8, droop: 10, width: 6, color: Theme.foliage, lit: WorldTone.leafLit)
+    }
+
+    /// The yard: the clearing's grass (`GroundPainter`) with a worn way from
+    /// the door to the gate, the side fences, and the forest past them. The
+    /// front fence is its own sprite (`fence`), since your ape walks behind it.
+    private static func yard(_ ctx: inout GraphicsContext, _ g: HutGeometry) {
+        let W = g.world.width, H = g.world.height, th = g.tileDepth, tw = g.tileWidth
+        let y0 = g.yard.minY
+        let all = Path(CGRect(x: 0, y: y0, width: W, height: H - y0))
+        ctx.fill(all, with: .color(Theme.grass))
+        inside(ctx, all) { c in
+            for i in 0..<9 {
+                let p = P(speckleNoise(501, i) * W, y0 + speckleNoise(502, i) * g.yard.height)
+                c.fill(ellipse(p.x, p.y, 24 + speckleNoise(503, i) * 34, 10 + speckleNoise(504, i) * 12), with: .color(WorldTone.grassLight.opacity(0.35)))
+            }
+            // The worn way: edge band, then dirt, wandering a little.
+            var way = Path()
+            way.move(to: P(W / 2, y0 - 10))
+            way.addCurve(to: P(W / 2, g.yard.maxY - th), control1: P(W / 2 - tw * 0.7, y0 + g.yard.height * 0.3), control2: P(W / 2 + tw * 0.7, y0 + g.yard.height * 0.6))
+            way.addLine(to: P(W / 2, H + 20))
+            c.stroke(way, with: .color(WorldTone.pathEdge), style: StrokeStyle(lineWidth: tw * 1.15, lineCap: .round, lineJoin: .round))
+            c.stroke(way, with: .color(WorldTone.trodden), style: StrokeStyle(lineWidth: tw * 0.85, lineCap: .round, lineJoin: .round))
+            for i in 0..<26 {
+                let p = P(W / 2 + (speckleNoise(511, i) - 0.5) * tw * 0.9, y0 + speckleNoise(512, i) * (H - y0))
+                c.fill(ellipse(p.x, p.y, 2, 1.3), with: .color(WorldTone.pebble.opacity(0.7)))
+            }
+            for i in 0..<70 {
+                let p = P(speckleNoise(521, i) * W, y0 + 6 + speckleNoise(522, i) * (H - y0))
+                guard abs(p.x - W / 2) > tw * 0.7 else { continue }
+                var t = Path()
+                for (dx, h) in [(-3.0, 3.5), (0, 4.5), (3, 3.5)] as [(CGFloat, CGFloat)] {
+                    t.move(to: P(p.x + dx, p.y - h)); t.addLine(to: P(p.x + dx / 3, p.y))
+                }
+                c.stroke(t, with: .color(WorldTone.grassDark.opacity(0.75)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+            }
+            // The porch's shade on the grass, and the forest's past the fence.
+            c.fill(Path(CGRect(x: 0, y: y0, width: W, height: th * 0.22)), with: .color(Theme.furDeep.opacity(0.22)))
+            var i = 0
+            var y = g.fenceFoot + th * 1.1
+            while y < H + 30 {
+                var x: CGFloat = -10
+                while x < W + 20 {
+                    if abs(x - W / 2) > tw * 1.1 {
+                        c.fill(circle(x, y + speckleNoise(531, i) * 14, 20 + speckleNoise(532, i) * 10), with: .color(WorldTone.floorShade))
+                    }
+                    x += 24
+                    i += 1
+                }
+                y += 24
+            }
+        }
+        // The side fences: a rail each side seen end to end, with posts.
+        for x in [g.yard.minX * 0.42, W - g.yard.minX * 0.42] {
+            for dx: CGFloat in [-1.6, 1.8] {
+                WorldPainter.pole(&ctx, from: P(x + dx, g.fenceFoot), to: P(x + dx, y0 - th * 0.35), width: 2.8)
+            }
+            for i in 0...HutGrid.yardRows / 2 {
+                let y = y0 + th * 0.45 + CGFloat(i) * th * 1.98
+                WorldPainter.pole(&ctx, from: P(x, y), to: P(x, y - th * 0.85), width: 5 * min(1.2, g.k))
+            }
+        }
+        // The clearing's understory where the forest starts again.
+        let plants: [(x: CGFloat, y: CGFloat, variant: Int)] = [(0.08, 2.1, 0), (0.27, 2.5, 2), (0.76, 2.4, 1), (0.95, 2.0, 0), (0.02, 3.5, 3), (0.36, 3.7, 1), (0.66, 3.6, 0), (0.88, 3.5, 2)]
+        for plant in plants {
+            let prop = Prop.understory(variant: plant.variant)
+            var c = ctx
+            c.translateBy(x: W * plant.x - prop.foot.x, y: g.fenceFoot + th * plant.y - prop.foot.y)
+            prop.draw(&c)
+        }
+    }
+
+    /// How tall the front fence's sprite is, up from its foot.
+    static func fenceHeight(_ g: HutGeometry) -> CGFloat { g.tileDepth * 1.35 }
+
+    /// The front fence, its gate between two taller posts: bamboo rails
+    /// lashed to posts, and a lattice leaf. In a box `fenceHeight` tall with
+    /// the foot at its bottom.
+    static func fence(_ ctx: inout GraphicsContext, _ g: HutGeometry) {
+        let W = g.world.width, th = g.tileDepth, bottom = fenceHeight(g) - 2
+        let left = g.doorway.lowerBound, right = g.doorway.upperBound
+        for (a, b) in [(-4, left), (right, W + 4)] as [(CGFloat, CGFloat)] {
+            for y in [bottom - th * 0.25, bottom - th * 0.58] {
+                WorldPainter.pole(&ctx, from: P(a, y), to: P(b, y), width: 3.6)
+            }
+            let n = 3
+            for i in 0...n {
+                let x = a + (b - a) * CGFloat(i) / CGFloat(n)
+                WorldPainter.pole(&ctx, from: P(x, bottom), to: P(x, bottom - th * 0.82), width: 5 * min(1.2, g.k))
+            }
+        }
+        // The gate's leaf: a frame and crossed slats, low enough to see over.
+        let l = left + 5, r = right - 5, top = bottom - th * 0.62, low = bottom - th * 0.12
+        for i in 0..<6 {
+            let x = l + (r - l) * (CGFloat(i) + 0.5) / 6
+            WorldPainter.pole(&ctx, from: P(x, low), to: P(x, top), width: 2.6)
+        }
+        for y in [top, low] { WorldPainter.pole(&ctx, from: P(l, y), to: P(r, y), width: 3.4) }
+        WorldPainter.pole(&ctx, from: P(l, low), to: P(r, top), width: 2.6)
+        for x in [left, right] {
+            WorldPainter.pole(&ctx, from: P(x, bottom), to: P(x, bottom - th * 1.22), width: 7 * min(1.2, g.k))
+            for y in [top, low] {
+                ctx.stroke(line(P(x - 3.5, y), P(x + 3.5, y + 0.5)), with: .color(WorldTone.vine), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            }
+        }
     }
 
     /// The faint grid shown while you're placing something: tile seams on
@@ -240,12 +385,14 @@ enum HutPainter {
         }
         for c in 0...HutGrid.columns {
             let x = g.floor.minX + CGFloat(c) * g.tileWidth
-            rule(line(P(x, g.floor.minY), P(x, g.floor.maxY)))
+            for ground in [g.floor, g.yard] { rule(line(P(x, ground.minY), P(x, ground.maxY))) }
             rule(line(P(x, g.wall.minY + g.tileDepth * 0.2), P(x, g.wall.maxY - g.tileDepth * 0.1)), dash: [3, 4])
         }
-        for r in 0...HutGrid.rows {
-            let y = g.floor.minY + CGFloat(r) * g.tileDepth
-            rule(line(P(g.floor.minX, y), P(g.floor.maxX, y)))
+        for (ground, rows) in [(g.floor, HutGrid.rows), (g.yard, HutGrid.yardRows)] {
+            for r in 0...rows {
+                let y = ground.minY + CGFloat(r) * g.tileDepth
+                rule(line(P(ground.minX, y), P(ground.maxX, y)))
+            }
         }
     }
 
