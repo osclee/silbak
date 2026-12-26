@@ -108,23 +108,26 @@ Semantics follow DESIGN.md v0.10 exactly: opening a day writes nothing; `submit(
 - **Reading old or bad records.** A v3 record seeds `lifetime` from `played`. A missing or garbage `lifetime` or `build` decodes on its own terms and keeps the rest of the record.
 - **Merging.** Counters only grow, so the sync merge uses `Lifetime.merged(with:)`, which takes the larger of each counter and ORs `lastBanana`. `build` merges by its `buildAt` stamp, which `chooseBuild(_:now:)` writes.
 - **The ape.** `PlayerApe(build:lifetime:)` derives the ape from the record:
-  - age: subadult at 14 played, prime at 60, elder at 200;
+  - age: prime from the start, elder at 200 played;
   - silver: flecked at 3 solves at or under par, part-silver at 12, full at 40, capped by `Age.silverCap`;
   - scar: from `lastBanana`.
 - **`PlayerRecord`.** It exposes `ape`, `isNewPlayer` (no build and nothing played) and `chooseBuild(_:)`.
 
 **The hut and the trader** (`docs/WORLD-PLAN.md` phase 4, §3.2, §5.5):
-- **The catalog.** `Resources/items.json` holds 15 items, loaded through `Bundle.module` as `ItemCatalog.standard`. `Catalog.swift` also has `HutGrid`: 6 × 7 floor tiles and 6 wall slots. Tests build their own `ItemCatalog(items:)`.
-- **Inventory.** `Inventory(ledger:catalog:layout:)` derives what you own from the ledger's spends (`CoinLedger.items`), then what is placed and what is stored. Nothing about it is stored.
-- **The layout.** `HutLayout` (`Hut.swift`) is one entry per item id: a `HutSlot` code (`"f:col,row"` or `"w:col"`) or nil for put away, plus milliseconds. It is not a map from slots.
+- **The catalog.** `Resources/items.json` is loaded through `Bundle.module` as `ItemCatalog.standard`. An item's `placement` is `wall`, `floor` (indoors or in the yard), `yard` or `wear`; `size`, `flat` (lies under standing things), `use` (`sit`, `sleep`) and `wear` (its slot) may be left out. `copyLimit` is 6, or 1 to wear. `Catalog.swift` also has `HutGrid`: an 8 × 8 floor, 8 wall slots and an 8 × 8 yard. It may only grow right and down. Tests build their own `ItemCatalog(items:)`.
+- **Copies.** Each copy has a `CopyKey`: the bare id, then `cushion#2` and up. The layout, `place`, `putAway` and `HutPlacement` go by key; `buy`, `wear` and the catalog go by id.
+- **Inventory.** `Inventory(ledger:catalog:layout:outfit:)` derives what you own from the ledger's unrefunded spends (`CoinLedger.copies`), then what is placed, what is in the bag (`stored`) and what is worn. Nothing about it is stored.
+- **The layout.** `HutLayout` (`Hut.swift`) is one entry per copy key: a `HutSlot` code (`"f:col,row"`, `"y:col,row"` or `"w:col"`) or nil for put away, plus milliseconds. It is not a map from slots.
   - `placing`, `puttingAway` and `merged(with:)` are pure.
   - `arranged(catalog:owned:)` resolves the entries into non-overlapping placements (`HutArrangement`): newest first, a collision nudged to the nearest free slot, and the tray only when the hut is full.
   - Entries it can't show (unowned, unknown, the wrong kind) are kept, not dropped.
 - **Merging.** The layout merges per item, last writer wins: commutative, associative and idempotent. Never "fix" a collision by deleting an entry. `PlayerRecord.mergeHut` is the same step the sync merge takes.
-- **Buying.** `PlayerRecord.buy` writes one `b:` spend. It returns `.bought`, `.owned` (each item is sold once), `.cannotAfford`, `.blocked` (the balance is negative) or `.unknown`.
-- **Refunds.** `mergeCoins` now also runs `CoinLedger.refundingDuplicates()`. If two devices bought the same item, every spend after the earliest by `(at, id)` gets a deterministic `r:<spend id>` refund. The item stays owned.
+- **Buying.** `PlayerRecord.buy` writes one `b:` spend. It returns `.bought`, `.owned` (you have `copyLimit` of it), `.cannotAfford`, `.blocked` (the balance is negative) or `.unknown`.
+- **Refunds.** `mergeCoins` also runs `CoinLedger.refundingDuplicates(catalog:)`: spends past an item's `copyLimit`, by `(at, id)`, get a deterministic `r:<spend id>` refund. Raising a limit needs a new envelope version, or an older build would refund the extras.
+- **The outfit.** `Outfit` (`Outfit.swift`) is one stamped entry per `WearSlot`, merged newest wins.
+- **Walking.** `HutMap` (`HutPath.swift`) finds paths over `HutTile`s (floor rows, the door's row, yard rows). Furniture is dear to cross, not impossible, so there is always a way.
 - **Persistence.** `hut` decodes leniently, like `lifetime` and `build`. A malformed entry is dropped on its own.
-- **`AppState`** wraps `buy`, `place` and `putAway` with today's date and the clock, and exposes `catalog` and `inventory`.
+- **`AppState`** wraps `buy`, `place`, `putAway`, `wear` and `takeOff` with today's date and the clock, and exposes `catalog` and `inventory`.
 
 **Forage** (`docs/WORLD-PLAN.md` §4, phase 5):
 - **The troop.** `ForageGame` (`Forage.swift`) is the one unfinished practice troop: its seed, `ForageDifficulty` (easy, medium, hard = weekdays 1, 3, 6), and the band, par and `engineVersion` it was made with, so a retune can't change it mid-game, plus the board. `isWellFormed` rejects anything else, and it decodes leniently: a bad `forage` field is dropped on its own.
@@ -152,7 +155,7 @@ Semantics follow DESIGN.md v0.10 exactly: opening a day writes nothing; `submit(
 - **Debug builds** stay away from Game Center unless launched with `-SilbakGameCenter`, because testing uses the live servers; it stops at launch with `-SilbakDayOffset`. The Simulator has no sign-in service, so sign-in, sending and the dashboard need a TestFlight build. Log category: `gamecenter`.
 
 **Sync** (IOS-PLAN phase 5; `Sync.swift`, `Cloud.swift`):
-- **The merge.** `PersistedState.merged(with:)` is pure: `played` best-per-day then capped, the live streak (D7), `current` by a total order (later day, then result, then progress), coins unioned with refunds, `Lifetime.merged`, `HutLayout.merged`, `build` last-writer-wins on `buildAt`. `forage` and `challenges` are device-local: `cloudCopy` strips them and the merge keeps the receiver's. The field table and the laws are in IOS-PLAN §3, phase 5.
+- **The merge.** `PersistedState.merged(with:)` is pure: `played` best-per-day then capped, the live streak (D7), `current` by a total order (later day, then result, then progress), coins unioned with refunds, `Lifetime.merged`, `HutLayout.merged`, `Outfit.merged`, `build` last-writer-wins on `buildAt`. `forage` and `challenges` are device-local: `cloudCopy` strips them and the merge keeps the receiver's. The field table and the laws are in IOS-PLAN §3, phase 5.
 - **The cloud.** `CloudKeyValueStore` is the protocol (`data`, `set`, `synchronize`, `observeChanges`). `CloudMirror(local:cloud:)` is a `SyncingStore`: `save` writes locally, then pushes `cloudCopy` to the one key `"state"` unless the bytes are unchanged, it's over 900 KB, the cloud holds a newer `v`, or a quota violation suspended pushing. `readRemote` peeks at `v` before decoding (`.none`, `.newer(version:)`, `.state`).
 - **The fakes.** `InMemoryCloud` (tests): a last-writer-wins server, a cache per `device()`, `deliver()` and `settle()` to fire changes, `isOnline` to hold uploads. `DirectoryCloud` (debug app): one `<key>.json` per key in a folder, no notifications, so the app polls it every 3s. `UbiquitousCloud` (Darwin only) adapts `NSUbiquitousKeyValueStore`; release builds use it (`Silbak.entitlements`), debug builds only with `-SilbakCloud`.
 - **Who runs it.** `PlayerRecord.sync()` reads, merges (committing only a change) and pushes. `AppState.init` syncs before `rollOver`; `syncFromCloud()` runs `refreshDay`, `sync`, `rollOver`, then replaces the open daily if the merged `current` differs from it in history or status; `observeCloudChanges()` is called at launch, and the app calls `syncFromCloud()` when the scene becomes active. `cloudIsAhead` is set while another device has written a newer envelope. `applyRollover` settles only an earlier day: a later-dated `current` from another time zone is left alone. `TodayView` is keyed by the daily model's identity so a replaced model gets a fresh board.

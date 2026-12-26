@@ -530,13 +530,13 @@ struct ChallengeIsolationTests {
         state.challenges = ChallengeRecord(games: [game], missed: ["\(today):chimp"])
         let decoded = PersistedState.decode(state.encoded())
         #expect(decoded == state)
-        #expect(decoded.v == 7)
+        #expect(decoded.v == PersistedState.version)
     }
 
     @Test func aV6RecordLoadsWithNoChallenges() {
         let raw = #"{"v":6,"streak":{"count":1,"max":1,"lastPlayedKey":"2026-09-24"},"played":{},"coins":[{"id":"c:2026-09-24:chimp","amount":15,"at":"2026-09-24"}],"hut":{}}"#
         let state = PersistedState.decode(Data(raw.utf8))
-        #expect(state.v == 7)
+        #expect(state.v == PersistedState.version)
         #expect(state.challenges == .empty)
         #expect(state.streak.count == 1)
         #expect(state.coins.balance == 15)

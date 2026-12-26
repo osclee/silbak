@@ -32,7 +32,7 @@ public final class PlayerRecord {
     /// What you own and where it stands, derived from the ledger and the hut
     /// layout (WORLD-PLAN §3.2).
     public var inventory: Inventory {
-        Inventory(ledger: state.coins, catalog: catalog, layout: state.hut)
+        Inventory(ledger: state.coins, catalog: catalog, layout: state.hut, outfit: state.outfit)
     }
 
     /// Your ape, once its build is picked.
@@ -90,7 +90,7 @@ public final class PlayerRecord {
     /// nothing either holds is lost, and this device's forage troop and
     /// challenges stay as they are. Commits only if something changed.
     public func merge(_ remote: PersistedState) {
-        let merged = state.merged(with: remote)
+        let merged = state.merged(with: remote, catalog: catalog)
         guard merged != state else { return }
         commit(merged)
     }
@@ -162,10 +162,10 @@ public final class PlayerRecord {
     }
 
     /// Folds another device's ledger into this one (union by event id), then
-    /// refunds any item the two bought twice (`refundingDuplicates`): the
+    /// refunds any copies past an item's limit (`refundingDuplicates`): the
     /// ledger's part of `merge`. Idempotent.
     public func mergeCoins(_ remote: CoinLedger) {
-        let merged = state.coins.merged(with: remote).refundingDuplicates()
+        let merged = state.coins.merged(with: remote).refundingDuplicates(catalog: catalog)
         guard merged != state.coins else { return }
         var next = state
         next.coins = merged
@@ -175,12 +175,12 @@ public final class PlayerRecord {
     // MARK: The trader and the hut (WORLD-PLAN phase 4)
 
     /// Buys an item from the trader: one spend in the ledger, dated `today`.
-    /// Each item is sold once. While a merge has left the balance below
+    /// Furniture is sold up to `copyLimit` times, a wearable once. While a merge has left the balance below
     /// zero, nothing can be bought (§3.2).
     @discardableResult
     public func buy(_ id: String, today: String) -> Purchase {
         guard let item = catalog[id] else { return .unknown }
-        if (state.coins.items[id] ?? 0) > 0 { return .owned }
+        if inventory.count(id) >= item.copyLimit { return .owned }
         if state.coins.balance < 0 { return .blocked }
         guard let ledger = state.coins.spend(item: item.id, price: item.price, at: today) else { return .cannotAfford }
         var next = state
@@ -189,12 +189,12 @@ public final class PlayerRecord {
         return .bought
     }
 
-    /// Places an owned item in the hut, or moves it there if it is already
-    /// placed. Returns false, changing nothing, if it doesn't fit.
+    /// Places an owned copy (`CopyKey`) in the hut, or moves it there if it
+    /// is already placed. Returns false, changing nothing, if it doesn't fit.
     @discardableResult
-    public func place(_ id: String, at slot: HutSlot, now: Date) -> Bool {
-        guard let item = catalog[id],
-              let layout = state.hut.placing(item, at: slot, now: now, catalog: catalog, owned: inventory.ownedIds)
+    public func place(_ key: String, at slot: HutSlot, now: Date) -> Bool {
+        guard let item = catalog[CopyKey.item(key)],
+              let layout = state.hut.placing(item, key: key, at: slot, now: now, catalog: catalog, owned: Set(inventory.copies.map(\.key)))
         else { return false }
         var next = state
         next.hut = layout
@@ -202,12 +202,34 @@ public final class PlayerRecord {
         return true
     }
 
-    /// Puts an item back in the tray. It stays owned.
-    public func putAway(_ id: String, now: Date) {
-        let layout = state.hut.puttingAway(id, now: now)
+    /// Puts a copy back in the bag. It stays owned.
+    public func putAway(_ key: String, now: Date) {
+        let layout = state.hut.puttingAway(key, now: now)
         guard layout != state.hut else { return }
         var next = state
         next.hut = layout
+        commit(next)
+    }
+
+    /// Puts an owned wearable on, over whatever is in its slot. Returns
+    /// false, changing nothing, if it isn't owned or isn't worn.
+    @discardableResult
+    public func wear(_ id: String, now: Date) -> Bool {
+        guard let slot = catalog[id]?.wear, inventory.isOwned(id) else { return false }
+        setOutfit(state.outfit.setting(slot, to: id, now: now))
+        return true
+    }
+
+    /// Bares a slot. What was in it stays owned.
+    public func takeOff(_ slot: WearSlot, now: Date) {
+        guard state.outfit.entries[slot.rawValue]?.item != nil else { return }
+        setOutfit(state.outfit.setting(slot, to: nil, now: now))
+    }
+
+    private func setOutfit(_ outfit: Outfit) {
+        guard outfit != state.outfit else { return }
+        var next = state
+        next.outfit = outfit
         commit(next)
     }
 
@@ -391,7 +413,7 @@ public final class PlayerRecord {
 /// What happened at the trader.
 public enum Purchase: Equatable, Sendable {
     case bought
-    /// Each item is sold once.
+    /// You have as many as the trader will sell you.
     case owned
     case cannotAfford
     /// A merge left the balance below zero: no buying until it is back up.

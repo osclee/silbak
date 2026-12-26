@@ -161,7 +161,7 @@ struct CloudMirrorTests {
 
     @Test func aNewerVersionIsNeitherMergedNorOverwritten() {
         let pair = Pair()
-        let future = Data(#"{"v":8,"streak":{"count":99,"max":99,"lastPlayedKey":"2026-09-24"},"played":{},"somethingNew":true}"#.utf8)
+        let future = Data(#"{"v":9,"streak":{"count":99,"max":99,"lastPlayedKey":"2026-09-24"},"played":{},"somethingNew":true}"#.utf8)
         pair.cloud.setOnServer(future, forKey: "state")
         pair.cloud.deliver()
         #expect(pair.phone.cloudIsAhead)
@@ -183,7 +183,7 @@ struct CloudMirrorTests {
 
     @Test func anOversizedEnvelopeIsNotPushed() {
         let cloud = InMemoryCloud()
-        let mirror = CloudMirror(local: InMemoryStore(), cloud: cloud.device(), limit: 200)
+        let mirror = CloudMirror(local: InMemoryStore(), cloud: cloud.device(), limit: 300)
         let big = PersistedState(current: nil, streak: Streak(), played: [:], coins: CoinLedger((1...20).map { CoinEvent(id: "d:\($0)", amount: 5, at: today) }))
         #expect(mirror.pushIfNeeded(big) == .tooLarge)
         #expect(cloud.value(forKey: "state") == nil)
@@ -271,10 +271,12 @@ struct CloudMirrorTests {
             played[n] = PlayedEntry(guesses: 3, solved: true, par: 4)
         }
         let catalog = ItemCatalog.standard
-        for item in catalog.items { events.append(CoinEvent(id: "b:\(UUID().uuidString.lowercased())", amount: -item.price, at: "2027-06-01", item: item.id)) }
+        for item in catalog.items { for _ in 0..<item.copyLimit { events.append(CoinEvent(id: "b:\(UUID().uuidString.lowercased())", amount: -item.price, at: "2027-06-01", item: item.id)) } }
         var hut = HutLayout.empty
-        for (i, item) in catalog.items.enumerated() {
-            hut = hut.merged(with: HutLayout([item.id: HutLayout.Entry(slot: HutSlot.all(item.placement).first!.code, at: 1_800_000_000_000 + i)]))
+        for item in catalog.items where item.wear == nil {
+            for n in 1...item.copyLimit {
+                hut = hut.merged(with: HutLayout([CopyKey.key(item.id, n): HutLayout.Entry(slot: "y:7,7", at: 1_800_000_000_000)]))
+            }
         }
         let state = PersistedState(current: nil, streak: Streak(count: 1095, max: 1095, lastPlayedKey: "2029-12-31"), played: capPlayed(played), coins: CoinLedger(events), build: .solid, buildAt: 1_800_000_000_000, hut: hut)
         let bytes = state.cloudCopy.encoded().count

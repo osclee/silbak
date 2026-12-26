@@ -34,21 +34,23 @@ extension PersistedState {
     /// - `lifetime`: the larger of each counter.
     /// - `build`: the newer choice (`buildAt`), a pick beating none.
     /// - `hut`: per item, the newer entry.
+    /// - `outfit`: per wear slot, the newer entry.
     /// - `tour`: the union of the stops seen, a tour begun beating none.
-    public func merged(with remote: PersistedState) -> PersistedState {
+    public func merged(with remote: PersistedState, catalog: ItemCatalog = .standard) -> PersistedState {
         let union = unionPlayed(played, remote.played)
         var next = self
         next.v = Self.version
         next.streak = mergedStreak(streak, remote.streak, played: union)
         next.played = capPlayed(union)
         next.current = mergedCurrent(current, remote.current)
-        next.coins = coins.merged(with: remote.coins).refundingDuplicates()
+        next.coins = coins.merged(with: remote.coins).refundingDuplicates(catalog: catalog)
         next.lifetime = lifetime.merged(with: remote.lifetime)
         if Self.buildWins(remote, over: self) {
             next.build = remote.build
             next.buildAt = remote.buildAt
         }
         next.hut = hut.merged(with: remote.hut)
+        next.outfit = outfit.merged(with: remote.outfit)
         next.tour = tour.map { t in remote.tour.map(t.merged) ?? t } ?? remote.tour
         return next
     }

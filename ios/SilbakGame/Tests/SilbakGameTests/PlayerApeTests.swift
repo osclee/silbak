@@ -8,12 +8,8 @@ struct PlayerApeTests {
         PlayerApe(build: .solid, lifetime: Lifetime(played: played, solved: solved, atOrUnderPar: par, lastBanana: banana))
     }
 
-    @Test func ageGrowsWithDailiesPlayed() {
-        #expect(ape(played: 0).age == .juvenile)
-        #expect(ape(played: 13).age == .juvenile)
-        #expect(ape(played: 14).age == .subadult)
-        #expect(ape(played: 59).age == .subadult)
-        #expect(ape(played: 60).age == .prime)
+    @Test func fullGrownFromTheStartAndAnElderInTime() {
+        #expect(ape(played: 0).age == .prime)
         #expect(ape(played: 199).age == .prime)
         #expect(ape(played: 200).age == .elder)
     }
@@ -27,11 +23,9 @@ struct PlayerApeTests {
         #expect(ape(played: 200, par: 40).silver == .full)
     }
 
-    @Test func silverIsCappedByAgeAndRisesWithIt() {
-        #expect(ape(played: 13, par: 13).silver == .flecked)
-        #expect(ape(played: 14, par: 13).silver == .partSilver)
-        #expect(ape(played: 59, par: 50).silver == .partSilver)
-        #expect(ape(played: 60, par: 50).silver == .full)
+    @Test func silverIsCappedByAge() {
+        #expect(ape(played: 13, par: 13).silver == .partSilver)
+        #expect(ape(played: 50, par: 50).silver == .full)
         for age in Age.allCases {
             let rank = { (s: Silver) in Silver.allCases.firstIndex(of: s)! }
             #expect(rank(PlayerApe.silver(atOrUnderPar: 1000, age: age)) <= rank(age.silverCap))
@@ -134,7 +128,7 @@ struct PlayerLifetimeTests {
         AppState(store: store, clock: clock.dayClock).player.chooseBuild(.heavy)
         let relaunched = AppState(store: store, clock: clock.dayClock)
         #expect(relaunched.player.build == .heavy)
-        #expect(relaunched.player.ape == PlayerApe(build: .heavy, age: .juvenile, silver: .none, scar: false))
+        #expect(relaunched.player.ape == PlayerApe(build: .heavy, age: .prime, silver: .none, scar: false))
         #expect(!relaunched.player.isNewPlayer)
     }
 }

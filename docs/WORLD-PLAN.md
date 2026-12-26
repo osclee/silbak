@@ -35,6 +35,9 @@ clearing's art follows) and `docs/IOS-PLAN.md` (the app this is built into).
 | W13 | **Nothing in the clearing can be lost.** Items stay bought and placements stay placed, and a merge that leaves the balance negative takes no items away (§3.2). | Same promise as D7: sync and bugs must never be the reason a player loses something they earned. |
 | W14 | **The tab bar goes.** Today, Archive and Stats become places in the clearing that your ape walks to: today's troop, the research tent, the tally tree (§5.2). Tapping a place walks your ape there and highlights it; a second tap on the place opens it. Your ape starts beside today's troop, so the troop starts highlighted and the daily is still one tap from launch. Every place is also a plain button for VoiceOver and Switch Control. *(Changed 2026-12-06: phase 3 first opened a place on arrival or at a 0.6s cap. In play, screens opened on their own when the ape merely came near a place, so opening now waits for a confirming tap. Changed 2026-12-24: the highlight and the sign share one wider zone, so any place whose sign is up opens on one tap.)* | You asked for navigation to happen through the character. Opening only on a confirming tap means walking around the clearing never throws a screen at you, and the highlight shows what a tap will open. The button list keeps it accessible, the same reasoning as tap-to-swap (IOS-PLAN D11). |
 | W15 | **The first launch opens in the clearing, pointed at today's troop, and the first daily is followed by a tour.** A new player lands beside the troop with an arrow over it and a sign that says to tap it; the board's four tips teach the game. After that first daily (won or lost) they pick their ape's build, and signs walk them round six stops: tent, tally tree, hut, trader, trail, visitors. The tour can be skipped, or left and resumed. Notification taps still open the board directly. *(Changed 2026-12-24: the first launch used to open straight onto the board, with no way back until the daily ended.)* | Being dropped onto a board with no context was abrasive, and the clearing's places were never explained. The puzzle still comes first ("learnable in one turn", DESIGN.md §1): the daily is one tap away, and nothing is a modal. Anyone arriving with a reason to play (a reminder) goes straight to playing. |
+| W16 | **The hut is a hut and a yard, and your ape lives in it.** The floor is 8 × 8 with 8 wall slots, and outside the door is a fenced 8 × 8 yard. Free for everyone. Your ape walks round the furniture and uses it, and there is no edit mode: tap to walk or use, drag to move. *(Decided 2026-12-26, phase 7; replaces W11's "the hut fits on one screen".)* | You asked for more room to customise and an ape that walks the ground you furnish. The grids only grow right and down, so every item already placed stays where it is. |
+| W17 | **Furniture comes in copies, up to 6 of each. Things to wear come once.** *(Decided 2026-12-26; replaces "each item is sold once", §8 #9.)* | 128 tiles is a lot to fill with one of each, and a yard wants several stepping stones. The limit keeps the synced record small. |
+| W18 | **Your ape is full-grown from day one, and wears what you buy.** Five slots: head, face, neck, body, wrists. It still earns its silver, its scar and an elder's grey. The troop never wears anything. *(Decided 2026-12-26; replaces the juvenile and subadult steps, §8 #2.)* | A juvenile is drawn at 0.72 of an adult, too small for a necklace to fit or be seen. The troop's looks are clues, so clothing it would add noise to the puzzle. |
 
 ## 2. What goes where
 
@@ -107,15 +110,22 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
 - **The balance can go negative after a merge** (two devices spend the same coins
   offline). When it does, the trader blocks purchases until the balance is positive
   again, and nothing already bought is taken away (W13).
-- **Each item is sold once.** If two devices offline both buy the same item, the
-  union keeps both spends. `CoinLedger.refundingDuplicates()` then refunds every
-  spend of an item after the earliest by `(at, id)`, with `r:<spend id>` for what it
-  cost, dated as that spend was. The refunds depend only on the spends, so every
-  device makes the same ones and the union pays each once. `PlayerRecord.mergeCoins`
-  applies it after the union. The item stays owned (W13).
+- **Furniture is sold up to `copyLimit` times, a wearable once** (W17; it was once
+  each until 2026-12-26). Two devices offline can buy past a limit between them, and
+  the union keeps every spend. `CoinLedger.refundingDuplicates(catalog:)` then
+  refunds the spends past the limit, latest by `(at, id)` first out, with
+  `r:<spend id>` for what each cost, dated as that spend was. Spends already refunded
+  don't count, and an item this build doesn't know is left alone. The refunds depend
+  only on the spends, so every device makes the same ones and the union pays each
+  once. What you own is the unrefunded spends, never fewer than one (W13).
+  - **Two devices each buying a second cushion** now own two more, with no refund.
+  - **An older build must never apply the old rule to copies.** It can't: it treats
+    a v8 record in the cloud as newer than itself and leaves it alone until it is
+    updated. Raising a limit later needs a new envelope version for the same reason.
 - **The hut layout merges per item, last writer wins** (decided 2026-12-06, replacing
-  "last-writer-wins for the whole layout"). `HutLayout` keeps one entry per item id:
-  a slot code (`"f:<col>,<row>"` or `"w:<col>"`) or nil for put away, plus the time
+  "last-writer-wins for the whole layout"). `HutLayout` keeps one entry per copy
+  (`CopyKey`: `cushion`, then `cushion#2` and up, so a layout from before copies loads
+  as it was): a slot code (`"f:<col>,<row>"`, `"y:<col>,<row>"` or `"w:<col>"`) or nil for put away, plus the time
   in milliseconds. `merged(with:)` keeps the newer entry for each id. On a tie it
   keeps the smaller slot code, with put away counting as smallest. The merge is
   commutative, associative and idempotent (`HutLayoutTests` checks all three).
@@ -124,7 +134,9 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
   - **Collisions are never resolved by deleting.** Two devices can each put a
     different item on the same tile. `arranged(catalog:owned:)` takes the entries
     newest first, and an item whose slot is already taken moves to the nearest free
-    slot that fits: fewest tiles away, then the back row, then the left. It falls
+    slot that fits: the same area first, then fewest tiles away, then the back row,
+    then the left. Flat things (mats, rugs) and standing things are separate layers,
+    so a stool on a rug is no collision. It falls
     back to the tray only when the hut has no room for it.
   - **What W13 means here.** Nothing bought is lost, since inventory comes from the
     ledger. A placement survives a merge unless the other device moved or put away
@@ -148,6 +160,9 @@ struct CoinEvent: Codable { let id: String; let amount: Int; let at: String /* d
     non-negative amount) is dropped on its own.
   - An unknown id prefix is kept, so an older build never strips what a newer one
     wrote.
+- **What your ape wears** is `PersistedState.outfit` (`Outfit`), added in envelope v8:
+  one entry per wear slot, an item id or nil for bare plus the time, merged like the
+  hut's, newer wins. A missing or garbage field starts it bare and keeps the rest.
 - **The forage troop is device-local** (decided 2026-12-07). `PersistedState.forage`,
   added in envelope v6, holds the one unfinished practice troop. The iCloud mirror
   never carries it: a half-played practice troop isn't worth a merge rule, and its
@@ -262,8 +277,9 @@ Built from the same four traits as the troop, so the theme still carries meaning
 
 - **Build:** the player picks this the first time they enter the clearing, and can
   change it later at the hut's mirror. It's the only trait that's chosen.
-- **Age:** goes up with the total number of daily puzzles played, and never goes
-  down: juvenile at 0, subadult at 14, prime at 60, elder at 200 (§8 #2).
+- **Age:** full-grown (prime) from the first day, so clothes fit and show, then an
+  elder at 200 daily puzzles played (W18). It never goes down. Until 2026-12-26 it
+  grew from juvenile through subadult, at 14 and 60.
 - **Silvering:** goes up with daily solves at or under par: flecked at 3, part-silver
   at 12, full at 40, within the age's silver cap (`Age.silverCap` in the engine), so
   it rises again as the ape ages.
@@ -871,7 +887,8 @@ What the plan called for:
    from the field station, in 6 slots.
 8. ~~**Free placement or a grid.**~~ Resolved 2026-12-06: placement snaps to whole
    floor tiles and wall slots, and items never overlap.
-9. ~~**Duplicates.**~~ Resolved 2026-12-06: one of each item. Two devices buying the
+9. ~~**Duplicates.**~~ Reopened and resolved 2026-12-26: up to 6 of each (W17). At
+   first, 2026-12-06: one of each item. Two devices buying the
    same item offline get the later purchase refunded by a deterministic
    `r:<spend id>` event (§3.2).
 10. ~~**What the trailhead looks like.**~~ Resolved 2026-12-07: a woven basket on a
