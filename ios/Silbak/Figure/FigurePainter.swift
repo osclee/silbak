@@ -113,7 +113,27 @@ struct FigurePainter {
     private var a: AgeShape { ageShape(key.age) }
     private var sad: Saddle? { saddle(key.silver) }
     private var m: FigureMotion { key.pose.motion }
-    private var crest: CGFloat { a.crest * Chunk.crest }
+    /// Flat under a hat that covers it.
+    private var crest: CGFloat { key.outfit.head?.coversCrest == true ? 0 : a.crest * Chunk.crest }
+
+    /// Clothes between the body and the head: see `WearPainter`. A loop round
+    /// the neck hangs from the head where the head is in front.
+    private func wearBody(_ ctx: GraphicsContext, _ view: WearView, torso: Path, torsoT: CGAffineTransform, headT: CGAffineTransform) {
+        if let body = key.outfit.body {
+            var c = ctx
+            c.concatenate(torsoT)
+            WearPainter.body(body, c, view, torso: torso)
+        }
+        if let neck = key.outfit.neck {
+            var c = ctx
+            c.concatenate(view == .side || view == .back ? torsoT : headT)
+            WearPainter.neck(neck, c, view)
+        }
+    }
+
+    private func wearHead(_ head: GraphicsContext, _ view: WearView) {
+        if let hat = key.outfit.head { WearPainter.head(hat, head, view) }
+    }
 
     private var silverFill: GraphicsContext.Shading {
         .linearGradient(
@@ -329,6 +349,13 @@ struct FigurePainter {
             f.stroke(PortraitPaths.knuckles, with: .color(Theme.furDeep.opacity(0.6)), lineWidth: 1)
         }
 
+        wearBody(ctx, .side, torso: torsoUnion, torsoT: torsoT, headT: headT)
+        if key.outfit.body != nil || key.outfit.neck != nil {
+            // The head's fill went down with the body's: put it back in front.
+            underlay(&ctx, [headUnion.applying(headT)])
+            ctx.fill(headUnion.applying(headT), with: .color(Theme.fur))
+        }
+
         // Head: the portrait's face, last so it sits in front of the shoulder.
         var head = ctx
         head.concatenate(headT)
@@ -359,6 +386,7 @@ struct FigurePainter {
             head.stroke(PortraitPaths.scar, with: .color(Theme.furDeep.opacity(0.45)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
             head.stroke(PortraitPaths.scar, with: .color(Theme.blood.opacity(0.92)), style: StrokeStyle(lineWidth: 2.1, lineCap: .round))
         }
+        wearHead(head, .side)
     }
 
     // MARK: Front
@@ -435,6 +463,7 @@ struct FigurePainter {
 
         shadeColumn(ctx, foreL, pad: .knuckles)
         shadeColumn(ctx, foreR, pad: .knuckles)
+        wearBody(ctx, .front, torso: torso, torsoT: torsoT, headT: headT)
 
         drawFrontHead(ctx, headT: headT, headShape: headShape, headScale: headScale)
     }
@@ -490,6 +519,7 @@ struct FigurePainter {
             head.stroke(Self.frontScar, with: .color(Theme.furDeep.opacity(0.45)), style: StrokeStyle(lineWidth: 2.9, lineCap: .round))
             head.stroke(Self.frontScar, with: .color(Theme.blood.opacity(0.92)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
         }
+        wearHead(head, .front)
     }
 
     private static let frontTorso = svgPath("M17 55 C16 43 32 35.5 50 35.5 C68 35.5 84 43 83 55 C82 66 72 77 50 79 C28 77 18 66 17 55 Z")
@@ -582,6 +612,7 @@ struct FigurePainter {
 
         shadeColumn(ctx, armL, pad: .knuckles, clearFrom: 0.2)
         shadeColumn(ctx, armR, pad: .knuckles, clearFrom: 0.2)
+        wearBody(ctx, .sit, torso: torso, torsoT: torsoT, headT: headT)
 
         // The soles of the folded legs, toward the camera.
         for (i, f) in feet.enumerated() {
@@ -653,11 +684,13 @@ struct FigurePainter {
             t.fill(ellipse(84, 86, 12, 6), with: .color(Theme.furDeep.opacity(0.4)))
             t.stroke(thigh, with: .color(Theme.furDeep.opacity(0.7)), lineWidth: 2.4)
         }
+        wearBody(ctx, .sleep, torso: mound, torsoT: bodyT, headT: headT)
         do {
             var t = ctx
             t.concatenate(bodyT)
             t.stroke(foot, with: .color(Theme.furDeep), lineWidth: 1.4)
             t.fill(ellipse(72, 88.4, 6.4 * k, 2.8), with: .color(Theme.skin))
+            t.fill(arm, with: .color(Theme.fur))
             t.stroke(arm, with: .color(Theme.furDeep), lineWidth: 1.6)
             t.clip(to: arm)
             t.fill(Path(CGRect(x: 14, y: 91 - 10 * k, width: 44, height: 3)), with: .color(Theme.furLight.opacity(0.5)))
@@ -720,6 +753,12 @@ struct FigurePainter {
             }
         }
 
+        do {
+            var c = ctx
+            c.concatenate(headT)
+            wearHead(c, .back)
+        }
+
         // The hind legs share the torso's fill, so the back's shading and
         // saddle run over their tops and no buried edge shows (as the
         // portrait's limbs do).
@@ -773,5 +812,6 @@ struct FigurePainter {
 
         shadeColumn(ctx, hindL, pad: .sole, clearFrom: 0.55)
         shadeColumn(ctx, hindR, pad: .sole, clearFrom: 0.55)
+        wearBody(ctx, .back, torso: torso, torsoT: torsoT, headT: headT)
     }
 }

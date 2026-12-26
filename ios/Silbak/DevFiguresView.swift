@@ -11,7 +11,7 @@ import SilbakEngine
 /// It shows the baked textures from `FigureAtlas`, not the live drawing, so
 /// it checks the same pixels the clearing will use.
 struct DevFiguresView: View {
-    private enum Mode: String, CaseIterable { case animate, filmstrip }
+    private enum Mode: String, CaseIterable { case animate, filmstrip, wear }
 
     @State private var mode = Self.argument("-SilbakFigureMode").flatMap(Mode.init) ?? .animate
     @State private var walking = true
@@ -20,6 +20,9 @@ struct DevFiguresView: View {
     @State private var stepFrame = 0
     @State private var age = Self.argument("-SilbakFigureAge").flatMap(Age.init)
     @State private var species = Self.argument("-SilbakFigureSpecies").flatMap(Species.init) ?? .gorilla
+    @State private var outfit = FigureOutfit((Self.argument("-SilbakFigureWear") ?? "").split(separator: ",").compactMap { WearDrawing(rawValue: String($0)) })
+    /// `-SilbakFigureSteps YES` adds every step of the walk to the wear sheet.
+    private let stepsShown = Self.argument("-SilbakFigureSteps") != nil
     @Environment(\.displayScale) private var displayScale
 
     private var size: CGFloat { FigureMetrics.size * (zoomed ? 3 : 1) }
@@ -42,7 +45,8 @@ struct DevFiguresView: View {
                         .font(.silbak(.body, 15))
                         .foregroundStyle(Theme.moss)
                     controls
-                    ForEach((species == .gorilla ? DevTraits.rows : DevTraits.visitorRows).filter { age == nil || $0.0 == age }, id: \.0) { rowAge, cells in
+                    if mode == .wear { wearSheet.id("wear") }
+                    ForEach(mode == .wear ? [] : (species == .gorilla ? DevTraits.rows : DevTraits.visitorRows).filter { age == nil || $0.0 == age }, id: \.0) { rowAge, cells in
                         Text(rowAge.rawValue).monoLabel(Theme.moss, size: 13)
                         ForEach(cells) { cell in
                             card(cell)
@@ -69,6 +73,7 @@ struct DevFiguresView: View {
             Picker("Mode", selection: $mode) {
                 Text("Animate").tag(Mode.animate)
                 Text("Filmstrip").tag(Mode.filmstrip)
+                Text("Wear").tag(Mode.wear)
             }
             .pickerStyle(.segmented)
             Picker("Age", selection: $age) {
@@ -101,6 +106,7 @@ struct DevFiguresView: View {
             switch mode {
             case .animate: animated(cell)
             case .filmstrip: filmstrip(cell)
+            case .wear: EmptyView()
             }
             Text(cell.label)
                 .font(.silbak(.mono, 10, relativeTo: .caption2))
@@ -152,6 +158,38 @@ struct DevFiguresView: View {
                 }
             }
         }
+    }
+
+    // MARK: Wear
+
+    /// Every build in what is ticked, in every view, step and pose, at the
+    /// hut's size and up. `-SilbakFigureWear straw-hat,beads` presets it.
+    private var wearSheet: some View {
+        VStack(alignment: .leading, spacing: Theme.space2) {
+            FlowRow(spacing: Theme.space1) {
+                ForEach(WearDrawing.allCases, id: \.self) { w in
+                    Button(w.rawValue) { outfit[w.slot] = outfit[w.slot] == w ? nil : w }
+                        .font(.silbak(.mono, 12, relativeTo: .caption))
+                        .padding(.horizontal, 10).frame(minHeight: 36)
+                        .foregroundStyle(outfit[w.slot] == w ? Theme.paper : Theme.forest)
+                        .background(outfit[w.slot] == w ? Theme.bark : Theme.rock.opacity(0.45), in: Capsule())
+                }
+            }
+            ForEach([Build.slight, .solid, .heavy], id: \.self) { build in
+                Text(build.rawValue).monoLabel(Theme.moss, size: 13)
+                FlowRow(spacing: 3) {
+                    ForEach(Array(wearFrames.enumerated()), id: \.offset) { _, frame in
+                        tile(FigureKey(id: 7, age: age ?? .prime, build: build, silver: age == .elder ? .full : .none, scar: false,
+                                       view: frame.0, pose: frame.1, outfit: outfit), size: 96)
+                    }
+                }
+            }
+        }
+    }
+
+    private var wearFrames: [(FigureView, FigurePose)] {
+        let still: [(FigureView, FigurePose)] = [(.front, .idle(0)), (.side, .idle(0)), (.back, .idle(0)), (.front, .sit(0)), (.front, .sleep(0)), (.side, .walk(0))]
+        return stepsShown ? FigureView.allCases.flatMap { v in FigurePose.all.map { (v, $0) } } + still : still
     }
 
     private func portrait(_ cell: DevApeCell) -> some View {
