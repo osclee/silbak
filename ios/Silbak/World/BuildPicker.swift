@@ -6,20 +6,17 @@ import SilbakGame
 /// choose; age, silver and the scar come with play.
 ///
 /// The first time in the clearing it can't be swiped away until a build is
-/// picked. The hut's mirror (§5.5) opens it again as `mirror`, starting on
-/// your build, to change it whenever you like; that one can be dismissed.
+/// picked. After that the build is changed in the hut's mirror
+/// (`WardrobeView`).
 struct BuildPicker: View {
     /// Your ape as it stands now (its build aside), so the choices look like
     /// the ape you'll walk.
     let ape: PlayerApe
-    let mirror: Bool
     var choose: (Build) -> Void
     @State private var picked: Build
-    @Environment(\.dismiss) private var dismiss
 
-    init(ape: PlayerApe, initial: Build = .solid, mirror: Bool = false, choose: @escaping (Build) -> Void) {
+    init(ape: PlayerApe, initial: Build = .solid, choose: @escaping (Build) -> Void) {
         self.ape = ape
-        self.mirror = mirror
         self.choose = choose
         _picked = State(initialValue: initial)
     }
@@ -27,13 +24,12 @@ struct BuildPicker: View {
     var body: some View {
         VStack(spacing: Theme.space4) {
             VStack(spacing: Theme.space2) {
-                Text(mirror ? "The mirror" : "Your ape")
+                Text("Your ape")
                     .font(.silbak(.display, 28, relativeTo: .title))
                     .foregroundStyle(Theme.paper)
                     .reliefSplit()
                     .accessibilityAddTraits(.isHeader)
-                Text(mirror ? "Change your build whenever you like. Age, silver and scars stay as they are."
-                            : "Pick a build. Age, silver and scars come with play, and nothing you lose takes them away.")
+                Text("Pick a build. Age, silver and scars come with play, and nothing you lose takes them away.")
                     .font(.silbak(.body, 15))
                     .foregroundStyle(Theme.mist)
                     .multilineTextAlignment(.center)
@@ -47,7 +43,7 @@ struct BuildPicker: View {
                 }
             }
 
-            Text(line(picked))
+            Text(picked.blurb)
                 .font(.silbak(.body, 14))
                 .foregroundStyle(Theme.mist)
                 .frame(minHeight: 20)
@@ -58,7 +54,7 @@ struct BuildPicker: View {
             Button {
                 choose(picked)
             } label: {
-                Text(mirror ? "Keep this build" : "This is my ape")
+                Text("This is my ape")
                     .font(.silbak(.display, 17, relativeTo: .headline))
                     .tracking(0.5)
                     .textCase(.uppercase)
@@ -78,20 +74,8 @@ struct BuildPicker: View {
         .background(Theme.card)
         .presentationDetents([.medium])
         .presentationBackground(Theme.card)
-        .presentationDragIndicator(mirror ? .visible : .hidden)
-        .interactiveDismissDisabled(!mirror)
-        .overlay(alignment: .topTrailing) {
-            if mirror {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.mist)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Close")
-                .padding(Theme.space2)
-            }
-        }
+        .presentationDragIndicator(.hidden)
+        .interactiveDismissDisabled()
     }
 
     private func option(_ build: Build) -> some View {
@@ -119,12 +103,14 @@ struct BuildPicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(build.rawValue.capitalized) build")
-        .accessibilityValue(line(build))
+        .accessibilityValue(build.blurb)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
+}
 
-    private func line(_ build: Build) -> String {
-        switch build {
+extension Build {
+    var blurb: String {
+        switch self {
         case .slight: "Lean and long in the arm."
         case .solid: "Sturdy, like most of the troop."
         case .heavy: "Broad and barrel-chested."

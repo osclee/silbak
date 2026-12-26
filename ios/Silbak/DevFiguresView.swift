@@ -40,7 +40,7 @@ struct DevFiguresView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.space4) {
                     Text(species == .gorilla
-                         ? "Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped; last are seated and asleep, front only."
+                         ? mode == .wear ? "What is ticked, on each build." : "Every valid age × build × silver × scar tuple: the portrait at 56pt, then the figure's baked frames at 48pt (walking size) on grass. Right is the side view flipped; last are seated and asleep, front only."
                          : "Every visitor's age × build × scar: side, front, back and right, at 48pt on grass. Visitors never sit and carry no silver.")
                         .font(.silbak(.body, 15))
                         .foregroundStyle(Theme.moss)
@@ -175,6 +175,13 @@ struct DevFiguresView: View {
                         .background(outfit[w.slot] == w ? Theme.bark : Theme.rock.opacity(0.45), in: Capsule())
                 }
             }
+            ForEach(Array(looks.enumerated()), id: \.offset) { _, look in
+                FlowRow(spacing: 3) {
+                    ForEach(Array(wearFrames.enumerated()), id: \.offset) { _, frame in
+                        tile(FigureKey(id: 7, age: age ?? .prime, build: .solid, silver: .none, scar: false, view: frame.0, pose: frame.1, outfit: look), size: 54)
+                    }
+                }
+            }
             ForEach([Build.slight, .solid, .heavy], id: \.self) { build in
                 Text(build.rawValue).monoLabel(Theme.moss, size: 13)
                 FlowRow(spacing: 3) {
@@ -185,6 +192,11 @@ struct DevFiguresView: View {
                 }
             }
         }
+    }
+
+    /// `-SilbakFigureLooks "flower,scarf;glasses"`: a small row for each look.
+    private let looks: [FigureOutfit] = (Self.argument("-SilbakFigureLooks") ?? "").split(separator: ";").map { look in
+        FigureOutfit(look.split(separator: ",").compactMap { WearDrawing(rawValue: String($0)) })
     }
 
     private var wearFrames: [(FigureView, FigurePose)] {

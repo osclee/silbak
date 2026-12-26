@@ -132,6 +132,7 @@ struct FigurePainter {
     }
 
     private func wearHead(_ head: GraphicsContext, _ view: WearView) {
+        if let face = key.outfit.face { WearPainter.face(face, head, view) }
         if let hat = key.outfit.head { WearPainter.head(hat, head, view) }
     }
 
@@ -217,6 +218,14 @@ struct FigurePainter {
         }
     }
 
+    /// What is on a forelimb seen end-on, just above the knuckles.
+    private func wearWrist(_ ctx: GraphicsContext, _ limb: Limb) {
+        guard let wrists = key.outfit.wrists else { return }
+        var c = ctx
+        c.concatenate(limb.transform)
+        WearPainter.wrist(wrists, c, limb: limb.path, at: CGRect(x: 0, y: limb.bottom - 14.5, width: 100, height: 6.6))
+    }
+
     private enum Pad { case knuckles, sole, none }
 
     /// Silver fur that grows in rather than sitting on as a decal: light
@@ -282,6 +291,13 @@ struct FigurePainter {
         if let c = crestPath(crest) { headUnion = headUnion.union(c) }
 
         farLimb(&ctx, PortraitPaths.farForelimb.applying(farForeT))
+        func wearSideWrist(_ limb: Path, _ t: CGAffineTransform) {
+            guard let wrists = key.outfit.wrists else { return }
+            var c = ctx
+            c.concatenate(t)
+            WearPainter.wrist(wrists, c, limb: limb, at: CGRect(x: 0, y: 72.5, width: 100, height: 6.6))
+        }
+        wearSideWrist(PortraitPaths.farForelimb, farForeT)
         farLimb(&ctx, PortraitPaths.farHindlimb.applying(farHindT))
 
         let parts = [
@@ -349,6 +365,7 @@ struct FigurePainter {
             f.stroke(PortraitPaths.knuckles, with: .color(Theme.furDeep.opacity(0.6)), lineWidth: 1)
         }
 
+        wearSideWrist(PortraitPaths.forelimb, nearForeT)
         wearBody(ctx, .side, torso: torsoUnion, torsoT: torsoT, headT: headT)
         if key.outfit.body != nil || key.outfit.neck != nil {
             // The head's fill went down with the body's: put it back in front.
@@ -463,6 +480,7 @@ struct FigurePainter {
 
         shadeColumn(ctx, foreL, pad: .knuckles)
         shadeColumn(ctx, foreR, pad: .knuckles)
+        for limb in [foreL, foreR] { wearWrist(ctx, limb) }
         wearBody(ctx, .front, torso: torso, torsoT: torsoT, headT: headT)
 
         drawFrontHead(ctx, headT: headT, headShape: headShape, headScale: headScale)
@@ -612,6 +630,7 @@ struct FigurePainter {
 
         shadeColumn(ctx, armL, pad: .knuckles, clearFrom: 0.2)
         shadeColumn(ctx, armR, pad: .knuckles, clearFrom: 0.2)
+        for limb in [armL, armR] { wearWrist(ctx, limb) }
         wearBody(ctx, .sit, torso: torso, torsoT: torsoT, headT: headT)
 
         // The soles of the folded legs, toward the camera.
@@ -692,9 +711,13 @@ struct FigurePainter {
             t.fill(ellipse(72, 88.4, 6.4 * k, 2.8), with: .color(Theme.skin))
             t.fill(arm, with: .color(Theme.fur))
             t.stroke(arm, with: .color(Theme.furDeep), lineWidth: 1.6)
-            t.clip(to: arm)
-            t.fill(Path(CGRect(x: 14, y: 91 - 10 * k, width: 44, height: 3)), with: .color(Theme.furLight.opacity(0.5)))
-            t.fill(ellipse(54, 87, 4, 3.4), with: .color(Theme.skin))
+            var a = t
+            a.clip(to: arm)
+            a.fill(Path(CGRect(x: 14, y: 91 - 10 * k, width: 44, height: 3)), with: .color(Theme.furLight.opacity(0.5)))
+            a.fill(ellipse(54, 87, 4, 3.4), with: .color(Theme.skin))
+            if let wrists = key.outfit.wrists {
+                WearPainter.wrist(wrists, t, limb: arm, at: CGRect(x: 43, y: 0, width: 5.6, height: 100), across: true)
+            }
         }
         drawFrontHead(ctx, headT: headT, headShape: headShape, headScale: headScale)
     }
@@ -735,6 +758,7 @@ struct FigurePainter {
 
         farLimb(&ctx, foreL.placed)
         farLimb(&ctx, foreR.placed)
+        for limb in [foreL, foreR] { wearWrist(ctx, limb) }
 
         let headPlaced = headShape.applying(headT)
         let torsoPlaced = torso.applying(torsoT)

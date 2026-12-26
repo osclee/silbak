@@ -354,7 +354,7 @@ the camera follows your ape up and down.
   | Drag an item to the bag | Puts it away |
   | Tap an item in the bag | Puts it at the nearest free spot to your ape |
   | Drag an item out of the bag | Puts it where you let go |
-  | Tap your ape or the mirror | Opens the mirror |
+  | Tap your ape or the mirror | Opens the wardrobe |
   | Tap the gate | Walks out to the clearing |
 
 - **Dragging** shows the grid and an outline that snaps to the nearest spot it fits:
@@ -369,18 +369,21 @@ the camera follows your ape up and down.
   height. It opens a drawer with Floor, Wall and Yard chips and pages of stacks. A
   sideways drag turns the page and any other drag lifts the thing under it.
 - **The mirror** is a field-station mirror in a bamboo frame, left of the door. It
-  opens the build picker, which here can be dismissed.
+  opens the wardrobe (`WardrobeView`): your ape, which a sideways drag or the arrows
+  turn round, the three builds, and what you own to wear on a shelf per slot. A tap
+  puts a thing on or takes it off, at once.
 - **The layout** is `HutLayout`: one entry per copy (§3.2), not a map from slots.
   `arranged` turns it into the placements shown.
-- **The catalog** is `SilbakGame/Resources/items.json`: 33 items, up to 6 of
-  each (W17). The first 15 are in phase 4 below, the rest in phase 7.
+- **The catalog** is `SilbakGame/Resources/items.json`: 50 items. The 33 for the
+  hut and yard sell up to 6 of each, the 17 to wear once (W17). The first 15 are in
+  phase 4 below, the rest in phase 7.
 - **Accessibility.** The scene is hidden from VoiceOver. Under VoiceOver or Switch
   Control, plain controls replace the bag:
   - "Place an item", which picks an item and then a spot from the list of spots
     where it fits;
   - each placed item, with "Sit on", "Lie on" or "Look at", "Move" and "Put away".
     Spots are listed by area, then row, then column;
-  - the mirror.
+  - "Mirror and clothes", which opens the wardrobe.
   Each change is announced. Under Reduce Motion your ape is where it is
   going at once, and the lift's swell, the wobble, the eased scroll and the idle bob go.
 
@@ -898,7 +901,18 @@ Decided 2026-12-26 (W16–W18), in four pull requests:
      140, hammock 220, fire pit 260, lily pond 450.
    - Your ape sits on cushions, stones, stools, benches and logs, and sleeps in the nest
      and the hammock.
-4. **Clothes and the wardrobe.**
+4. **Clothes and the wardrobe** (done 2026-12-26): 17 things to wear, the wardrobe at
+   the mirror, and the trader's Wear tab, which tries a thing on your ape before you
+   buy. Prices are first guesses.
+   - *Head:* forest flower 30, leaf crown 45, straw hat 60, field cap 90, carved crown 450.
+   - *Face:* round glasses 120, sunglasses 160.
+   - *Neck:* bead necklace 50, scarf 70, shell pendant 90, binoculars 150, jade collar 280.
+   - *Body:* poncho 140, field vest 160, leaf cape 380.
+   - *Wrists:* woven bands 35, copper cuffs 130.
+   - Checked with two Simulators sharing one record: clothes put on at each end up on
+     both, and the same thing bought on both is two copies, with no refund. Not checked
+     on a phone: real VoiceOver, and turning your ape under a thumb.
+
 
 A TestFlight build goes out only after the last: a device on an older build stops
 syncing until it is updated (§3.2).
