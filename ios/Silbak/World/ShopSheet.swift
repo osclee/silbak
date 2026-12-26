@@ -2,7 +2,7 @@ import SwiftUI
 import SilbakGame
 
 /// The trader's stall (WORLD-PLAN §5.2, phases 4 and 7): everything for the
-/// hut and the yard, a tab each, with its price, the purse, and a one-tap
+/// hut and the yard and things to wear, a tab each, with its price, the purse, and a one-tap
 /// buy. Furniture is sold up to `copyLimit` times. Spending goes through `PlayerRecord`, so a
 /// purchase is one spend in the ledger. Coins are never banana: buying isn't
 /// "correct".
@@ -14,13 +14,14 @@ struct ShopSheet: View {
     @State private var tab = Tab.hut
 
     private enum Tab: String, CaseIterable {
-        case hut, yard
+        case hut, yard, wear
 
         /// Its shelves, in order.
         var shelves: [(title: String, holds: (CatalogItem) -> Bool)] {
             switch self {
             case .hut: [("For the floor", { $0.placement == .floor }), ("For the wall", { $0.placement == .wall })]
             case .yard: [("For the yard", { $0.placement == .yard })]
+            case .wear: WearSlot.allCases.map { slot in (slot.title, { $0.wear == slot }) }
             }
         }
     }
@@ -47,10 +48,14 @@ struct ShopSheet: View {
         .background(Theme.paper)
         .presentationDragIndicator(.visible)
         .sheet(item: $chosen) { item in
-            ItemDetail(item: item) {
-                chosen = nil
-                navigator.bagArea = item.placement.areas.first
-                navigator.open(.hut)
+            if item.wear != nil {
+                WearDetail(item: item)
+            } else {
+                ItemDetail(item: item) {
+                    chosen = nil
+                    navigator.bagArea = item.placement.areas.first
+                    navigator.open(.hut)
+                }
             }
         }
     }
@@ -131,7 +136,7 @@ func footprint(_ item: CatalogItem) -> String {
     switch item.placement {
     case .floor: "Floor · \(item.size.w)×\(item.size.d)"
     case .yard: "Yard · \(item.size.w)×\(item.size.d)"
-    case .wear: "To wear"
+    case .wear: "Wear · \(item.wear?.title ?? "")"
     case .wall: item.size.w == 1 ? "Wall · 1 wide" : "Wall · \(item.size.w) wide"
     }
 }
@@ -157,7 +162,7 @@ private struct ShopCard: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: Theme.space2) {
-                ItemIcon(item: item)
+                Group { if item.wear != nil { WearIcon(item: item) } else { ItemIcon(item: item) } }
                     .frame(height: 76)
                     .frame(maxWidth: .infinity)
                     .opacity(soldOut ? 0.75 : 1)
@@ -265,11 +270,7 @@ private struct ItemDetail: View {
         return n >= item.copyLimit ? "You own \(n), all the trader will sell you." : "You own \(n)."
     }
 
-    private var affordNote: String? {
-        if app.balance < 0 { return "Buying opens again once your purse is back above zero." }
-        if app.balance < item.price { return "You need \(item.price - app.balance) more. Every daily you finish pays." }
-        return nil
-    }
+    private var affordNote: String? { cannotBuy(item, balance: app.balance) }
 
     private func buy() {
         switch app.buy(item.id) {
@@ -283,25 +284,110 @@ private struct ItemDetail: View {
         case .unknown: note = "The trader doesn't have that."
         }
     }
+}
 
-    private func action(_ title: String, coin: Bool = false, enabled: Bool = true, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Theme.space2) {
-                if coin { CoinGlyph(size: 16) }
-                Text(title)
-                    .font(.silbak(.display, 17, relativeTo: .headline))
-                    .tracking(0.5)
-                    .textCase(.uppercase)
-            }
-            .foregroundStyle(enabled ? Theme.paper : Theme.mist.opacity(0.7))
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.vertical, Theme.space1)
-            .contentShape(Rectangle())
+/// Why an item can't be bought just now, if it can't.
+private func cannotBuy(_ item: CatalogItem, balance: Int) -> String? {
+    if balance < 0 { return "Buying opens again once your purse is back above zero." }
+    if balance < item.price { return "You need \(item.price - balance) more. Every daily you finish pays." }
+    return nil
+}
+
+/// The trader's wide button.
+@MainActor
+private func action(_ title: String, coin: Bool = false, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+        HStack(spacing: Theme.space2) {
+            if coin { CoinGlyph(size: 16) }
+            Text(title)
+                .font(.silbak(.display, 17, relativeTo: .headline))
+                .tracking(0.5)
+                .textCase(.uppercase)
         }
-        .buttonStyle(.plain)
-        // Not banana: buying isn't "correct", and it isn't the board's one
-        // primary action.
-        .relief(Theme.bark, edge: Theme.reliefEdgeBark)
-        .disabled(!enabled)
+        .foregroundStyle(enabled ? Theme.paper : Theme.mist.opacity(0.7))
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .padding(.vertical, Theme.space1)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    // Not banana: buying isn't "correct", and it isn't the board's one
+    // primary action.
+    .relief(Theme.bark, edge: Theme.reliefEdgeBark)
+    .disabled(!enabled)
+}
+
+/// Something to wear, tried on: your ape with it over what it has on now,
+/// turnable, then the buy, then putting it on.
+private struct WearDetail: View {
+    let item: CatalogItem
+    @Environment(AppState.self) private var app
+    @State private var bought = 0
+    @State private var note: String?
+
+    var body: some View {
+        let owned = app.inventory.isOwned(item.id), on = app.inventory.worn.values.contains { $0.id == item.id }
+        VStack(spacing: Theme.space3) {
+            TurnableApe(traits: tryingOn, size: 210)
+                .padding(.top, Theme.space5)
+            VStack(spacing: Theme.space1) {
+                Text(item.name)
+                    .font(.silbak(.display, 26, relativeTo: .title))
+                    .foregroundStyle(Theme.paper)
+                    .reliefSplit()
+                    .accessibilityAddTraits(.isHeader)
+                Text(on ? "On your ape now" : owned ? "In your wardrobe, at the hut's mirror" : "Trying it on")
+                    .font(.silbak(.body, 14))
+                    .foregroundStyle(Theme.mist)
+                if let note {
+                    Text(note)
+                        .font(.silbak(.body, 14))
+                        .foregroundStyle(Theme.mist)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            if on {
+                action("Take it off") { if let slot = item.wear { app.takeOff(slot) } }
+            } else if owned {
+                action("Wear it now") { app.wear(item.id) }
+            } else {
+                action("Buy for \(item.price)", coin: true, enabled: app.balance >= item.price && app.balance >= 0, action: buy)
+            }
+            Purse(balance: app.balance)
+                .padding(.horizontal, Theme.space3)
+                .padding(.vertical, Theme.space1)
+                .background(Theme.paper, in: Capsule())
+        }
+        .padding(.horizontal, Theme.space4)
+        .padding(.bottom, Theme.space4)
+        .frame(maxWidth: .infinity)
+        .background(Theme.card)
+        .presentationDetents([.fraction(0.72), .large])
+        .presentationBackground(Theme.card)
+        .presentationDragIndicator(.visible)
+        .sensoryFeedback(.success, trigger: bought)
+        .sensoryFeedback(.selection, trigger: on)
+        .onAppear { note = owned ? nil : cannotBuy(item, balance: app.balance) }
+    }
+
+    /// Once owned, the ape shows what it really has on.
+    private var tryingOn: FigureTraits {
+        var traits = ClearingView.playerTraits(app)
+        if !app.inventory.isOwned(item.id) { traits.outfit = traits.outfit.trying(item) }
+        return traits
+    }
+
+    private func buy() {
+        switch app.buy(item.id) {
+        case .bought:
+            bought += 1
+            SoundPlayer.shared.play(.buy)
+            note = nil
+            UIAccessibility.post(notification: .announcement, argument: "Bought \(item.name)")
+        case .owned: note = nil
+        case .cannotAfford, .blocked: note = cannotBuy(item, balance: app.balance)
+        case .unknown: note = "The trader doesn't have that."
+        }
     }
 }

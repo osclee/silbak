@@ -10,7 +10,7 @@ import SilbakGame
 /// item and it goes and uses it. Drag an item to move it, or onto the bag to
 /// put it away; tap or drag one in the bag to put it out. `HutDrag` runs the
 /// drag for both, and draws the item in hand over the two of them. Your ape,
-/// or the mirror by the door, opens the mirror; the gate goes back to the
+/// or the mirror by the door, opens the mirror (`WardrobeView`); the gate goes back to the
 /// clearing. Every change goes through `AppState` to the record, stamped with
 /// the time, so the sync merge can tell which device moved what last.
 ///
@@ -92,12 +92,7 @@ struct HutView: View {
         .sensoryFeedback(.warning, trigger: refusals)
         .onChange(of: changes) { _, _ in SoundPlayer.shared.play(.placeItem) }
         .sheet(isPresented: $mirrorOpen) {
-            BuildPicker(ape: app.player.ape ?? PlayerApe(build: .solid, lifetime: app.player.lifetime),
-                        initial: app.player.build ?? .solid, mirror: true) { build in
-                app.chooseBuild(build)
-                mirrorOpen = false
-                announce("Your ape's build is \(build.rawValue) now")
-            }
+            WardrobeView()
         }
     }
 
@@ -255,9 +250,9 @@ private struct HutControls: View {
                     .relief(Theme.card, edge: Theme.reliefEdgeCard, lift: Theme.reliefLiftSmall)
                 }
 
-                Button(action: mirror) { row("Mirror", value: "Build: \(build.rawValue.capitalized)") }
+                Button(action: mirror) { row("Mirror and clothes", value: "Build: \(build.rawValue.capitalized)") }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Change your ape's build")
+                    .accessibilityHint("Change your ape's build and what it wears")
             }
             .padding(Theme.space3)
         }

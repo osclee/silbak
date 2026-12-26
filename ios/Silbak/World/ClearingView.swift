@@ -196,7 +196,8 @@ struct ClearingView: View {
             ape.silver = PlayerApe.silver(atOrUnderPar: 1000, age: a)
         }
         #endif
-        return FigureTraits(id: playerID, age: ape.age, build: ape.build, silver: ape.silver, scar: ape.scar)
+        return FigureTraits(id: playerID, age: ape.age, build: ape.build, silver: ape.silver, scar: ape.scar,
+                            outfit: FigureOutfit(app.inventory.worn))
     }
 }
 

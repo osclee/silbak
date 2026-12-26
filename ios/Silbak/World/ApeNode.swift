@@ -9,14 +9,16 @@ struct FigureTraits: Hashable, Sendable {
     var build: Build
     var silver: Silver
     var scar: Bool
+    var outfit: FigureOutfit
 
-    init(id: Int, species: Species = .gorilla, age: Age, build: Build, silver: Silver, scar: Bool) {
+    init(id: Int, species: Species = .gorilla, age: Age, build: Build, silver: Silver, scar: Bool, outfit: FigureOutfit = .bare) {
         self.id = id
         self.species = species
         self.age = age
         self.build = build
         self.silver = silver
         self.scar = scar
+        self.outfit = outfit
     }
 
     init(_ ape: Ape) {
@@ -24,7 +26,7 @@ struct FigureTraits: Hashable, Sendable {
     }
 
     func key(_ view: FigureView, _ pose: FigurePose) -> FigureKey {
-        FigureKey(id: id, species: species, age: age, build: build, silver: silver, scar: scar, view: view, pose: pose)
+        FigureKey(id: id, species: species, age: age, build: build, silver: silver, scar: scar, view: view, pose: pose, outfit: outfit)
     }
 }
 

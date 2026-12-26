@@ -31,5 +31,22 @@
   { "id": "figtree",    "name": "Fig tree",         "price": 140,  "placement": "yard",   "size": { "w": 2, "d": 2 }, "drawing": "figtree" },
   { "id": "hammock",    "name": "Hammock",          "price": 220,  "placement": "yard",   "size": { "w": 3, "d": 1 }, "drawing": "hammock", "use": "sleep" },
   { "id": "firepit",    "name": "Fire pit",         "price": 260,  "placement": "yard",   "size": { "w": 2, "d": 2 }, "drawing": "firepit" },
-  { "id": "lilypond",   "name": "Lily pond",        "price": 450,  "placement": "yard",   "size": { "w": 3, "d": 2 }, "drawing": "lilypond" }
+  { "id": "lilypond",   "name": "Lily pond",        "price": 450,  "placement": "yard",   "size": { "w": 3, "d": 2 }, "drawing": "lilypond" },
+  { "id": "flower",        "name": "Forest flower",  "price": 30,   "placement": "wear", "wear": "head",    "drawing": "flower" },
+  { "id": "leaf-crown",    "name": "Leaf crown",     "price": 45,   "placement": "wear", "wear": "head",    "drawing": "leaf-crown" },
+  { "id": "straw-hat",     "name": "Straw hat",      "price": 60,   "placement": "wear", "wear": "head",    "drawing": "straw-hat" },
+  { "id": "field-cap",     "name": "Field cap",      "price": 90,   "placement": "wear", "wear": "head",    "drawing": "field-cap" },
+  { "id": "carved-crown",  "name": "Carved crown",   "price": 450,  "placement": "wear", "wear": "head",    "drawing": "carved-crown" },
+  { "id": "glasses",       "name": "Round glasses",  "price": 120,  "placement": "wear", "wear": "face",    "drawing": "glasses" },
+  { "id": "sunglasses",    "name": "Sunglasses",     "price": 160,  "placement": "wear", "wear": "face",    "drawing": "sunglasses" },
+  { "id": "beads",         "name": "Bead necklace",  "price": 50,   "placement": "wear", "wear": "neck",    "drawing": "beads" },
+  { "id": "scarf",         "name": "Scarf",          "price": 70,   "placement": "wear", "wear": "neck",    "drawing": "scarf" },
+  { "id": "shell",         "name": "Shell pendant",  "price": 90,   "placement": "wear", "wear": "neck",    "drawing": "shell" },
+  { "id": "binoculars",    "name": "Binoculars",     "price": 150,  "placement": "wear", "wear": "neck",    "drawing": "binoculars" },
+  { "id": "jade-collar",   "name": "Jade collar",    "price": 280,  "placement": "wear", "wear": "neck",    "drawing": "jade-collar" },
+  { "id": "poncho",        "name": "Poncho",         "price": 140,  "placement": "wear", "wear": "body",    "drawing": "poncho" },
+  { "id": "vest",          "name": "Field vest",     "price": 160,  "placement": "wear", "wear": "body",    "drawing": "vest" },
+  { "id": "leaf-cape",     "name": "Leaf cape",      "price": 380,  "placement": "wear", "wear": "body",    "drawing": "leaf-cape" },
+  { "id": "bands",         "name": "Woven bands",    "price": 35,   "placement": "wear", "wear": "wrists",  "drawing": "bands" },
+  { "id": "cuffs",         "name": "Copper cuffs",   "price": 130,  "placement": "wear", "wear": "wrists",  "drawing": "cuffs" }
 ]

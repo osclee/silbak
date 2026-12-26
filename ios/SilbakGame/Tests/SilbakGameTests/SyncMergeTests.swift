@@ -303,14 +303,15 @@ private func fieldState(_ rng: SeededRandom) -> PersistedState {
     }
     var hut: [String: HutLayout.Entry] = [:]
     for _ in 0..<rng.int(5) {
-        let item = catalog.items[rng.int(catalog.items.count)]
+        let placeable = catalog.items.filter { $0.wear == nil }
+        let item = placeable[rng.int(placeable.count)]
         let slots = HutArrangement.empty.slots(for: item)
         let slot: String? = rng.int(4) == 0 ? nil : slots[rng.int(slots.count)].code
         hut[CopyKey.key(item.id, 1 + rng.int(3))] = HutLayout.Entry(slot: slot, at: rng.int(3))
     }
     var outfit: [String: Outfit.Entry] = [:]
     for _ in 0..<rng.int(4) {
-        outfit[WearSlot.allCases[rng.int(5)].rawValue] = Outfit.Entry(item: [nil, "hat", "beads"][rng.int(3)], at: rng.int(3))
+        outfit[WearSlot.allCases[rng.int(5)].rawValue] = Outfit.Entry(item: [nil, "straw-hat", "beads"][rng.int(3)], at: rng.int(3))
     }
     let build: Build? = rng.int(4) == 0 ? nil : Build.allCases[rng.int(3)]
     let buildAt: Int? = [nil, 0, 1, 2][rng.int(4)]
@@ -484,6 +485,10 @@ final class World {
         let owned = app.inventory.copies
         guard !owned.isEmpty else { return }
         let copy = owned[rng.int(owned.count)]
+        if let slot = copy.item.wear {
+            if chance(0.3) { app.takeOff(slot) } else { app.wear(copy.item.id) }
+            return
+        }
         if chance(0.2) { app.putAway(copy.key); return }
         let slots = app.inventory.arrangement.slots(for: copy.item, key: copy.key)
         guard !slots.isEmpty else { return }

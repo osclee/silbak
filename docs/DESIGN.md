@@ -2,7 +2,9 @@
 
 > A daily deduction game. Rank six apes in a gorilla troop from silverback to omega in six guesses.
 
-Status: draft v0.28 · Owner: Oz · Last updated: 2026-12-26
+Status: draft v0.29 · Owner: Oz · Last updated: 2026-12-26
+
+> **v0.29 changelog:** on iOS your ape wears things (`WORLD-PLAN.md` phase 7, W18): 17 pieces in five slots, sold on the trader's new Wear tab and put on at the hut's mirror, which is now a wardrobe. The troop and the visitors never wear anything. See §6, "What your ape wears", and §7, "iOS".
 
 > **v0.28 changelog:** on iOS the hut is bigger and your ape lives in it (`WORLD-PLAN.md` phase 7, W16–W18). The floor is 8 × 8 with 8 wall slots, and outside the door is a fenced 8 × 8 yard. Tap the ground to walk, tap an item to use it, drag an item to move it. What isn't out is in a bag in the corner. Furniture can be bought up to six times. Your ape is full-grown from the first day. See §6, "The hut and its items", and §7, "iOS".
 
@@ -556,6 +558,17 @@ Each stands in a box sized from its footprint: a floor tile is 54 × 40 design u
 
 A drawing key the painter doesn't know draws a plain inked crate, so a catalog mismatch shows instead of crashing. Floor items have their own contact shadows; wall items have none.
 
+### What your ape wears (v0.29)
+
+Seventeen pieces in five slots, one a slot: head, face, neck, body, wrists (`ios/Silbak/Figure/WearPainter.swift`). They are part of the figure, not stuck on top of it: each is drawn inside `FigurePainter` with the body's own shapes and transforms, so it follows the build, the view, the walk, the seated pose and the sleeping one.
+
+- **Only your ape.** The troop's look is a clue, so nothing ever hides or adds to it. The visitors wear nothing either.
+- **The rules are the figure's:** the `--fur-deep` outline, one base fill a part, shade clipped inside, lit from the upper left, no blur.
+- **Colours** are mixes of §6 tokens. Jewellery is copper, jade, shell and bone. Never `--banana`, which means correct, and never `--silver`, which is a silverback's fur.
+- **The order,** back to front: body, neck, face, head. In the side view the head is drawn again over a garment's collar.
+- **Your silver can be covered** in part by a garment. That is the player's choice, and your ape's silver is no clue.
+- **Asleep,** the shell and the binoculars are left off, since they would hang below the ground.
+
 ### The mark: favicon and app icon
 
 The mark is **one rung, cropped to its portrait** — the `--card` panel, the `--rock` disc, and an ape on it, in that three-value ladder. It lives in `apps/web/public/favicon.svg`, and it is not a lookalike: every path, transform and shading mass in it is lifted verbatim from `ApeGlyph.tsx` and used in that file's 100×100 glyph space, with one `translate(2 2) scale(0.6)` doing the framing. That framing is the rung's own — `Rung.module.css` puts a 56px glyph inside a 56px `--rock` circle with `overflow: hidden`, so the icon places a 100-unit glyph box over a 60-unit disc and lets the circle clip the corners exactly as a rung does. A change to `ApeGlyph`'s geometry can therefore be copied across mechanically instead of redrawn by eye; the trade is that nothing enforces it, so the icon has to be re-cropped deliberately when the portrait moves.
@@ -755,15 +768,17 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   - Each screen is pushed full-screen with a "Clearing" back button, and the edge swipe works too. Back in the clearing, your ape stands at the place it went to.
   - Your hut pushes the hut screen; the trader's stall opens the shop as a sheet over the clearing (v0.20); the trailhead opens the forage picker the same way (v0.21), and a visitor opens its challenge sheet (v0.22).
 - **The trader** (v0.20). A sheet headed "Trader" with your balance:
-  - **The list.** Hut and Yard tabs (v0.28), as two capsules. Each has sections of relief cards: the item's drawing, its name, "Floor · 2×1" or "Wall · 2 wide", its price beside the coin glyph, and "Own 2" on the right if you have any.
+  - **The list.** Hut, Yard and Wear tabs (v0.28, v0.29), as capsules. Each has sections of relief cards: the item's drawing, its name, "Floor · 2×1" or "Wall · 2 wide", its price beside the coin glyph, and "Own 2" on the right if you have any.
   - **Buying.** Tapping a card opens a panel with "Buy for N". That buys at once, with no confirmation. Once bought, a success haptic plays, the panel offers "Place it in your hut" (or yard), which opens the hut with the bag at that kind, and the buy button becomes "Buy another for N".
+  - **Wear** (v0.29). A shelf per slot, each card showing the piece on an ape. The panel shows it on your own ape, over what it has on, and you can turn it round before you buy. Once bought, the button is "Wear it now", then "Take it off".
   - **States.** Furniture stops at six: the card loses its price and dims. Prices you can't afford are dimmed. A negative balance after a sync shows why buying is closed.
   - **Colour.** Nothing is banana, the coins included.
 - **The hut** (v0.28, §6 "The hut and its items"). The scene fills the screen, with no edit mode; the controls are the table in `WORLD-PLAN.md` §5.5:
   - **The bag** is a relief button in the bottom right with a count of what isn't out. It opens a drawer with Floor, Wall and Yard chips and pages of things, copies stacked with "×n". A sideways drag turns the page, any other drag lifts the thing, and a tap puts it near your ape.
   - **Putting away** is a drag onto the bag, open or closed. It gets a `--paper` outline when letting go would do it.
   - **An empty bag** says where things come from if you own nothing yet, and otherwise only that nothing is in it.
-  - **Your ape or the mirror** opens the build picker. The gate walks out to the clearing.
+  - **Your ape or the mirror** opens the wardrobe (v0.29), a sheet headed "Your ape": your ape, turned by a sideways drag or two arrows; the three builds as capsules; and a shelf per slot of what you own. A tap puts a piece on or takes it off, at once. What's on has a `--paper` frame and a tick, never banana. With nothing to wear yet, it says the trader sells clothes.
+  - **The gate** walks out to the clearing.
 - **Forage** (v0.21, `WORLD-PLAN.md` §4). Practice troops, as many as you like:
   - **The picker.** A sheet headed "Forage" with your balance, a line saying practice never touches your streak, and today's pay in a mono label: "2 of 5 paid today · 2 coins a solve", or "Today's 5 are paid · troops still play, for practice". Then a relief card per difficulty with its name, a line ("Nearly deducible, like a Monday") and its par. Nothing is greyed once the cap is reached.
   - **One troop at a time.** An unfinished troop gets a bark Resume card at the top ("1 guess in · par 4"). Choosing a difficulty over a troop you've guessed on asks "Leave this troop? It pays nothing."; an untouched troop is just replaced.
@@ -815,7 +830,7 @@ The app doesn't port the page above; it keeps the same pieces and arranges them 
   The hut's scene is hidden the same way. Under VoiceOver or Switch Control, plain controls replace its tray:
   - "Place an item": pick an item, then one of the spots it fits;
   - each placed item with its spot, and Move and Put away;
-  - "Mirror", with your build as its value.
+  - "Mirror and clothes", with your build as its value, which opens the wardrobe.
 
   Each change is announced. Reduce Motion drops the lift's swell, and the hut pauses whenever it's off screen.
 

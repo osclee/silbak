@@ -104,8 +104,10 @@ struct FigureKey: Hashable, Sendable {
     var scar: Bool
     var view: FigureView
     var pose: FigurePose
+    /// Your ape's clothes. `bare` for every other ape.
+    var outfit: FigureOutfit
 
-    init(id: Int, species: Species = .gorilla, age: Age, build: Build, silver: Silver, scar: Bool, view: FigureView, pose: FigurePose) {
+    init(id: Int, species: Species = .gorilla, age: Age, build: Build, silver: Silver, scar: Bool, view: FigureView, pose: FigurePose, outfit: FigureOutfit = .bare) {
         self.id = id
         self.species = species
         self.age = age
@@ -115,6 +117,7 @@ struct FigureKey: Hashable, Sendable {
         self.scar = scar
         self.view = view
         self.pose = pose
+        self.outfit = species == .gorilla ? outfit : .bare
     }
 
     init(_ ape: Ape, view: FigureView, pose: FigurePose) {
